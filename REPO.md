@@ -6,12 +6,15 @@ host: github.com                  # gh repo view
 repo: NicholasKChoi/WOTR_Combat_Simulator   # gh repo view
 baseBranch: main                  # gh repo view defaultBranchRef
 stateBranch: code-factory-state
-stateVersion: 11                  # last migration applied; set by init and /code-factory:upgrade
+stateVersion: 12                  # last migration applied; set by init and /code-factory:upgrade
 pushState: true
 worktreeRoot: worktrees
 upgrade:
   auto: true                      # true: a manager pass applies pending migrations that can run unattended
                                   #   (manage.md Load state); false: the owner runs /code-factory:upgrade
+passDriver: session               # session (default): every drive-loop pass is a `drive once` session;
+                                  #   script: a drive loop without --lean runs scripts/run-pass.py for
+                                  #   `run` passes, and a session when the driver hands off
 
 commands:
   shellSetup: "source ~/.nvm/nvm.sh && nvm use 24"   # .nvmrc / engines; agents run commands through run.sh
