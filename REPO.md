@@ -6,7 +6,7 @@ host: github.com                  # gh repo view
 repo: NicholasKChoi/WOTR_Combat_Simulator   # gh repo view
 baseBranch: main                  # gh repo view defaultBranchRef
 stateBranch: code-factory-state
-stateVersion: 12                  # last migration applied; set by init and /code-factory:upgrade
+stateVersion: 14                  # last migration applied; set by init and /code-factory:upgrade
 pushState: true
 worktreeRoot: worktrees
 upgrade:
@@ -55,6 +55,11 @@ criticalPaths:                    # a change to what these decide, or their sign
     symbols: [simulateBattles]
     why: battles stay independent (W2)
 
+hubFiles: []                      # repo files many tickets edit (a doc index, a registry): the ticket stage
+                                  #   adds no dependsOn for a file listed here, since its conflicts are
+                                  #   mechanical and the rebase agent resolves them. Bare path strings.
+                                  # - docs/guide.md
+
 babysit: false                    # the only PR check is the Vercel preview deploy; the one workflow is scheduled, not per-PR
 stacking: footer                  # retro 2026-11-01: native gh-stack links made `gh pr merge` refuse stacked PRs; engine has no `none` yet
 
@@ -82,6 +87,8 @@ humanReviewSignal: undraft
 autoMerge:
   maxMergeRisk: high              # owner 2026-11-03: auto-merge every PR that clears the gates, any merge risk
   requireChecks: true             # wait for the Vercel preview check
+  requiredChecks: []              # names of checks or workflows that must be present and passing on
+                                  #   the head; empty requires only the checks that exist
   method: squash
   admin: true                     # solo repo; main requires a review the owner can't give themselves
 prAuthor: "@me"
