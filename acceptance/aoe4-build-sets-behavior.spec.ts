@@ -2,7 +2,6 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { expect } from '@playwright/test'
 import { buildSetUrl, gatedTest, postBuildSet, postNamedBuild, putBuildSet, saveBody } from './helpers'
-import { buildSetKey } from '../lib/aoe4-build-order/build-sets'
 import { editSecretHash } from '../lib/aoe4-build-order/named-builds'
 import { SAVE_RATE_LIMIT } from '../lib/aoe4-build-order/save-rate-limit'
 
@@ -23,7 +22,7 @@ const wrongSecret = `Bearer ${'w'.repeat(43)}`
 type Created = { id: string; path: string; editSecret: string; revision: number; updatedAt: string }
 type Request = Parameters<typeof postBuildSet>[0]
 
-const storedFile = (id: string) => join(LOCAL_BUILDS_DIR, buildSetKey('development', id))
+const storedFile = (id: string) => join(LOCAL_BUILDS_DIR, 'development', 'build-sets', `${id}.json`)
 const stored = (id: string) => JSON.parse(readFileSync(storedFile(id), 'utf8'))
 
 async function createSet(request: Request, body: unknown = { name: 'Set', members: [A] }): Promise<Created> {
