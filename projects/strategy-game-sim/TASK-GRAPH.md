@@ -109,3 +109,8 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SGS-224 | Browser set client and My sets storage | M14 | M14.1 | | standard | SGS-221 | | | | draft | | | tickets/SGS-224-build-set-client.md |
 | SGS-223 | Charts take 1-3 runs: run keys, per-position dash, run legend; pinned chart paths removed | M14 | M14.2,M14.3,M14.4 | | standard | | | | | draft | | | tickets/SGS-223-charts-take-runs.md |
 | SGS-225 | Open a set by link or from the select; member picker; every member's run on the charts | M14 | M14.1,M14.2,M14.4 | | high | SGS-221,SGS-222,SGS-223,SGS-224 | | | | draft | | | tickets/SGS-225-open-build-set.md |
+| SGS-228 | Upgrade-dot rings and tier texts for set members on the set fixture | M14 | M14.2,M14.4 | | low | SGS-225 | | | | draft | | | tickets/SGS-228-set-upgrade-dot-specs.md |
+| SGS-229 | Age-up markers, zoom and population-cap marks for set members on the set fixture | M14 | M14.2,M14.4 | | low | SGS-225 | | | | draft | | | tickets/SGS-229-set-marker-zoom-specs.md |
+| SGS-226 | New set / Edit set form | M14 | M14.1,M14.4 | | standard | SGS-225 | | | | draft | | | tickets/SGS-226-build-set-form.md |
+| SGS-227 | Key results table for 1-3 runs; pin control, pin state and pin storage removed | M14 | M14.2,M14.3,M14.4 | | standard | SGS-225,SGS-226,SGS-228,SGS-229 | | | | draft | | | tickets/SGS-227-compare-runs-pin-removal.md |
+| SGS-230 | Member lines, legends and layout on the set fixture | M14 | M14.2,M14.4 | | low | SGS-225,SGS-227 | | | | draft | | | tickets/SGS-230-set-lines-legend-specs.md |
