@@ -15,6 +15,7 @@ Detail goes in the research report. Each item has this shape:
     research: <report path relative to PROJECT_DIR>
     followup: Q<m>                    (optional; the item this one continues: the bot posts this item
                                       in Q<m>'s thread and keeps the thread open until this item closes)
+    retro: <milestone id>             (manager only, on the milestone-close retro handoff; not glossed)
     thread: <Discord thread id; bot only>
     answered: <UTC time> <source>
 
