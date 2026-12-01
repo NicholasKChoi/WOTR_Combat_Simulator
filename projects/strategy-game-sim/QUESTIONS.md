@@ -26,14 +26,3 @@ Detail goes in the research report. Each item has this shape:
     <the owner's answer; empty while open>
 
 next: Q161
-
-## Q160: Start M14 in an interactive chat session
-kind: handoff
-blocks: M14 (AoE4 build sets: save 1-3 builds together, open them by lin…)
-options: A) Done | B) Not now
-recommendation: A: run /code-factory:manage strategy-game-sim milestone M14 in a terminal in the code repo
-thread: 1577393614345207980
-
-M14 is at stage 0 (criteria) and designQuestions is chat, so a headless drive cannot run it. Nothing else is waiting on the board.
-
-### Answer

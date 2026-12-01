@@ -326,7 +326,7 @@ Touches simulation rules (`simulate.ts`, `houses.ts`; critical path, high risk):
 
 ### Exit criteria
 
-Drafted 2026-11-30 from the BACKLOG item "save a named combination (set) of 1-3 related builds" (owner via session, 2026-11-25, with its owner decisions: sets are server-backed and shareable by link; the pin compare is removed with no migration); confirmed by the owner when M14 starts. Left for later milestones: sim accuracy and gather rates, patch tracking, English tech gaps, spread of outcomes, overlay import/export (held, Q152).
+Drafted 2026-11-30 from the BACKLOG item "save a named combination (set) of 1-3 related builds" (owner via session, 2026-11-25, with its owner decisions: sets are server-backed and shareable by link; the pin compare is removed with no migration); confirmed by the owner 2026-12-01 (chat). Left for later milestones: sim accuracy and gather rates, patch tracking, English tech gaps, spread of outcomes, overlay import/export (held, Q152).
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
