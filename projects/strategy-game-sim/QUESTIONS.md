@@ -25,4 +25,18 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q158
+next: Q159
+
+## Q158: M13.4: check the population-past-200 changes on production
+kind: handoff
+blocks: M13 (AoE4 population past the 200 cap: production continues, and…)
+options: A) Done: checked, M13.4 can close | B) Not now
+recommendation: A: close M13 once checked
+priority: low
+thread: 1577176728147591221
+
+M13 code criteria are done and merged; only the owner check remains (PR previews, then production).
+- M13.1-M13.3 done (SGS-215/216/217 integrated)
+- nothing else is eligible: no open PRs, no backlog tagged for a pipeline
+
+### Answer
