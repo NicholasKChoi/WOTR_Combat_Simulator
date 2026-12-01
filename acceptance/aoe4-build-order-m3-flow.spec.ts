@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { SimulationResult, SimWarning } from '../lib/aoe4-build-order/model'
-import { INVALID_PASTE, RESOURCE_CHARTS, expectedCompareKeys, openPage, showView, waitForRun } from './helpers'
+import { INVALID_PASTE, expectedCompareKeys, openPage, showView, waitForRun } from './helpers'
 
 const FLOW_PASTE = [
   'start 6 sheep -> sheep',
@@ -54,16 +54,9 @@ test.describe('AoE4 build order M3 flow', () => {
     await expect(page.getByTestId('compare-key-numbers')).toBeVisible()
     const keys = await page.getByTestId('compare-row').evaluateAll((els) => els.map((el) => el.getAttribute('data-key')))
     expect(keys).toEqual(expectedCompareKeys(result, pinnedResult))
-    for (const chart of RESOURCE_CHARTS) {
-      await expect(page.getByTestId(chart).locator('path[data-series="food"]')).toHaveCount(1)
-      await expect(page.getByTestId(chart).locator('path[data-series="pinned:food"]')).toHaveCount(1)
-    }
 
     await page.getByTestId('unpin-run').click()
     await expect(page.getByTestId('compare-key-numbers')).toHaveCount(0)
-    for (const chart of RESOURCE_CHARTS) {
-      await expect(page.getByTestId(chart).locator('path[data-series="pinned:food"]')).toHaveCount(0)
-    }
   })
 
   test('the ENG 1TC gold reaction shows in the step table, and its depletion is not a warning', async ({ page }) => {

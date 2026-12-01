@@ -8,7 +8,6 @@ const POPULATION = 'chart-population'
 const UNITS = 'chart-units-produced'
 const UPGRADE_BUILD_LABEL = "ENG Knight/Longbow (King's Palace)"
 const MARKED_CHARTS = [UNITS, POPULATION]
-const PINNED_LINE: Record<string, string> = { [UNITS]: 'pinned:villager', [POPULATION]: 'pinned:population' }
 const SHORT_RUN_SECONDS = '600'
 const LONG_RUN_SECONDS = '1800'
 const NEAR_LONG_RUN_SECONDS = '1790'
@@ -120,7 +119,6 @@ test.describe('AoE4 population cap mark', () => {
       await expect(page.getByTestId(id).getByTestId('chart-marker')).toHaveCount(0)
       await expect(mark).toHaveCount(1)
       await page.getByTestId('pin-run').click()
-      await expect(page.getByTestId(id).locator(`path[data-series="${PINNED_LINE[id]}"]`)).toHaveCount(1)
       await expect(mark).toHaveCount(1)
       await expect(markLabel(page, id)).toHaveText('Population cap 18:15')
       await expect.poll(() => mark.evaluate((el) => el.getBoundingClientRect().left)).toBe(before)
@@ -227,7 +225,6 @@ test.describe('AoE4 population cap mark', () => {
   test('a pinned run that reached the cap draws no mark against a current run that did not, and its cap time is in the Key results row', async ({ page }) => {
     const pinned = await setup(page)
     await page.getByTestId('pin-run').click()
-    await expect(page.getByTestId(POPULATION).locator('path[data-series="pinned:population"]')).toHaveCount(1)
     const response = await waitForRun(page, () => setDurationInPlace(page, SHORT_RUN_SECONDS))
     expect(bodyDuration(response.request())).toBe(Number(SHORT_RUN_SECONDS))
     expect(((await response.json()) as SimulationResult).populationCapReachedAt, 'the 600 s run does not reach the cap').toBeNull()
@@ -240,11 +237,9 @@ test.describe('AoE4 population cap mark', () => {
   test('a pinned run that reached the cap adds no mark to the Units produced chart when the current run did not', async ({ page }) => {
     await setup(page)
     await page.getByTestId('pin-run').click()
-    await expect(page.getByTestId(UNITS).locator(`path[data-series="${PINNED_LINE[UNITS]}"]`)).toHaveCount(1)
     await expect(marks(page, UNITS)).toHaveCount(1)
     const response = await waitForRun(page, () => setDurationInPlace(page, SHORT_RUN_SECONDS))
     expect(((await response.json()) as SimulationResult).populationCapReachedAt, 'the 600 s run does not reach the cap').toBeNull()
-    await expect(page.getByTestId(UNITS).locator(`path[data-series="${PINNED_LINE[UNITS]}"]`)).toHaveCount(1)
     await expect(marks(page, UNITS)).toHaveCount(0)
   })
 

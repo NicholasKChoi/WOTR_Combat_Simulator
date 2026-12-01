@@ -1,53 +1,93 @@
 import { describe, expect, it } from 'vitest'
 import type { ChartMarkerKind } from '../../../lib/aoe4-build-order/model'
-import { type ChartRow, PALETTE, formatChartValue, isLineHidden, legendItems, lineOffsets, pinnedKey, seriesColor, toChartRows, toOffsetChartRows, toggleHidden, trueCount, valueAt, wholeNumberAxis } from './chart-rows'
+import { type ChartRow, type ChartSeries, type RunPosition, type RunSeries, PALETTE, RUN_LINE_STYLE, RUN_STROKE_DASH, activeRun, formatChartValue, isLineHidden, keyColors, legendItems, lineOffsets, runKey, runLines, seriesColor, toChartRows, toOffsetChartRows, toggleHidden, trueCount, valueAt, wholeNumberAxis } from './chart-rows'
+
+const run = (position: RunPosition, times: number[], series: ChartSeries[], name = `Build ${position}`): RunSeries => ({ position, name, times, series })
+const line = (key: string, values: number[] = [], name = key.toUpperCase()): ChartSeries => ({ key, name, values })
+
+describe('runKey and RUN_STROKE_DASH', () => {
+    it.each<[RunPosition, string, string | undefined, string]>([
+        [1, 'food', undefined, 'solid'],
+        [2, 'food', '6 4', 'dashed'],
+        [3, 'food', '2 3', 'dotted'],
+    ])('position %i gives the data key for %s, dash %s and line style %s', (position, key, dash, style) => {
+        expect(runKey(position, key)).toBe(position === 1 ? 'food' : `m${position}:food`)
+        expect(RUN_STROKE_DASH[position]).toBe(dash)
+        expect(RUN_LINE_STYLE[position]).toBe(style)
+    })
+})
+
+describe('activeRun', () => {
+    const runs = [run(1, [], []), run(2, [], []), run(3, [], [])]
+    it('returns the run at the active position', () => {
+        expect(activeRun(runs, 2)).toBe(runs[1])
+    })
+    it('returns the first run when no run has the position', () => {
+        expect(activeRun(runs.slice(0, 2), 3)).toBe(runs[0])
+    })
+})
+
 
 describe('toChartRows', () => {
-    it('makes one row per time with a value per series', () => {
-        const rows = toChartRows([0, 5, 10], [
-            { key: 'a', name: 'A', values: [1, 2, 3] },
-            { key: 'b', name: 'B', values: [4, 5, 6] },
-        ])
+    it('makes one row per time with a bare-keyed value per series for one run at position 1', () => {
+        const rows = toChartRows([run(1, [0, 5, 10], [line('a', [1, 2, 3]), line('b', [4, 5, 6])])])
         expect(rows).toEqual([{ t: 0, a: 1, b: 4 }, { t: 5, a: 2, b: 5 }, { t: 10, a: 3, b: 6 }])
     })
 
     it('returns rows with only t when there are no series', () => {
-        expect(toChartRows([0, 5], [])).toEqual([{ t: 0 }, { t: 5 }])
+        expect(toChartRows([run(1, [0, 5], [])])).toEqual([{ t: 0 }, { t: 5 }])
     })
 
     it('returns no rows for empty times', () => {
-        expect(toChartRows([], [{ key: 'a', name: 'A', values: [] }])).toEqual([])
+        expect(toChartRows([run(1, [], [line('a')])])).toEqual([])
+    })
+
+    it('keys a lone run at position 2 by its position, not by the run count', () => {
+        const rows = toChartRows([run(2, [0, 5], [line('a', [1, 2])])])
+        expect(rows).toEqual([{ t: 0, 'm2:a': 1 }, { t: 5, 'm2:a': 2 }])
+        expect('a' in rows[0]).toBe(false)
+    })
+
+    it('spans the union of times for runs of different lengths and leaves a key out of times outside its run', () => {
+        const rows = toChartRows([
+            run(1, [0, 5, 10], [line('a', [1, 2, 3])]),
+            run(2, [0, 5], [line('a', [4, 5])]),
+            run(3, [0, 5, 10, 15], [line('a', [7, 8, 9, 10])]),
+        ])
+        expect(rows).toEqual([
+            { t: 0, a: 1, 'm2:a': 4, 'm3:a': 7 },
+            { t: 5, a: 2, 'm2:a': 5, 'm3:a': 8 },
+            { t: 10, a: 3, 'm3:a': 9 },
+            { t: 15, 'm3:a': 10 },
+        ])
+        expect('a' in rows[3]).toBe(false)
+        expect('m2:a' in rows[2]).toBe(false)
+    })
+
+    it('merges a time two runs share into one row and sorts a union whose later run starts earlier', () => {
+        const rows = toChartRows([run(1, [5, 10], [line('a', [1, 2])]), run(2, [0, 5], [line('a', [3, 4])])])
+        expect(rows).toEqual([{ t: 0, 'm2:a': 3 }, { t: 5, a: 1, 'm2:a': 4 }, { t: 10, a: 2 }])
+    })
+
+    it('puts a later run values under its own key even when only a later run has the series', () => {
+        const rows = toChartRows([run(1, [0], [line('a', [1])]), run(3, [0], [line('z', [9])])])
+        expect(rows).toEqual([{ t: 0, a: 1, 'm3:z': 9 }])
     })
 })
 
-describe('toChartRows with a pinned run', () => {
-    const current = [{ key: 'a', name: 'A', values: [1, 2, 3] }]
+describe('keyColors', () => {
+    const runs = [run(1, [], [line('a'), line('b')]), run(2, [], [line('c'), line('a')]), run(3, [], [line('d'), line('c'), line('b')])]
 
-    it('uses the union of times and leaves absent keys out of rows outside a series own times', () => {
-        const rows = toChartRows([0, 5, 10], current, { times: [0, 5, 10, 15], series: [{ key: 'a', name: 'A', values: [7, 8, 9, 10] }] })
-        expect(rows).toEqual([
-            { t: 0, a: 1, 'pinned:a': 7 },
-            { t: 5, a: 2, 'pinned:a': 8 },
-            { t: 10, a: 3, 'pinned:a': 9 },
-            { t: 15, 'pinned:a': 10 },
-        ])
-        expect('a' in rows[3]).toBe(false)
+    it('numbers a key by its place in the union of keys in position order, one colour in every run', () => {
+        expect([...keyColors(runs)]).toEqual([['a', seriesColor(0)], ['b', seriesColor(1)], ['c', seriesColor(2)], ['d', seriesColor(3)]])
     })
 
-    it('leaves pinned keys out of times the pinned run lacks', () => {
-        const rows = toChartRows([0, 5, 10], current, { times: [0, 10], series: [{ key: 'a', name: 'A', values: [7, 9] }] })
-        expect(rows.map((r) => r.t)).toEqual([0, 5, 10])
-        expect('pinned:a' in rows[1]).toBe(false)
-        expect(rows[2]['pinned:a']).toBe(9)
+    it('numbers a run keys from the union, not from that run own series list', () => {
+        expect(keyColors([run(1, [], [line('a')]), run(2, [], [line('b')])]).get('b')).toBe(seriesColor(1))
     })
 
-    it('sorts a union whose pinned times start earlier and drops duplicates', () => {
-        const rows = toChartRows([5, 10], current.map((s) => ({ ...s, values: [1, 2] })), { times: [0, 5], series: [] })
-        expect(rows.map((r) => r.t)).toEqual([0, 5, 10])
-    })
-
-    it('prefixes the pinned key', () => {
-        expect(pinnedKey('food')).toBe('pinned:food')
+    it('numbers one run keys by their place in its series', () => {
+        expect(keyColors([run(1, [], [line('x'), line('y')])]).get('y')).toBe(seriesColor(1))
     })
 })
 
@@ -87,48 +127,73 @@ describe('toggleHidden', () => {
 })
 
 describe('legendItems', () => {
-    const s = (key: string) => ({ key, name: key.toUpperCase(), values: [] })
-    const pinned = { times: [], series: [s('c'), s('b'), s('z')] }
+    const runs = [run(1, [], [line('a'), line('b'), line('c')]), run(2, [], [line('c', [], 'C two'), line('b'), line('z')]), run(3, [], [line('y')])]
 
-    it('lists each key once: current keys in order, then pinned-only keys in pinned order', () => {
-        const items = legendItems([s('a'), s('b'), s('c')], pinned)
-        expect(items.map((i) => [i.key, i.name, i.lines])).toEqual([
-            ['a', 'A', 'current'],
-            ['b', 'B', 'both'],
-            ['c', 'C', 'both'],
-            ['z', 'Z', 'pinned'],
+    it('lists each key once in union order, named from the lowest position that has it, with that position line style', () => {
+        expect(legendItems(runs).map((i) => [i.key, i.name, i.lineStyle])).toEqual([
+            ['a', 'A', 'solid'],
+            ['b', 'B', 'solid'],
+            ['c', 'C', 'solid'],
+            ['z', 'Z', 'dashed'],
+            ['y', 'Y', 'dotted'],
         ])
     })
 
-    it('lists every series as current without a pinned run', () => {
-        expect(legendItems([s('a'), s('b')]).map((i) => i.lines)).toEqual(['current', 'current'])
+    it('colours each item by its place in the union', () => {
+        expect(legendItems(runs).map((i) => i.color)).toEqual([0, 1, 2, 3, 4].map(seriesColor))
     })
 
-    it('colours current and both items by index and a pinned-only item after the current series by pinned index', () => {
-        const items = legendItems([s('a'), s('b'), s('c')], pinned)
-        expect(items.map((i) => i.color)).toEqual([seriesColor(0), seriesColor(1), seriesColor(2), seriesColor(3 + 2)])
-        expect(items[3].color).not.toBe(seriesColor(0))
+    it('draws every item solid for one run at position 1 and dashed for one run at position 2', () => {
+        expect(legendItems([run(1, [], [line('a'), line('b')])]).map((i) => i.lineStyle)).toEqual(['solid', 'solid'])
+        expect(legendItems([run(2, [], [line('a'), line('b')])]).map((i) => i.lineStyle)).toEqual(['dashed', 'dashed'])
+    })
+})
+
+describe('runLines', () => {
+    const runs = [
+        run(1, [], [line('a'), line('b')], 'Boom'),
+        run(2, [], [line('b'), line('c')], 'Rush'),
+        run(3, [], [line('c')], 'Late'),
+    ]
+    const none = new Set<string>()
+
+    it('gives each run and key its data key, dash, the key colour, and the hidden flag', () => {
+        expect(runLines(runs, none, 3).map((l) => [l.dataKey, l.dash, l.color, l.hidden])).toEqual([
+            ['a', undefined, seriesColor(0), false],
+            ['b', undefined, seriesColor(1), false],
+            ['m2:b', '6 4', seriesColor(1), false],
+            ['m2:c', '6 4', seriesColor(2), false],
+            ['m3:c', '2 3', seriesColor(2), false],
+        ])
+    })
+
+    it('names a line by its series alone with fewer than two runs drawn and with the run when two or more are', () => {
+        expect(runLines(runs, none, 1).map((l) => l.name)).toEqual(['A', 'B', 'B', 'C', 'C'])
+        expect(runLines(runs, none, 2).map((l) => l.name)).toEqual(['A (1. Boom)', 'B (1. Boom)', 'B (2. Rush)', 'C (2. Rush)', 'C (3. Late)'])
+        expect(runLines(runs, none, 0)[0].name).toBe('A')
+    })
+
+    it('hides a bare key in every run, not only the line whose data key equals it', () => {
+        const lines = runLines(runs, new Set(['b']), 3)
+        expect(lines.filter((l) => l.hidden).map((l) => l.dataKey)).toEqual(['b', 'm2:b'])
+    })
+
+    it('keeps a lone run at position 2 under m2: keys with the 6 4 dash and bare names', () => {
+        const lines = runLines([run(2, [], [line('a')], 'Rush')], none, 1)
+        expect(lines.map((l) => [l.dataKey, l.dash, l.name])).toEqual([['m2:a', '6 4', 'A']])
     })
 })
 
 describe('isLineHidden', () => {
-    it('hides a series by its plain key, which covers both its current and pinned lines', () => {
+    it('hides a series by its plain key', () => {
         const hidden = new Set(['a'])
         expect(isLineHidden(hidden, 'a')).toBe(true)
         expect(isLineHidden(hidden, 'b')).toBe(false)
     })
 
-    it('hides the pinned line of a pinned-only series by its series key', () => {
-        expect(isLineHidden(new Set(['z']), 'z')).toBe(true)
-    })
-
-    it('hides a series whose own key starts with the pinned prefix only when that exact key is hidden', () => {
-        expect(isLineHidden(new Set(['pinned:x']), 'pinned:x')).toBe(true)
-        expect(isLineHidden(new Set(['x']), 'pinned:x')).toBe(false)
-    })
-
-    it('does not treat a pinned key in the hidden set as hiding anything', () => {
-        expect(isLineHidden(new Set([pinnedKey('a')]), 'a')).toBe(false)
+    it('hides a series whose own key starts with a run prefix only when that exact key is hidden', () => {
+        expect(isLineHidden(new Set(['m2:x']), 'm2:x')).toBe(true)
+        expect(isLineHidden(new Set(['x']), 'm2:x')).toBe(false)
     })
 })
 
@@ -161,17 +226,14 @@ describe('lineOffsets', () => {
 })
 
 describe('toOffsetChartRows', () => {
-    const series = [
-        { key: 'a', name: 'A', values: [1, 0, 2] },
-        { key: 'b', name: 'B', values: [1, 0, 1] },
-        { key: 'c', name: 'C', values: [1, 0, 1] },
-    ]
+    const series = [line('a', [1, 0, 2]), line('b', [1, 0, 1]), line('c', [1, 0, 1])]
     const times = [0, 5, 10]
+    const one = [run(1, times, series)]
     const none = new Set<string>()
 
     it('draws equal counts at distinct values, each within half a building above its true count', () => {
-        const rows = toOffsetChartRows(times, series, undefined, none)
-        const raw = toChartRows(times, series)
+        const rows = toOffsetChartRows(one, none)
+        const raw = toChartRows(one)
         expect(raw[0].a).toBe(raw[0].b)
         expect(new Set([rows[0].a, rows[0].b, rows[0].c]).size).toBe(3)
         rows.forEach((row, i) => {
@@ -183,7 +245,7 @@ describe('toOffsetChartRows', () => {
     })
 
     it('keeps a building at the same offset at every time and a count of 0 at or above 0', () => {
-        const rows = toOffsetChartRows(times, series, undefined, none)
+        const rows = toOffsetChartRows(one, none)
         expect(rows[1].c).toBeGreaterThan(0)
         for (const s of series) {
             const offsets = rows.map((row, i) => row[s.key] - s.values[i])
@@ -192,28 +254,46 @@ describe('toOffsetChartRows', () => {
     })
 
     it('gives a hidden building no slot, so the others sit where a chart without it draws them', () => {
-        const without = toOffsetChartRows(times, series.slice(1), undefined, none)
-        const hiddenRows = toOffsetChartRows(times, series, undefined, new Set(['a']))
+        const without = toOffsetChartRows([run(1, times, series.slice(1))], none)
+        const hiddenRows = toOffsetChartRows(one, new Set(['a']))
         expect(hiddenRows.map((r) => [r.b, r.c])).toEqual(without.map((r) => [r.b, r.c]))
     })
 
-    it('draws a pinned line at the offset of the current line with its key and gives a pinned-only key its own slot', () => {
-        const pinned = { times, series: [{ key: 'b', name: 'B', values: [1, 0, 1] }, { key: 'z', name: 'Z', values: [1, 0, 1] }] }
-        const rows = toOffsetChartRows(times, series, pinned, none)
-        expect(rows[0]['pinned:b']).toBe(rows[0].b)
-        const all = [rows[0].a, rows[0].b, rows[0].c, rows[0]['pinned:z']]
-        expect(new Set(all).size).toBe(4)
-        expect(rows[0]['pinned:z']).toBeGreaterThan(rows[0].c)
+    it('draws a later run line at the offset of the same key in run 1 and gives a key only run 3 has its own slot', () => {
+        const runs = [
+            run(1, times, series),
+            run(2, times, [line('b', [1, 0, 1]), line('z', [1, 0, 1])]),
+            run(3, times, [line('y', [1, 0, 1]), line('a', [1, 0, 2])]),
+        ]
+        const rows = toOffsetChartRows(runs, none)
+        expect(rows[0]['m2:b']).toBe(rows[0].b)
+        expect(rows[0]['m3:a']).toBe(rows[0].a)
+        const all = [rows[0].a, rows[0].b, rows[0].c, rows[0]['m2:z'], rows[0]['m3:y']]
+        expect(new Set(all).size).toBe(5)
+        for (const value of all) {
+            expect(value - 1).toBeGreaterThanOrEqual(0)
+            expect(value - 1).toBeLessThan(0.5)
+        }
+        expect(rows[0]['m3:y']).toBeGreaterThan(rows[0]['m2:z'])
+    })
+
+    it('gives a hidden key no slot in any run', () => {
+        const runs = [run(1, times, series), run(2, times, [line('a', [1, 0, 2]), line('z', [1, 0, 1])])]
+        const hiddenRows = toOffsetChartRows(runs, new Set(['a']))
+        expect(hiddenRows[0].a).toBe(1)
+        expect(hiddenRows[0]['m2:a']).toBe(1)
+        const without = toOffsetChartRows([run(1, times, series.slice(1)), run(2, times, [line('z', [1, 0, 1])])], none)
+        expect(hiddenRows.map((r) => [r.b, r.c, r['m2:z']])).toEqual(without.map((r) => [r.b, r.c, r['m2:z']]))
     })
 
     it.each([
-        ['the current run ends before a longer pinned run', times],
-        ['the current series have fewer values than times', [...times, 15]],
-    ])('keeps a missing current value undefined, not NaN, when %s', (_case, currentTimes) => {
-        const pinned = { times: [...times, 15], series: [{ key: 'a', name: 'A', values: [1, 0, 2, 3] }] }
-        const rows = toOffsetChartRows(currentTimes, series, pinned, none)
+        ['run 1 ends before a longer run 2', times],
+        ['run 1 series have fewer values than times', [...times, 15]],
+    ])('keeps a missing run 1 value undefined, not NaN, when %s', (_case, firstTimes) => {
+        const runs = [run(1, firstTimes, series), run(2, [...times, 15], [line('a', [1, 0, 2, 3])])]
+        const rows = toOffsetChartRows(runs, none)
         expect(rows[3].t).toBe(15)
-        expect(rows[3]['pinned:a']).toBe(3)
+        expect(rows[3]['m2:a']).toBe(3 + rows[0].a - 1)
         expect(rows[3].b).toBeUndefined()
     })
 })
@@ -232,19 +312,29 @@ describe('wholeNumberAxis', () => {
         expect(wholeNumberAxis(rowsWith(a, b), none)).toEqual({ domain, ticks })
     })
 
-    it('ignores hidden buildings and their pinned lines', () => {
-        const rows: ChartRow[] = [{ t: 0, a: 7.2, b: 1.1, 'pinned:a': 9.2 }]
-        expect(wholeNumberAxis(rows, none).domain).toEqual([0, 10])
+    it('ignores hidden buildings in every run, even when a later run holds the highest value', () => {
+        const rows: ChartRow[] = [{ t: 0, a: 7.2, b: 1.1, 'm2:a': 9.2, 'm3:a': 12.4 }]
+        expect(wholeNumberAxis(rows, none).domain).toEqual([0, 13])
         expect(wholeNumberAxis(rows, new Set(['a'])).domain).toEqual([0, 2])
+    })
+
+    it('counts a visible key m2: line', () => {
+        expect(wholeNumberAxis([{ t: 0, a: 1, 'm2:a': 9.2 }], none).domain).toEqual([0, 10])
     })
 })
 
 describe('trueCount', () => {
     it('returns the integer count for a row drawn with an offset, not the drawn value', () => {
-        const row = toOffsetChartRows([0], [{ key: 'a', name: 'A', values: [0] }, { key: 'b', name: 'B', values: [2] }], undefined, new Set())[0]
+        const row = toOffsetChartRows([run(1, [0], [line('a', [0]), line('b', [2])])], new Set())[0]
         expect(row.b).not.toBe(2)
         expect(trueCount(row, 'b')).toBe(2)
         expect(trueCount(row, 'a')).toBe(0)
+    })
+
+    it('returns the integer count for a lifted m2: value', () => {
+        const row = toOffsetChartRows([run(1, [0], [line('a', [0]), line('b', [1])]), run(2, [0], [line('b', [3])])], new Set())[0]
+        expect(row['m2:b']).not.toBe(3)
+        expect(trueCount(row, 'm2:b')).toBe(3)
     })
 })
 

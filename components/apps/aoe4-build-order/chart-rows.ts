@@ -1,43 +1,72 @@
+import type { SimulationResult } from '../../../lib/aoe4-build-order/model'
+
 export interface ChartSeries {
     key: string
     name: string
     values: number[]
 }
 
-export interface PinnedSeries {
+export type RunPosition = 1 | 2 | 3
+
+export interface ChartRun {
+    position: RunPosition
+    name: string
+    result: SimulationResult
+}
+
+export type LineStyle = 'solid' | 'dashed' | 'dotted'
+
+export const RUN_STROKE_DASH: Readonly<Record<RunPosition, string | undefined>> = { 1: undefined, 2: '6 4', 3: '2 3' }
+
+export const RUN_LINE_STYLE: Readonly<Record<RunPosition, LineStyle>> = { 1: 'solid', 2: 'dashed', 3: 'dotted' }
+
+export const runKey = (position: RunPosition, key: string): string => (position === 1 ? key : `m${position}:${key}`)
+
+export const activeRun = <T extends { position: RunPosition }>(runs: readonly T[], activePosition: RunPosition): T => runs.find((run) => run.position === activePosition) ?? runs[0]
+
+const RUN_KEY_PREFIX = /^m[23]:/
+
+const seriesKeyOf = (rowKey: string): string => rowKey.replace(RUN_KEY_PREFIX, '')
+
+export interface TimedSeries {
     times: number[]
     series: ChartSeries[]
 }
 
-const PINNED_PREFIX = 'pinned:'
-
-export const pinnedKey = (key: string): string => PINNED_PREFIX + key
-
-const seriesKeyOf = (rowKey: string): string => (rowKey.startsWith(PINNED_PREFIX) ? rowKey.slice(PINNED_PREFIX.length) : rowKey)
+export interface RunSeries extends TimedSeries {
+    position: RunPosition
+    name: string
+}
 
 export type ChartRow = { t: number } & Record<string, number>
 
-export function toChartRows(times: number[], series: ChartSeries[], pinned?: PinnedSeries): ChartRow[] {
-    if (!pinned) {
-        return times.map((t, i) => {
-            const row: ChartRow = { t }
-            for (const s of series) row[s.key] = s.values[i]
-            return row
-        })
-    }
+export function toChartRows(runs: readonly RunSeries[]): ChartRow[] {
     const rows = new Map<number, ChartRow>()
-    for (const t of [...times, ...pinned.times].sort((a, b) => a - b)) {
+    for (const t of runs.flatMap((run) => run.times).sort((a, b) => a - b)) {
         if (!rows.has(t)) rows.set(t, { t })
     }
-    const fill = (own: number[], list: ChartSeries[], keyOf: (key: string) => string) => {
-        own.forEach((t, i) => {
+    for (const run of runs) {
+        run.times.forEach((t, i) => {
             const row = rows.get(t)!
-            for (const s of list) row[keyOf(s.key)] = s.values[i]
+            for (const s of run.series) row[runKey(run.position, s.key)] = s.values[i]
         })
     }
-    fill(times, series, (key) => key)
-    fill(pinned.times, pinned.series, pinnedKey)
     return [...rows.values()]
+}
+
+interface UnionKey {
+    key: string
+    name: string
+    position: RunPosition
+}
+
+// Each key once, in the order of the first run (by list order) that has it.
+function unionKeys(runs: readonly RunSeries[]): UnionKey[] {
+    const union = new Map<string, UnionKey>()
+    for (const run of runs) {
+        for (const s of run.series) if (!union.has(s.key)) union.set(s.key, { key: s.key, name: s.name, position: run.position })
+    }
+    return [...union.values()]
 }
 
 const MAX_LINE_OFFSET = 0.45
@@ -47,16 +76,10 @@ export function lineOffsets(keys: readonly string[]): Record<string, number> {
     return Object.fromEntries(keys.map((key, i) => [key, (i * MAX_LINE_OFFSET) / keys.length]))
 }
 
-// Slot order: visible current series, then visible keys only the pinned run has. Hidden keys take no slot.
-function offsetSlotKeys(series: readonly ChartSeries[], pinned: PinnedSeries | undefined, hidden: ReadonlySet<string>): string[] {
-    const keys = [...series, ...(pinned?.series ?? [])].map((s) => s.key).filter((key) => !hidden.has(key))
-    return [...new Set(keys)]
-}
-
-// Rows for integer-valued series whose lines would coincide: each line is lifted by its key's offset, and a pinned
-// line takes the offset of the current line with the same key.
-export function toOffsetChartRows(times: number[], series: ChartSeries[], pinned: PinnedSeries | undefined, hidden: ReadonlySet<string>): ChartRow[] {
-    const offsets = lineOffsets(offsetSlotKeys(series, pinned, hidden))
+// Rows for integer-valued series whose lines would coincide: each line is lifted by its key's offset, and the same key
+// takes the same offset in every run. Slots go to the visible keys of the union; hidden keys take none.
+export function toOffsetChartRows(runs: readonly RunSeries[], hidden: ReadonlySet<string>): ChartRow[] {
+    const offsets = lineOffsets(unionKeys(runs).map((u) => u.key).filter((key) => !hidden.has(key)))
     const lift = (row: ChartRow): ChartRow => {
         const lifted: ChartRow = { t: row.t }
         for (const [key, value] of Object.entries(row)) {
@@ -66,7 +89,7 @@ export function toOffsetChartRows(times: number[], series: ChartSeries[], pinned
         }
         return lifted
     }
-    return toChartRows(times, series, pinned).map(lift)
+    return toChartRows(runs).map(lift)
 }
 
 // The offset is below half a count, so rounding a lifted value gives back the integer count.
@@ -110,31 +133,46 @@ export function seriesColor(index: number): string {
     return PALETTE[index % PALETTE.length]
 }
 
-// A pinned series keeps the colour of the current series with the same key, else follows the current series by pinned index.
-export function pinnedColor(series: readonly ChartSeries[], key: string, pinnedIndex: number): string {
-    const current = series.findIndex((c) => c.key === key)
-    return seriesColor(current >= 0 ? current : series.length + pinnedIndex)
+// A key's colour is its place in the union of the runs' keys, so the same key has one colour in every run.
+export function keyColors(runs: readonly RunSeries[]): Map<string, string> {
+    return new Map(unionKeys(runs).map((u, i) => [u.key, seriesColor(i)]))
 }
 
 export interface LegendItem {
     key: string
     name: string
     color: string
-    lines: 'current' | 'pinned' | 'both'
+    lineStyle: LineStyle
 }
 
-export function legendItems(series: readonly ChartSeries[], pinned?: PinnedSeries): LegendItem[] {
-    const pinnedSeries = pinned?.series ?? []
-    const items = series.map((s, i): LegendItem => ({
-        key: s.key,
-        name: s.name,
-        color: seriesColor(i),
-        lines: pinnedSeries.some((p) => p.key === s.key) ? 'both' : 'current',
-    }))
-    const pinnedOnly = pinnedSeries.flatMap((s, i): LegendItem[] =>
-        series.some((c) => c.key === s.key) ? [] : [{ key: s.key, name: s.name, color: pinnedColor(series, s.key, i), lines: 'pinned' }],
+export function legendItems(runs: readonly RunSeries[]): LegendItem[] {
+    return unionKeys(runs).map((u, i) => ({ key: u.key, name: u.name, color: seriesColor(i), lineStyle: RUN_LINE_STYLE[u.position] }))
+}
+
+export interface RunLine {
+    position: RunPosition
+    key: string
+    dataKey: string
+    name: string
+    color: string
+    dash: string | undefined
+    hidden: boolean
+}
+
+// `drawnRunCount` is how many runs the chart draws: the series name carries the run only when two or more are.
+export function runLines(runs: readonly RunSeries[], hidden: ReadonlySet<string>, drawnRunCount: number): RunLine[] {
+    const colors = keyColors(runs)
+    return runs.flatMap((run) =>
+        run.series.map((s) => ({
+            position: run.position,
+            key: s.key,
+            dataKey: runKey(run.position, s.key),
+            name: drawnRunCount >= 2 ? `${s.name} (${run.position}. ${run.name})` : s.name,
+            color: colors.get(s.key)!,
+            dash: RUN_STROKE_DASH[run.position],
+            hidden: isLineHidden(hidden, s.key),
+        })),
     )
-    return [...items, ...pinnedOnly]
 }
 
 export function isLineHidden(hidden: ReadonlySet<string>, seriesKey: string): boolean {

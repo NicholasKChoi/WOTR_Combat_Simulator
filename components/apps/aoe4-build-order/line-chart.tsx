@@ -4,13 +4,14 @@ import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceL
 import { formatMinSec } from '../../../lib/aoe4-build-order/format-time'
 import type { ChartMarker } from '../../../lib/aoe4-build-order/model'
 import {
-    type ChartSeries,
-    type PinnedSeries,
+    type RunPosition,
+    type RunSeries,
+    RUN_STROKE_DASH,
+    activeRun,
     formatChartValue,
-    isLineHidden,
-    pinnedColor,
-    pinnedKey,
-    seriesColor,
+    keyColors,
+    runKey,
+    runLines,
     toOffsetChartRows,
     toChartRows,
     toggleHidden,
@@ -33,12 +34,13 @@ import {
     visibleMarkers,
 } from './chart-markers'
 import { type ChartControls, ChartHeaderRow } from './chart-header'
-import { PinnedLegend, SeriesLegend, pinnedLegendShown } from './chart-legend'
+import { RunLegend, SeriesLegend } from './chart-legend'
+import { drawnRunPositions, otherRunAgeUps } from './chart-runs'
 import { ChartZoomBar } from './chart-zoom-bar'
-import { type TimeWindow, rowsInWindow } from './chart-zoom'
+import { type TimeWindow, inWindow, rowsInWindow } from './chart-zoom'
 import { type PlotBox, useChartZoom } from './use-chart-zoom'
 import type { StepSpan } from './step-annotations'
-import { type UpgradeDot, upgradeTierName, visibleUpgradeDots } from './result-series'
+import { type UpgradeDot, upgradeDotsInDrawOrder, upgradeTierName, visibleUpgradeDots } from './result-series'
 import { UpgradeTierText } from './upgrade-tier-text'
 import styles from './results.module.css'
 
@@ -53,16 +55,15 @@ const LABEL_FONT_SIZE = 12
 const BAND_COLOR = '#0d6efd'
 
 const DOT_RADIUS = 4
-const PINNED_DOT_RADIUS = 5
-const PINNED_TIER_TEXT_OPACITY = 0.6
-// Recharts orders same-layer reference dots by registration, which put the current dots first in the DOM; explicit layers keep the filled dot above the pinned ring.
-const PINNED_DOT_Z_INDEX = 600
+const RING_RADIUS = 5
+const RING_TIER_TEXT_OPACITY = 0.6
+// Recharts orders same-layer reference dots by registration; explicit layers keep every filled dot above every ring,
+// and a ring of a lower position above one of a higher position.
+const RING_Z_INDEX = 600
 const DOT_Z_INDEX = 601
 const SELECTION_COLOR = '#6c757d'
 
 const NO_MARKER_VIEW: MarkerView = { hidden: new Set(), labelKind: null }
-
-const inWindow = (at: number, shown: TimeWindow) => at >= shown.from && at <= shown.to
 
 function readGridBox(plot: HTMLElement | null): PlotBox | null {
     const rect = plot?.querySelector('.recharts-cartesian-grid')?.getBoundingClientRect()
@@ -72,6 +73,28 @@ function readGridBox(plot: HTMLElement | null): PlotBox | null {
 export const timeMarkDrawn = (mark: ChartTimeMark | null, shown: TimeWindow, zoomed: boolean): mark is ChartTimeMark =>
     mark !== null && (!zoomed || inWindow(mark.at, shown))
 
+export interface RunTimeMark {
+    position: RunPosition
+    mark: ChartTimeMark
+    labelled: boolean
+    title: string
+}
+
+interface TimeMarkedRun {
+    position: RunPosition
+    name: string
+    timeMark: ChartTimeMark | null
+}
+
+// One mark per run whose own mark falls in the window. Only the active run's mark is labelled; the others carry a hover title.
+export function timeMarksToDraw(runs: readonly TimeMarkedRun[], activePosition: RunPosition, shown: TimeWindow, zoomed: boolean): RunTimeMark[] {
+    return runs.flatMap((run) =>
+        timeMarkDrawn(run.timeMark, shown, zoomed)
+            ? [{ position: run.position, mark: run.timeMark, labelled: run.position === activePosition, title: `${timeMarkLabel(run.timeMark)} (${run.position}. ${run.name})` }]
+            : [],
+    )
+}
+
 // A band drawn over a window: its overlap with the window when it spans time, its own time when it is one point, null when it falls outside.
 export function bandIn(band: StepSpan, shown: TimeWindow): StepSpan | null {
     if (band.from === band.to) return inWindow(band.from, shown) ? band : null
@@ -80,33 +103,34 @@ export function bandIn(band: StepSpan, shown: TimeWindow): StepSpan | null {
     return from < to ? { from, to } : null
 }
 
+export interface ChartRunData extends RunSeries {
+    markers: readonly ChartMarker[]
+    upgradeDots: readonly UpgradeDot[]
+    timeMark: ChartTimeMark | null
+}
+
 interface SeriesChartProps {
     testId: string
     title: string
     yLabel: string
-    times: number[]
-    series: ChartSeries[]
-    pinned?: PinnedSeries
-    markers?: readonly ChartMarker[]
-    pinnedMarkers?: readonly ChartMarker[]
+    runs: readonly ChartRunData[]
+    activePosition: RunPosition
     highlight?: StepSpan | null
     headerControls?: ReactNode
     layout?: ChartControls
     sectionRef?: (element: HTMLElement | null) => void
     offsetLines?: boolean
     markerView?: MarkerView
-    upgradeDots?: readonly UpgradeDot[]
-    pinnedUpgradeDots?: readonly UpgradeDot[]
-    timeMark?: ChartTimeMark | null
 }
 
 const trueCountFormatter: TooltipProps<number | string | readonly (number | string)[], number | string>['formatter'] = (value, _name, item) =>
     item.payload && typeof item.dataKey === 'string' ? trueCount(item.payload as ChartRow, item.dataKey) : formatChartValue(value)
 
-export function SeriesChart({ testId, title, yLabel, times, series, pinned, markers = [], pinnedMarkers = [], highlight = null, headerControls, layout, sectionRef, offsetLines = false, markerView = NO_MARKER_VIEW, upgradeDots = [], pinnedUpgradeDots = [], timeMark = null }: SeriesChartProps) {
+export function SeriesChart({ testId, title, yLabel, runs, activePosition, highlight = null, headerControls, layout, sectionRef, offsetLines = false, markerView = NO_MARKER_VIEW }: SeriesChartProps) {
     const [hidden, setHidden] = useState<Set<string>>(new Set())
     const [chartWidth, setChartWidth] = useState<number | null>(null)
-    const end = Math.max(1, ...times, ...(pinned?.times ?? []))
+    const active = activeRun(runs, activePosition)
+    const end = Math.max(1, ...runs.flatMap((run) => run.times))
     const plotWidth = Math.max(1, (chartWidth ?? 0) - Y_AXIS_WIDTH - 2 * CHART_MARGIN_PX)
     const [labelWidths, setLabelWidths] = useState<ReadonlyMap<string, number>>(new Map())
     const measureRef = useRef<SVGTextElement>(null)
@@ -124,16 +148,19 @@ export function SeriesChart({ testId, title, yLabel, times, series, pinned, mark
     )
     const chartBody = useRef<HTMLDivElement>(null)
     const drawn = (list: readonly ChartMarker[]) => (zoomed ? list.filter((m) => inWindow(m.at, shown)) : list)
-    const visible = drawn(visibleMarkers(markers, markerView.hidden))
+    const visible = drawn(visibleMarkers(active.markers, markerView.hidden))
     const labelled = labelledMarkers(visible, markerView.labelKind)
-    const ageUpHidden = markerView.hidden.has('age-up') && ageUpMarkers(markers).length > 0
-    const pinnedAgeUps = ageUpHidden ? [] : drawn(ageUpMarkers(pinnedMarkers))
-    const currentDots = visibleUpgradeDots(upgradeDots, { times, series }, shown, hidden)
-    const pinnedDots = pinned ? visibleUpgradeDots(pinnedUpgradeDots, pinned, shown, hidden) : []
-    const tierTexts = [
-        ...pinnedDots.map((dot) => ({ dot, r: PINNED_DOT_RADIUS })),
-        ...currentDots.map((dot) => ({ dot, r: DOT_RADIUS })),
-    ].map(({ dot, r }) => ({ at: dot.at, value: dot.value, r, text: upgradeTierName(dot.label, dot.key) }))
+    const shownWindow = zoomed ? shown : null
+    const otherAgeUps = otherRunAgeUps(runs, activePosition, markerView.hidden, shownWindow)
+    const drawnRuns = drawnRunPositions(runs, activePosition, hidden, markerView.hidden, shownWindow)
+    const colors = keyColors(runs)
+    const lines = runLines(runs, hidden, drawnRuns.length)
+    const orderedDots = upgradeDotsInDrawOrder(
+        runs.map((run) => ({ position: run.position, dots: visibleUpgradeDots(run.upgradeDots, run, shown, hidden) })),
+        activePosition,
+    )
+    const tierTexts = orderedDots.map(({ ring, dot }) => ({ at: dot.at, value: dot.value, r: ring ? RING_RADIUS : DOT_RADIUS, text: upgradeTierName(dot.label, dot.key) }))
+    const nameOf = (position: RunPosition) => runs.find((run) => run.position === position)?.name ?? ''
     const labelKey = labelled.map(markerLabel).join('\n')
 
     useEffect(() => {
@@ -153,9 +180,9 @@ export function SeriesChart({ testId, title, yLabel, times, series, pinned, mark
             : placeMarkers(labelled, shown.to - shown.from, plotWidth, (label) => labelWidths.get(label) ?? estimateLabelWidth(label), shown.from)
     const rows = placed.reduce((max, p) => Math.max(max, p.row + 1), 0)
     const placedByMarker = new Map(placed.map((p) => [p.marker, p]))
-    const drawnTimeMark = timeMarkDrawn(timeMark, shown, zoomed) ? timeMark : null
+    const timeMarks = timeMarksToDraw(runs, activePosition, shown, zoomed)
     const bodyId = `${testId}-body`
-    const allRows = offsetLines ? toOffsetChartRows(times, series, pinned, hidden) : toChartRows(times, series, pinned)
+    const allRows = offsetLines ? toOffsetChartRows(runs, hidden) : toChartRows(runs)
     const chartRows = zoomed ? rowsInWindow(allRows, shown) : allRows
     const band = highlight && zoomed ? bandIn(highlight, shown) : highlight
     const yAxis = offsetLines ? wholeNumberAxis(chartRows, hidden) : undefined
@@ -199,31 +226,18 @@ export function SeriesChart({ testId, title, yLabel, times, series, pinned, mark
                                             <XAxis dataKey="t" type="number" domain={zoomed ? [shown.from, shown.to] : ['dataMin', 'dataMax']} allowDataOverflow={zoomed} tickFormatter={formatMinSec} tickMargin={X_TICK_MARGIN_PX} height={X_AXIS_HEIGHT} />
                                             <YAxis domain={yAxis?.domain} ticks={yAxis?.ticks} width={Y_AXIS_WIDTH} label={{ value: yLabel, angle: -90, position: 'insideLeft', textAnchor: 'middle' }} />
                                             <Tooltip labelFormatter={(t) => formatMinSec(Number(t))} formatter={offsetLines ? trueCountFormatter : formatChartValue} />
-                                            {series.map((s, i) => (
+                                            {lines.map((line) => (
                                                 <Line
-                                                    key={s.key}
-                                                    dataKey={s.key}
-                                                    name={s.name}
-                                                    data-series={s.key}
-                                                    stroke={seriesColor(i)}
-                                                    dot={false}
-                                                    isAnimationActive={false}
-                                                    hide={isLineHidden(hidden, s.key)}
-                                                />
-                                            ))}
-                                            {pinned?.series.map((s, i) => (
-                                                <Line
-                                                    key={pinnedKey(s.key)}
-                                                    dataKey={pinnedKey(s.key)}
-                                                    name={`${s.name} (pinned)`}
-                                                    tooltipType="none"
-                                                    data-series={pinnedKey(s.key)}
-                                                    stroke={pinnedColor(series, s.key, i)}
-                                                    strokeDasharray="6 4"
+                                                    key={line.dataKey}
+                                                    dataKey={line.dataKey}
+                                                    name={line.name}
+                                                    data-series={line.dataKey}
+                                                    stroke={line.color}
+                                                    strokeDasharray={line.dash}
                                                     dot={false}
                                                     connectNulls={false}
                                                     isAnimationActive={false}
-                                                    hide={isLineHidden(hidden, s.key)}
+                                                    hide={line.hidden}
                                                 />
                                             ))}
                                             {highlight && band && highlight.from < highlight.to ? (
@@ -275,97 +289,101 @@ export function SeriesChart({ testId, title, yLabel, times, series, pinned, mark
                                                     </ReferenceLine>
                                                 )
                                             })}
-                                            {drawnTimeMark ? (
+                                            {timeMarks.map(({ position, mark, labelled: markLabelled, title: markTitle }) => (
                                                 <ReferenceLine
-                                                    x={drawnTimeMark.at}
+                                                    key={`time-mark:${position}`}
+                                                    x={mark.at}
                                                     stroke={TIME_MARK_COLOR}
                                                     strokeWidth={2}
+                                                    strokeDasharray={RUN_STROKE_DASH[position]}
                                                     data-testid="chart-time-mark"
-                                                    data-label={drawnTimeMark.label}
-                                                    data-at={drawnTimeMark.at}
-                                                    label={{
-                                                        value: timeMarkLabel(drawnTimeMark),
-                                                        position: timeMarkLabelPosition(drawnTimeMark.at, shown.to - shown.from, plotWidth, estimateLabelWidth(timeMarkLabel(drawnTimeMark)), shown.from),
-                                                        fill: TIME_MARK_COLOR,
-                                                        fontSize: LABEL_FONT_SIZE,
-                                                        offset: 0,
-                                                        dy: -4,
-                                                    }}
-                                                />
-                                            ) : null}
-                                            {pinnedAgeUps.map((marker) => (
+                                                    data-run={position}
+                                                    data-label={mark.label}
+                                                    data-at={mark.at}
+                                                    label={
+                                                        markLabelled
+                                                            ? {
+                                                                  value: timeMarkLabel(mark),
+                                                                  position: timeMarkLabelPosition(mark.at, shown.to - shown.from, plotWidth, estimateLabelWidth(timeMarkLabel(mark)), shown.from),
+                                                                  fill: TIME_MARK_COLOR,
+                                                                  fontSize: LABEL_FONT_SIZE,
+                                                                  offset: 0,
+                                                                  dy: -4,
+                                                              }
+                                                            : undefined
+                                                    }
+                                                >
+                                                    {markLabelled ? null : <title>{markTitle}</title>}
+                                                </ReferenceLine>
+                                            ))}
+                                            {otherAgeUps.map(({ position, name, marker }) => (
                                                 <ReferenceLine
-                                                    key={`pinned:${marker.label}:${marker.at}`}
+                                                    key={`run-marker:${position}:${marker.label}:${marker.at}`}
                                                     x={marker.at}
                                                     stroke={MARKER_COLORS['age-up']}
-                                                    strokeDasharray="6 4"
-                                                    data-testid="chart-pinned-marker"
+                                                    strokeDasharray={RUN_STROKE_DASH[position]}
+                                                    data-testid="chart-run-marker"
+                                                    data-run={position}
                                                     data-label={marker.label}
                                                     data-at={marker.at}
                                                 >
-                                                    <title>{`${marker.label} (pinned) ${formatMinSec(marker.at)}`}</title>
+                                                    <title>{`${marker.label} (${position}. ${name}) ${formatMinSec(marker.at)}`}</title>
                                                 </ReferenceLine>
                                             ))}
-                                            {pinnedDots.map((dot, i) => (
-                                                <ReferenceDot
-                                                    key={`pinned:${dot.key}:${dot.label}:${dot.at}:${i}`}
-                                                    x={dot.at}
-                                                    y={dot.value}
-                                                    r={PINNED_DOT_RADIUS}
-                                                    zIndex={PINNED_DOT_Z_INDEX}
-                                                    fill="#fff"
-                                                    stroke={pinnedColor(series, dot.key, pinned?.series.findIndex((s) => s.key === dot.key) ?? 0)}
-                                                    strokeWidth={2}
-                                                    strokeDasharray="3 2"
-                                                    data-testid="chart-pinned-upgrade-dot"
-                                                    data-series={pinnedKey(dot.key)}
-                                                    data-label={dot.label}
-                                                    data-at={dot.at}
-                                                    label={
-                                                        <UpgradeTierText
-                                                            texts={tierTexts}
-                                                            index={i}
-                                                            color={pinnedColor(series, dot.key, pinned?.series.findIndex((s) => s.key === dot.key) ?? 0)}
-                                                            fontSize={LABEL_FONT_SIZE}
-                                                            opacity={PINNED_TIER_TEXT_OPACITY}
-                                                            testId="chart-pinned-upgrade-tier"
-                                                            series={pinnedKey(dot.key)}
-                                                            label={dot.label}
-                                                        />
-                                                    }
-                                                >
-                                                    <title>{`${dot.label} (pinned) ${formatMinSec(dot.at)}`}</title>
-                                                </ReferenceDot>
-                                            ))}
-                                            {currentDots.map((dot, i) => (
-                                                <ReferenceDot
-                                                    key={`${dot.key}:${dot.label}:${dot.at}:${i}`}
-                                                    x={dot.at}
-                                                    y={dot.value}
-                                                    r={DOT_RADIUS}
-                                                    zIndex={DOT_Z_INDEX}
-                                                    fill={seriesColor(series.findIndex((s) => s.key === dot.key))}
-                                                    stroke="#fff"
-                                                    data-testid="chart-upgrade-dot"
-                                                    data-series={dot.key}
-                                                    data-label={dot.label}
-                                                    data-at={dot.at}
-                                                    label={
-                                                        <UpgradeTierText
-                                                            texts={tierTexts}
-                                                            index={pinnedDots.length + i}
-                                                            color={seriesColor(series.findIndex((s) => s.key === dot.key))}
-                                                            fontSize={LABEL_FONT_SIZE}
-                                                            opacity={1}
-                                                            testId="chart-upgrade-tier"
-                                                            series={dot.key}
-                                                            label={dot.label}
-                                                        />
-                                                    }
-                                                >
-                                                    <title>{`${dot.label} ${formatMinSec(dot.at)}`}</title>
-                                                </ReferenceDot>
-                                            ))}
+                                            {orderedDots.map(({ position, ring, dot }, i) => {
+                                                const color = colors.get(dot.key)!
+                                                const text = (
+                                                    <UpgradeTierText
+                                                        texts={tierTexts}
+                                                        index={i}
+                                                        color={color}
+                                                        fontSize={LABEL_FONT_SIZE}
+                                                        opacity={ring ? RING_TIER_TEXT_OPACITY : 1}
+                                                        testId={ring ? 'chart-run-upgrade-tier' : 'chart-upgrade-tier'}
+                                                        series={runKey(position, dot.key)}
+                                                        label={dot.label}
+                                                        run={ring ? position : undefined}
+                                                    />
+                                                )
+                                                return ring ? (
+                                                    <ReferenceDot
+                                                        key={`ring:${position}:${dot.key}:${dot.label}:${dot.at}:${i}`}
+                                                        x={dot.at}
+                                                        y={dot.value}
+                                                        r={RING_RADIUS}
+                                                        zIndex={RING_Z_INDEX - position}
+                                                        fill="#fff"
+                                                        stroke={color}
+                                                        strokeWidth={2}
+                                                        strokeDasharray={RUN_STROKE_DASH[position]}
+                                                        data-testid="chart-run-upgrade-dot"
+                                                        data-run={position}
+                                                        data-series={runKey(position, dot.key)}
+                                                        data-label={dot.label}
+                                                        data-at={dot.at}
+                                                        label={text}
+                                                    >
+                                                        <title>{`${dot.label} (${position}. ${nameOf(position)}) ${formatMinSec(dot.at)}`}</title>
+                                                    </ReferenceDot>
+                                                ) : (
+                                                    <ReferenceDot
+                                                        key={`${dot.key}:${dot.label}:${dot.at}:${i}`}
+                                                        x={dot.at}
+                                                        y={dot.value}
+                                                        r={DOT_RADIUS}
+                                                        zIndex={DOT_Z_INDEX}
+                                                        fill={color}
+                                                        stroke="#fff"
+                                                        data-testid="chart-upgrade-dot"
+                                                        data-series={runKey(position, dot.key)}
+                                                        data-label={dot.label}
+                                                        data-at={dot.at}
+                                                        label={text}
+                                                    >
+                                                        <title>{`${dot.label} ${formatMinSec(dot.at)}`}</title>
+                                                    </ReferenceDot>
+                                                )
+                                            })}
                                             {selection ? (
                                                 <ReferenceArea
                                                     x1={selection.from}
@@ -379,13 +397,8 @@ export function SeriesChart({ testId, title, yLabel, times, series, pinned, mark
                                         </LineChart>
                                     </ResponsiveContainer>
                                 </div>
-                                <SeriesLegend
-                                    series={series}
-                                    pinned={pinned}
-                                    hidden={hidden}
-                                    onToggle={(key) => setHidden((h) => toggleHidden(h, key))}
-                                />
-                                {pinnedLegendShown(pinned, hidden, pinnedAgeUps.length) && <PinnedLegend />}
+                                <SeriesLegend runs={runs} hidden={hidden} onToggle={(key) => setHidden((h) => toggleHidden(h, key))} />
+                                {drawnRuns.length >= 2 && <RunLegend runs={runs.filter((run) => drawnRuns.includes(run.position))} />}
                             </>
                         )}
                     </div>

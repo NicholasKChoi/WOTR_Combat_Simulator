@@ -2,22 +2,30 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ChartMarker, ChartMarkerKind } from '../../../lib/aoe4-build-order/model'
-import type { ChartSeries, PinnedSeries } from './chart-rows'
-import { MarkerControl, SeriesLegend, pinnedLegendShown } from './chart-legend'
+import type { RunPosition, RunSeries } from './chart-rows'
+import { MarkerControl, RunLegend, SeriesLegend } from './chart-legend'
 
-const pinnedOf = (...keys: string[]): PinnedSeries => ({ times: [0, 5], series: keys.map((key) => ({ key, name: key, values: [1, 2] })) })
+const runOf = (position: RunPosition, ...keys: string[]): RunSeries => ({ position, name: `Build ${position}`, times: [0, 5], series: keys.map((key) => ({ key, name: key, values: [1, 2] })) })
 
-describe('pinnedLegendShown', () => {
-    it.each([
-        ['no pinned run and no age-ups', undefined, [], 0, false],
-        ['one pinned series not hidden', pinnedOf('a'), [], 0, true],
-        ['the only pinned series hidden and no age-ups', pinnedOf('a'), ['a'], 0, false],
-        ['the only pinned series hidden with a pinned age-up', pinnedOf('a'), ['a'], 1, true],
-        ['two pinned series with one hidden', pinnedOf('a', 'b'), ['a'], 0, true],
-        ['a pinned age-up and no pinned run', undefined, [], 1, true],
-        ['a hidden key the pinned run does not have', pinnedOf('a'), ['b'], 0, true],
-    ])('%s', (_, pinned, hidden, ageUps, expected) => {
-        expect(pinnedLegendShown(pinned, new Set(hidden), ageUps)).toBe(expected)
+describe('RunLegend markup', () => {
+    const items = (runs: { position: RunPosition; name: string }[]) =>
+        [...renderToStaticMarkup(createElement(RunLegend, { runs })).matchAll(/<span[^>]*data-testid="chart-run-legend-item"[^>]*>(.*?)<\/span>(.*?)<\/span>/g)].map((m) => ({
+            run: m[0].match(/data-run="([^"]+)"/)?.[1],
+            style: m[0].match(/data-line-style="([^"]+)"/)?.[1],
+            swatch: m[1].match(/border-top:([^;"]*)/)?.[1],
+            text: m[2],
+        }))
+
+    it('lists one item per run named by position and name, with its line style and a swatch in that dash', () => {
+        expect(items([{ position: 1, name: 'Boom' }, { position: 2, name: 'Rush' }, { position: 3, name: 'Late' }])).toEqual([
+            { run: '1', style: 'solid', swatch: '2px solid currentColor', text: '1. Boom' },
+            { run: '2', style: 'dashed', swatch: '2px dashed currentColor', text: '2. Rush' },
+            { run: '3', style: 'dotted', swatch: '2px dotted currentColor', text: '3. Late' },
+        ])
+    })
+
+    it('lists only the runs it is given', () => {
+        expect(items([{ position: 3, name: 'Late' }]).map((i) => i.run)).toEqual(['3'])
     })
 })
 
@@ -43,7 +51,7 @@ describe('MarkerControl markup', () => {
         const root = (markup: string) => markup.match(/<div class="([^"]*)"/)?.[1].split(' ')
         expect(root(html())).toContain('markerControl')
         expect(root(html())).not.toContain('mb-3')
-        const series = renderToStaticMarkup(createElement(SeriesLegend, { series: [{ key: 'a', name: 'a', values: [1] }], hidden: new Set<string>(), onToggle: () => {} }))
+        const series = renderToStaticMarkup(createElement(SeriesLegend, { runs: [runOf(1, 'a')], hidden: new Set<string>(), onToggle: () => {} }))
         expect(root(series)).not.toContain('markerControl')
     })
 
@@ -78,20 +86,17 @@ describe('MarkerControl markup', () => {
 })
 
 describe('SeriesLegend markup', () => {
-    const series: ChartSeries[] = [
-        { key: 'a', name: 'A', values: [1, 2] },
-        { key: 'b', name: 'B', values: [1, 2] },
-    ]
-    const pinned = pinnedOf('p')
-    const html = (hidden: string[]) => renderToStaticMarkup(createElement(SeriesLegend, { series, pinned, hidden: new Set(hidden), onToggle: () => {} }))
+    const runs = [runOf(1, 'a', 'b'), runOf(2, 'b', 'p')]
+    const html = (hidden: string[], list: RunSeries[] = runs) => renderToStaticMarkup(createElement(SeriesLegend, { runs: list, hidden: new Set(hidden), onToggle: () => {} }))
     const items = (markup: string) =>
         [...markup.matchAll(/<button[^>]*data-testid="chart-series-legend-item"[^>]*>/g)].map((m) => ({
             key: m[0].match(/data-series="([^"]+)"/)?.[1],
             pressed: m[0].match(/aria-pressed="([^"]+)"/)?.[1],
             style: m[0].match(/style="([^"]*)"/)?.[1],
         }))
+    const swatches = (markup: string) => [...markup.matchAll(/data-testid="chart-series-legend-swatch" style="([^"]*)"/g)].map((m) => m[1].match(/border-top:2px (\w+)/)?.[1])
 
-    it('is pressed and full opacity while shown, not pressed and at 50% opacity while hidden, including a pinned-only series', () => {
+    it('is pressed and full opacity while shown, not pressed and at 50% opacity while hidden, including a key only run 2 has', () => {
         expect(items(html([]))).toEqual([
             { key: 'a', pressed: 'true', style: undefined },
             { key: 'b', pressed: 'true', style: undefined },
@@ -102,6 +107,15 @@ describe('SeriesLegend markup', () => {
             { key: 'b', pressed: 'false', style: 'opacity:0.5' },
             { key: 'p', pressed: 'false', style: 'opacity:0.5' },
         ])
+    })
+
+    it('draws the swatch in the line style of the lowest position that has the key', () => {
+        expect(swatches(html([]))).toEqual(['solid', 'solid', 'dashed'])
+        expect(swatches(html([], [runOf(2, 'a'), runOf(3, 'b')]))).toEqual(['dashed', 'dotted'])
+    })
+
+    it('lists a key both runs have once', () => {
+        expect(items(html([])).map((i) => i.key)).toEqual(['a', 'b', 'p'])
     })
 
     it('reads the same pressed value as the marker control for a shown and a hidden entry', () => {

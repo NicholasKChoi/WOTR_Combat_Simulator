@@ -191,31 +191,6 @@ test.describe('AoE4 marker control', () => {
     await expectLines(page, result.markers.length - labelsOf(result, 'age-up').length)
   })
 
-  test('pinned age-ups follow the age-up toggle on every chart and other kinds do not touch them', async ({ page }) => {
-    const { result, control, kind } = await setup(page)
-    await page.getByTestId('pin-run').click()
-    const ageUpCount = labelsOf(result, 'age-up').length
-    const pinnedCount = async (expected: number) => {
-      for (const id of CHART_IDS) await expect(page.getByTestId(id).locator('svg [data-testid="chart-pinned-marker"]')).toHaveCount(expected)
-    }
-    await pinnedCount(ageUpCount)
-    await item(control, kind).click()
-    await pinnedCount(ageUpCount)
-    await item(control, 'age-up').click()
-    await pinnedCount(0)
-    for (const id of CHART_IDS) await expect(page.getByTestId(id).getByTestId('chart-pinned-legend')).toHaveCount(1)
-    await item(control, 'age-up').click()
-    await pinnedCount(ageUpCount)
-    const dashes = await page
-      .getByTestId(CHART_IDS[0])
-      .locator('svg [data-testid="chart-pinned-marker"]')
-      .evaluateAll((els) => els.map((el) => [el.getAttribute('stroke-dasharray'), el.parentElement!.querySelectorAll('text').length]))
-    for (const [dash, texts] of dashes) {
-      expect(dash).not.toBeNull()
-      expect(texts).toBe(0)
-    }
-  })
-
   test('the hidden kinds survive collapsing a chart, pinning, and a new run, and hiding leaves the series lines', async ({ page }) => {
     const { result, control, kind } = await setup(page)
     const seriesCount = () => page.getByTestId(CHART_IDS[0]).locator('svg path.recharts-line-curve').count()

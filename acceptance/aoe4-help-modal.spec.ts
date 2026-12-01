@@ -321,7 +321,6 @@ test.describe('AoE4 page help modal', () => {
   test('the charts section names each live chart feature, and the modal carries no caveat', async ({ page }) => {
     await openPage(page)
     await waitForRun(page, () => page.getByTestId('build-order-select').selectOption({ label: BUILD_LABEL }))
-    await page.getByTestId('pin-run').click()
     await waitForRun(page, () => page.getByTestId('duration-seconds').fill('900'))
     const rates = page.getByTestId(RATES)
     const press = await plotPoint(page, RATES, 0.15)
@@ -345,11 +344,8 @@ test.describe('AoE4 page help modal', () => {
     const withoutTitle = (name: string) => name.replace(`${title} `, '')
 
     await expect(page.getByTestId(UNITS).getByTestId('chart-upgrade-dot').first()).toBeAttached()
-    await expect(page.getByTestId(UNITS).getByTestId('chart-pinned-upgrade-dot').first()).toBeAttached()
-    await expect(page.getByTestId('chart-pinned-legend').first()).toBeAttached()
     const terms: [string, string][] = [
       ['series legend heading', (await rates.getByTestId('chart-series-legend').locator('h4').first().textContent())!],
-      ['dashed', 'dashed'],
       ['marker control heading', (await page.getByTestId('chart-marker-legend').locator('h3').first().textContent())!],
       ['reset zoom text', (await rates.getByTestId('chart-zoom-reset').first().innerText()).trim()],
       ['pan earlier', earlier.replace(` in ${title} chart`, '')],
@@ -391,7 +387,6 @@ test.describe('AoE4 page help modal', () => {
     await showView(page, 'text')
 
     await page.getByTestId('pin-run').click()
-    await expect(page.getByTestId('chart-pinned-legend').first()).toBeAttached()
     await expect(page.getByTestId('chart-marker-legend')).toHaveCount(1)
     await expect(page.getByTestId('chart-reorder-help').first()).toBeAttached()
 

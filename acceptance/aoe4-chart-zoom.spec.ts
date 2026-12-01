@@ -385,11 +385,9 @@ test.describe('AoE4 chart zoom shown range', () => {
   })
 })
 
-test.describe('AoE4 chart zoom markers, pinned age-ups and the step band', () => {
-  test('markers, pinned age-ups and the legend follow the window, and labels do not overlap', async ({ page }) => {
+test.describe('AoE4 chart zoom markers and the step band', () => {
+  test('markers follow the window, and labels do not overlap', async ({ page }) => {
     const result = await setupKnightLongbow(page)
-    await page.getByTestId('pin-run').click()
-    await expect(chart(page, RATES).getByTestId('chart-pinned-marker')).not.toHaveCount(0)
     await select(page, RATES, 0.15, 0.5)
     const shown = await zoomed(page, RATES)
     const inside = (at: number) => at >= shown.from && at <= shown.to
@@ -405,15 +403,14 @@ test.describe('AoE4 chart zoom markers, pinned age-ups and the step band', () =>
         const labels = [...el.querySelectorAll('svg text.recharts-label')].filter((t) => !t.getAttribute('transform')?.includes('rotate')).map((t) => t.getBoundingClientRect())
         const overlap = labels.some((a, i) => labels.some((b, j) => i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))
         const tops = new Set(labels.map((l) => Math.round(l.top)))
-        return { markers: ats('chart-marker'), pinned: ats('chart-pinned-marker'), overlap, rows: Number(el.getAttribute('data-label-rows')), labelRows: tops.size }
+        return { markers: ats('chart-marker'), overlap, rows: Number(el.getAttribute('data-label-rows')), labelRows: tops.size }
       })
     await expect
       .poll(async () => {
         const got = await read()
-        return [got.markers, got.pinned, got.overlap, got.rows === got.labelRows]
+        return [got.markers, got.overlap, got.rows === got.labelRows]
       })
-      .toEqual([result.markers.filter((m) => inside(m.at)).map((m) => m.at).sort((a, b) => a - b), ageUps.filter((m) => inside(m.at)).map((m) => m.at).sort((a, b) => a - b), false, true])
-    await expect(chart(page, RATES).getByTestId('chart-pinned-legend')).toHaveCount(1)
+      .toEqual([result.markers.filter((m) => inside(m.at)).map((m) => m.at).sort((a, b) => a - b), false, true])
   })
 
   for (const viewport of [MIN_SUPPORTED_VIEWPORT, WIDE_VIEWPORT]) {
@@ -438,28 +435,6 @@ test.describe('AoE4 chart zoom markers, pinned age-ups and the step band', () =>
       }).toPass()
     })
   }
-
-  test('with every line hidden, the pinned legend shows only while a pinned age-up is inside the window', async ({ page }) => {
-    const result = await setupKnightLongbow(page)
-    await page.getByTestId('pin-run').click()
-    const items = chart(page, UNITS).getByTestId('chart-series-legend-item')
-    for (let i = 0; i < (await items.count()); i++) await items.nth(i).click()
-    const legend = chart(page, UNITS).getByTestId('chart-pinned-legend')
-    await expect(legend, 'the pinned age-ups drawn over the full game keep the legend').toHaveCount(1)
-
-    const ageUps = result.markers.filter((m) => m.kind === 'age-up').map((m) => m.at)
-    await select(page, UNITS, 0.3, 0.55)
-    const empty = await zoomed(page, UNITS)
-    expect(ageUps.some((at) => at >= empty.from && at <= empty.to), 'no age-up is inside the window').toBe(false)
-    expect(ageUps.length).toBeGreaterThan(0)
-    await expect(legend).toHaveCount(0)
-
-    await chart(page, UNITS).getByTestId('chart-zoom-reset').click()
-    await select(page, UNITS, 0.2, 0.8)
-    const wide = await zoomed(page, UNITS)
-    expect(ageUps.some((at) => at >= wide.from && at <= wide.to), 'an age-up is inside the window').toBe(true)
-    await expect(legend).toHaveCount(1)
-  })
 
   test('a step band is shown for a step inside the window with its own times and absent for a step wholly outside it', async ({ page }) => {
     const result = await setupKnightLongbow(page)
@@ -653,10 +628,8 @@ test.describe('AoE4 chart zoom independence and persistence', () => {
     await chart(page, RATES).locator('[data-testid="chart-view-option"][data-view="villagers"]').click()
     await stays()
     await page.getByTestId('pin-run').click()
-    await expect(chart(page, RATES).getByTestId('chart-pinned-legend')).toHaveCount(1)
     await stays()
     await page.getByTestId('unpin-run').click()
-    await expect(chart(page, RATES).getByTestId('chart-pinned-legend')).toHaveCount(0)
     await stays()
   })
 

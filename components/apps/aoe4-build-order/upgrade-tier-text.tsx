@@ -18,10 +18,11 @@ interface UpgradeTierTextProps {
     testId: string
     series: string
     label: string
+    run?: number
 }
 
 // Rendered through a ReferenceDot's label prop. Every text on the chart is laid out together, from the axis scales the dots are drawn with, so each text clears the others.
-export function UpgradeTierText({ texts, index, color, fontSize, opacity, testId, series, label }: UpgradeTierTextProps) {
+export function UpgradeTierText({ texts, index, color, fontSize, opacity, testId, series, label, run }: UpgradeTierTextProps) {
     const plot = usePlotArea()
     const xScale = useXAxisScale()
     const yScale = useYAxisScale()
@@ -44,6 +45,7 @@ export function UpgradeTierText({ texts, index, color, fontSize, opacity, testId
             paintOrder="stroke"
             opacity={opacity}
             data-testid={testId}
+            data-run={run}
             data-series={series}
             data-label={label}
             data-at={at}

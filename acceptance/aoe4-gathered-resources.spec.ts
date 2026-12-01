@@ -3,7 +3,7 @@ import { join } from 'path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import Ajv2020 from 'ajv/dist/2020'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
-import { CHART_IDS, INFINITE_NODES, buildOrderFrom, openPage, postSimulate, readLayout, waitForRun } from './helpers'
+import { CHART_IDS, INFINITE_NODES, buildOrderFrom, openPage, postSimulate } from './helpers'
 
 // next dev compiles the route on its first request, which can take longer than a simulation.
 const WARM_UP_TIMEOUT_MS = 60_000
@@ -91,7 +91,7 @@ test.describe('gathered in the OpenAPI document', () => {
 })
 
 test.describe('Gathered resources chart', () => {
-  test('is the third chart after a run, and its pinned overlay plots the pinned run, not the current one', async ({ page }) => {
+  test('is the third chart after a run', async ({ page }) => {
     await openPage(page)
     await expect(page.getByTestId(CHART_IDS[0])).toBeVisible()
 
@@ -101,18 +101,5 @@ test.describe('Gathered resources chart', () => {
     const chart = page.getByTestId('chart-gathered-resources')
     await expect(chart.locator('text.recharts-label[transform^="rotate(-90"]')).toHaveText('Resources')
     await expect(chart.getByText('Gathered resources')).toBeVisible()
-
-    await page.getByTestId('pin-run').click()
-    const second = await waitForRun(page, () => page.getByTestId('duration-seconds').fill('300'))
-    expect(second.status()).toBe(200)
-
-    const food = chart.locator('path[data-series="food"]')
-    const pinnedFood = chart.locator('path[data-series="pinned:food"]')
-    await expect(food).toHaveCount(1)
-    await expect(pinnedFood).toHaveCount(1)
-    const drawn = await readLayout(chart, { food: 'path[data-series="food"]', pinned: 'path[data-series="pinned:food"]' })
-    expect(drawn.pinned[0].d).not.toBe(drawn.food[0].d)
-    expect(((await pinnedFood.getAttribute('stroke-dasharray')) ?? '').trim()).not.toBe('')
-    expect(await food.getAttribute('stroke-dasharray')).toBeNull()
   })
 })

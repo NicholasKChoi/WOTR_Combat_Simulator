@@ -7,6 +7,8 @@ export interface TimeWindow {
 
 export const MIN_ZOOM_SECONDS = 30
 
+export const inWindow = (at: number, shown: TimeWindow) => at >= shown.from && at <= shown.to
+
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
 
 function usableWindow(from: number, to: number, end: number): TimeWindow | null {

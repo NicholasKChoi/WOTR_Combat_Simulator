@@ -8,7 +8,7 @@ import { sourceSpan } from './step-annotations'
 import { SeriesChart } from './line-chart'
 import { MarkerControl } from './chart-legend'
 import { type ChartTimeMark, type MarkerView, labelKindOf, liveMarkerKind } from './chart-markers'
-import { type ChartSeries, toggleHidden } from './chart-rows'
+import { type ChartRun, type ChartSeries, type RunPosition, activeRun, toggleHidden } from './chart-rows'
 import { useChartDrag } from './use-chart-drag'
 import type { ChartId } from './chart-layout'
 import type { ChartLayoutControls } from './use-chart-layout'
@@ -27,8 +27,8 @@ const UNITS_PRODUCED_VIEWS: readonly ChartView<UnitsProducedView>[] = [
 ]
 
 interface ResultsProps {
-    result: SimulationResult
-    pinned: SimulationResult | null
+    runs: readonly ChartRun[]
+    activePosition: RunPosition
     activeStep: number | null
     dimmed: boolean
     describedByStatus: boolean
@@ -37,7 +37,8 @@ interface ResultsProps {
     chartLayout: ChartLayoutControls
 }
 
-export function Results({ result, pinned, activeStep, dimmed, describedByStatus, infoExpanded, onInfoToggle, chartLayout }: ResultsProps) {
+export function Results({ runs, activePosition, activeStep, dimmed, describedByStatus, infoExpanded, onInfoToggle, chartLayout }: ResultsProps) {
+    const { result } = activeRun(runs, activePosition)
     const messages = resultMessages(result)
     const highlight = activeStep === null ? null : sourceSpan(result.steps, activeStep, result.durationSeconds)
     const [gatherRatesView, setGatherRatesView] = useState<GatherRatesView>('rate')
@@ -56,7 +57,7 @@ export function Results({ result, pinned, activeStep, dimmed, describedByStatus,
     if (liveFocus !== focusKind) setFocusKind(liveFocus)
     const labelKind = labelKindOf(result.markers, hiddenKinds, liveHover, liveFocus)
     const markerView: MarkerView = { hidden: hiddenKinds, labelKind }
-    const upgradeDots = useMemo(() => ({ current: unitUpgradeDots(result), pinned: pinned ? unitUpgradeDots(pinned) : undefined }), [result, pinned])
+    const upgradeDots = useMemo(() => runs.map((run) => unitUpgradeDots(run.result)), [runs])
 
     useEffect(() => {
         const id = focusAfterMove.current
@@ -125,24 +126,26 @@ export function Results({ result, pinned, activeStep, dimmed, describedByStatus,
                     </colgroup>
                     {layout.order.map((id) => {
                         const chart = charts[id]
-                        const unitDots = id === 'chart-units-produced' && unitsProducedView === 'units' ? upgradeDots : undefined
+                        const unitDots = id === 'chart-units-produced' && unitsProducedView === 'units' ? upgradeDots : null
                         return (
                             <SeriesChart
                                 key={id}
                                 testId={id}
                                 title={chart.title}
                                 yLabel={chart.yLabel}
-                                times={result.times}
+                                runs={runs.map((run, i) => ({
+                                    position: run.position,
+                                    name: run.name,
+                                    times: run.result.times,
+                                    series: chart.series(run.result),
+                                    markers: run.result.markers,
+                                    upgradeDots: unitDots ? unitDots[i] : [],
+                                    timeMark: chart.timeMark?.(run.result) ?? null,
+                                }))}
+                                activePosition={activePosition}
                                 highlight={highlight}
-                                markers={result.markers}
                                 markerView={markerView}
-                                series={chart.series(result)}
-                                pinnedMarkers={pinned?.markers}
-                                pinned={pinned ? { times: pinned.times, series: chart.series(pinned) } : undefined}
-                                upgradeDots={unitDots?.current}
-                                pinnedUpgradeDots={unitDots?.pinned}
                                 headerControls={chart.headerControls}
-                                timeMark={chart.timeMark?.(result) ?? null}
                                 offsetLines={id === 'chart-units-produced' && unitsProducedView === 'buildings'}
                                 sectionRef={drag.sectionRef(id)}
                                 layout={{

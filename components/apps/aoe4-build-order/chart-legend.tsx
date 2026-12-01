@@ -2,24 +2,23 @@ import cn from 'classnames'
 import { useRef } from 'react'
 
 import { CHART_MARKER_KINDS, type ChartMarker, type ChartMarkerKind } from '../../../lib/aoe4-build-order/model'
-import { type ChartSeries, type PinnedSeries, isLineHidden, legendItems } from './chart-rows'
+import { type RunPosition, type RunSeries, RUN_LINE_STYLE, legendItems } from './chart-rows'
 import { MARKER_COLORS, MARKER_KIND_LABELS } from './chart-markers'
 import styles from './results.module.css'
 import { useMarkerControlHeight } from './use-marker-control-height'
 
 interface SeriesLegendProps {
-    series: readonly ChartSeries[]
-    pinned?: PinnedSeries
+    runs: readonly RunSeries[]
     hidden: ReadonlySet<string>
     onToggle(key: string): void
 }
 
-export function SeriesLegend({ series, pinned, hidden, onToggle }: SeriesLegendProps) {
+export function SeriesLegend({ runs, hidden, onToggle }: SeriesLegendProps) {
     return (
         <div className={cn(styles.legend, 'small mb-2')} data-testid="chart-series-legend">
             <h4 className="h6 mb-1">Series</h4>
             <div className="d-flex flex-wrap gap-2">
-                {legendItems(series, pinned).map((item) => (
+                {legendItems(runs).map((item) => (
                     <button
                         key={item.key}
                         type="button"
@@ -32,7 +31,7 @@ export function SeriesLegend({ series, pinned, hidden, onToggle }: SeriesLegendP
                     >
                         <span
                             data-testid="chart-series-legend-swatch"
-                            style={{ display: 'inline-block', width: 24, borderTop: `2px ${item.lines === 'pinned' ? 'dashed' : 'solid'} ${item.color}` }}
+                            style={{ display: 'inline-block', width: 24, borderTop: `2px ${item.lineStyle} ${item.color}` }}
                         />
                         {item.name}
                     </button>
@@ -42,20 +41,15 @@ export function SeriesLegend({ series, pinned, hidden, onToggle }: SeriesLegendP
     )
 }
 
-export function pinnedLegendShown(pinned: PinnedSeries | undefined, hidden: ReadonlySet<string>, pinnedAgeUpCount: number): boolean {
-    return pinnedAgeUpCount > 0 || (pinned?.series.some((s) => !isLineHidden(hidden, s.key)) ?? false)
-}
-
-export function PinnedLegend() {
+export function RunLegend({ runs }: { runs: readonly { position: RunPosition; name: string }[] }) {
     return (
-        <p className={cn(styles.legend, 'small mb-3')} data-testid="chart-pinned-legend">
-            <span
-                className="me-1"
-                data-testid="chart-pinned-legend-swatch"
-                data-line-style="dashed"
-                style={{ display: 'inline-block', width: 24, borderTop: '2px dashed currentColor' }}
-            />
-            dashed = pinned build
+        <p className={cn(styles.legend, 'small mb-3')} data-testid="chart-run-legend">
+            {runs.map((run) => (
+                <span key={run.position} className="me-3" data-testid="chart-run-legend-item" data-run={run.position} data-line-style={RUN_LINE_STYLE[run.position]}>
+                    <span className="me-1" style={{ display: 'inline-block', width: 24, borderTop: `2px ${RUN_LINE_STYLE[run.position]} currentColor` }} />
+                    {`${run.position}. ${run.name}`}
+                </span>
+            ))}
         </p>
     )
 }
