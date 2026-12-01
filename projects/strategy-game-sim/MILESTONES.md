@@ -319,3 +319,31 @@ Drafted 2026-11-23 from the BACKLOG item "let population go past the 200 cap" (o
 ### Safety and contracts
 
 Touches simulation rules (`simulate.ts`, `houses.ts`; critical path, high risk): builds that stay under 200 and saved links must keep the same results. `SIM_INPUT_BOUNDS` in `schema.ts` are request-size caps, not the pop cap, and stay.
+
+## M14: AoE4 build sets: save 1-3 builds together, open them by link, compare them side by side
+
+**Outcome:** A user saves a named set of 1-3 related builds, opens it by link on any device, and sees the builds' results compared side by side. Set compare replaces the single pin-vs-current compare (owner, 2026-11-25).
+
+### Exit criteria
+
+Drafted 2026-11-30 from the BACKLOG item "save a named combination (set) of 1-3 related builds" (owner via session, 2026-11-25, with its owner decisions: sets are server-backed and shareable by link; the pin compare is removed with no migration); confirmed by the owner when M14 starts. Left for later milestones: sim accuracy and gather rates, patch tracking, English tech gaps, spread of outcomes, overlay import/export (held, Q152).
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M14.1 | A set of 1-3 builds can be saved with a name, server-backed like named builds: it gets a link that opens it in any browser, the creator can rename it and change its members, and it is listed in the build select; set size and request size are bounded (S3/H1) | code | | open |
+| M14.2 | Opening a set (by link or from the list) runs every member and shows them compared side by side: the compare table and the results charts show up to 3 runs, each with its own series styling and legend entry | code | | open |
+| M14.3 | The single pin-vs-current compare is removed (pin control, pinned chart series, pin storage), with no migration of an existing pin | code | | open |
+| M14.4 | `docs/aoe4-build-order*.md`, `ARCHITECTURE.md` and `docs/api/openapi.json` describe the changes; unit tests cover set storage, the set API and the N-run compare; Playwright covers saving a set, opening its link, and the side-by-side compare | code | | open |
+| M14.5 | Owner checks the changes on the PR previews and then production | evidence | | open |
+
+### Delivery sequence
+
+1. Design: set storage and API, link form, stale-member handling, the N-run compare model and its visuals.
+2. Set storage and API.
+3. Set save / open / rename UI.
+4. N-run compare (table, charts, legend) and pin removal.
+5. Docs and acceptance specs.
+
+### Safety and contracts
+
+Adds a server-backed record and API next to named builds: bound set size and payload (S3/H1), keep the edit-secret model, and validate before storing. Existing named builds, `?n=` / `?b=` links and simulation results must not change.

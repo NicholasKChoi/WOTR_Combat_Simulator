@@ -25,19 +25,15 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q160
+next: Q161
 
-## Q159: Start M14: run the milestone criteria stage in chat
+## Q160: Start M14 in an interactive chat session
 kind: handoff
-blocks: M14
+blocks: M14 (AoE4 build sets: save 1-3 builds together, open them by lin…)
 options: A) Done | B) Not now
-recommendation: A: start M14 when ready
-priority: low
-thread: 1577177145476780062
+recommendation: A: run /code-factory:manage strategy-game-sim milestone M14 in a terminal in the code repo
+thread: 1577393614345207980
 
-M13 is closed (M13.4 owner check answered). The next milestone, M14, starts with criteria drafting, which runs in chat here (designQuestions: chat), so a drive cannot do it.
-- run in a terminal in the code repo: /code-factory:manage strategy-game-sim milestone M14
-- candidates in BACKLOG.md: gather rates and sim accuracy, patch tracking, English tech gaps, named build sets (owner decisions already recorded)
-- nothing else waits: no open PRs, no live rows
+M14 is at stage 0 (criteria) and designQuestions is chat, so a headless drive cannot run it. Nothing else is waiting on the board.
 
 ### Answer
