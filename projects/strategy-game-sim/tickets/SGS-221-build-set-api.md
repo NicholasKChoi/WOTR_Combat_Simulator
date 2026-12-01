@@ -128,18 +128,18 @@ The code is right; four sentences the diff adds say more than the code does, and
 ### Required fixes
 
 
-- [ ] lib/aoe4-build-order/build-sets.ts:86-90 - (text) replace the doc comment with:
+- [x] lib/aoe4-build-order/build-sets.ts:86-90 - (text) replace the doc comment with:
   /**
    * Checks a set body into the record and its JSON, or a 400 with issues or a 413 over BUILD_SET_MAX_BYTES (Build sets
    * routes). A body that is not an object is a 400 first; then the size is checked before the schema, so a body over the
    * limit is a 413 even when a field is also invalid.
    */
-- [ ] docs/aoe4-build-order-format.md:331-334 - (text) replace the bullet "The body is measured before its fields are checked: ..." with:
+- [x] docs/aoe4-build-order-format.md:331-334 - (text) replace the bullet "The body is measured before its fields are checked: ..." with:
   - A body that is not a JSON object is 400 with `request body: must be a JSON object`. Any other body is measured
     before its fields are checked: when the UTF-8 bytes of its JSON (`JSON.stringify` of the parsed body) are over
     4,096 (`BUILD_SET_MAX_BYTES`), it is 413 `{ error }` naming the size, even when a field is also invalid. Then a
     bad body is 400 with the first issue of each bad field, whose message starts with the field (`name`, `members`,
     `members[1]`), or `request body` for unknown fields.
-- [ ] docs/api/openapi.json:3567 - (text) in the `createBuildSet` description, replace "The body is checked for size before its fields: a body whose JSON is over 4096 UTF-8 bytes is a 413, even when a field is also invalid." with "A body that is not a JSON object is a 400; any other body is checked for size before its fields: one whose JSON is over 4096 UTF-8 bytes is a 413, even when a field is also invalid."
-- [ ] docs/api/openapi.json:3955 - (text) in the `updateBuildSet` description, replace "a body over 4096 bytes is 413 and an invalid body 400;" with "a body that is not a JSON object is 400, any other body over 4096 bytes is 413, and any other invalid body 400;"
-- [ ] lib/aoe4-build-order/build-sets.test.ts:42 - make the '3 members' row unsorted, `['3 members', [C, A, B]]`, so "in the order given" can fail. Record the break "build-sets.ts:101 return members sorted (`[...parsed.data.members].sort()`), the rejected alternative", which fails at build-sets.test.ts:44 (`[C, A, B]` expected, `[A, B, C]` received).
+- [x] docs/api/openapi.json:3567 - (text) in the `createBuildSet` description, replace "The body is checked for size before its fields: a body whose JSON is over 4096 UTF-8 bytes is a 413, even when a field is also invalid." with "A body that is not a JSON object is a 400; any other body is checked for size before its fields: one whose JSON is over 4096 UTF-8 bytes is a 413, even when a field is also invalid."
+- [x] docs/api/openapi.json:3955 - (text) in the `updateBuildSet` description, replace "a body over 4096 bytes is 413 and an invalid body 400;" with "a body that is not a JSON object is 400, any other body over 4096 bytes is 413, and any other invalid body 400;"
+- [x] lib/aoe4-build-order/build-sets.test.ts:42 - make the '3 members' row unsorted, `['3 members', [C, A, B]]`, so "in the order given" can fail. Record the break "build-sets.ts:101 return members sorted (`[...parsed.data.members].sort()`), the rejected alternative", which fails at build-sets.test.ts:44 (`[C, A, B]` expected, `[A, B, C]` received).
