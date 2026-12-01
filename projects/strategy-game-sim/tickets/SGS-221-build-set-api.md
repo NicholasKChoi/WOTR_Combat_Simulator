@@ -116,3 +116,30 @@ none
 - Underspecified: the contract spec demanded real requests for statuses `next dev` cannot produce (500, 503, production DELETE 405); the body-over-16-kb framework 413 (plain text, no `{error}`) was unstated in Scope, criteria, OpenAPI and Unverified assumptions; the route file's env wiring for DELETE and the file store's plain-path check on set keys had no test; three Blob store doc statements were missing from Docs made untrue; two criteria were checkable only by reading the diff.
 - Changed: contract spec limited to reachable statuses with examples for the rest plus an over-16-kb request; criterion 3 limited to bodies that reach the handler and its byte measure stated; DELETE criterion gains a `[id].ts` handler test under production and `VERCEL`-without-`VERCEL_ENV` plus the `16kb` config check; `Allow` lists stated; plain-path rejection added to the store criterion; format-doc list gains the Blob store and 503 statements; the "same generic functions" and INVARIANTS clauses dropped; diagram shows the parser step.
 - No branch exists yet; no branch work to keep.
+
+## Rework 1 - 2026-12-01 (review)
+
+Source: reports/SGS-221-review-6.md; passed tips: none; bounced tip: ab3749624a9633624ec8d67faeb718576e4315da
+
+### Findings
+
+The code is right; four sentences the diff adds say more than the code does, and one test name claims a check its rows cannot make (see the report).
+
+### Required fixes
+
+
+- [ ] lib/aoe4-build-order/build-sets.ts:86-90 - (text) replace the doc comment with:
+  /**
+   * Checks a set body into the record and its JSON, or a 400 with issues or a 413 over BUILD_SET_MAX_BYTES (Build sets
+   * routes). A body that is not an object is a 400 first; then the size is checked before the schema, so a body over the
+   * limit is a 413 even when a field is also invalid.
+   */
+- [ ] docs/aoe4-build-order-format.md:331-334 - (text) replace the bullet "The body is measured before its fields are checked: ..." with:
+  - A body that is not a JSON object is 400 with `request body: must be a JSON object`. Any other body is measured
+    before its fields are checked: when the UTF-8 bytes of its JSON (`JSON.stringify` of the parsed body) are over
+    4,096 (`BUILD_SET_MAX_BYTES`), it is 413 `{ error }` naming the size, even when a field is also invalid. Then a
+    bad body is 400 with the first issue of each bad field, whose message starts with the field (`name`, `members`,
+    `members[1]`), or `request body` for unknown fields.
+- [ ] docs/api/openapi.json:3567 - (text) in the `createBuildSet` description, replace "The body is checked for size before its fields: a body whose JSON is over 4096 UTF-8 bytes is a 413, even when a field is also invalid." with "A body that is not a JSON object is a 400; any other body is checked for size before its fields: one whose JSON is over 4096 UTF-8 bytes is a 413, even when a field is also invalid."
+- [ ] docs/api/openapi.json:3955 - (text) in the `updateBuildSet` description, replace "a body over 4096 bytes is 413 and an invalid body 400;" with "a body that is not a JSON object is 400, any other body over 4096 bytes is 413, and any other invalid body 400;"
+- [ ] lib/aoe4-build-order/build-sets.test.ts:42 - make the '3 members' row unsorted, `['3 members', [C, A, B]]`, so "in the order given" can fail. Record the break "build-sets.ts:101 return members sorted (`[...parsed.data.members].sort()`), the rejected alternative", which fails at build-sets.test.ts:44 (`[C, A, B]` expected, `[A, B, C]` received).

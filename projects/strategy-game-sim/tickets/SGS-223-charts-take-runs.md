@@ -95,3 +95,20 @@ none
 - Underspecified: a single run at a position other than 1 (member 1 unavailable) had no stated keys or dash, and the non-active pop-cap hover title was an invented exact string.
 - Changed: a Scope position rule (keys, `data-series`, dash and `data-run` always from the run's own position; only line names and the run legend depend on drawn-run count), "one run" restated as "one run at position 1" in rows, `line-chart.tsx` and criteria, single-run-at-position-2 cases added; the pop-cap title is now the rule of which pieces it names. Tagged (respec 2).
 - Branch work: none exists yet.
+
+## Rework 1 - 2026-12-01 (review)
+
+Source: reports/SGS-223-review-7.md; passed tips: none; bounced tip: 4f12ed84ac68ffa5e60026922d5b379335a73b55
+
+### Findings
+
+Two doc sentences, one design seam (RUN_KEY_PREFIX), one deleted acceptance assertion, and two wrong mutation rows (see the report).
+
+### Required fixes
+
+
+- [ ] docs/aoe4-build-order-ui.md:130 - (text) replace "On both charts each drawn run that reached the cap has one mark," with "On both charts each run that reached the cap has one mark,"; leave the rest of the sentence as is.
+- [ ] docs/aoe4-build-order-ui.md:204 - (text) replace "when a run or a pin changes the game's length the window is cut to the new length" with "when a new run changes the game's length the window is cut to the new length"
+- [ ] components/apps/aoe4-build-order/chart-rows.ts:27 - make `RUN_KEY_PREFIX` match any run prefix `runKey` can produce without listing positions, e.g. `/^m\d+:/`, so `RunPosition`/`RUN_STROKE_DASH` stay the only places the run count lives.
+- [ ] acceptance/aoe4-chart-views.spec.ts:246 - restore the current-run check deleted from this test: read `path[data-series="food"]`'s `d` (one `readLayout` on `chart(page, RATES)`) in Rate before clicking Villagers and again after, and assert they differ. It fails when `results.tsx` draws Gather rates with the `rate` view whatever the toggle.
+- [ ] reports/SGS-223-implementer-<n>.md Mutation checks - re-record the rows for `chart-rows.test.ts:280` (now cites :296) and `line-chart.test.ts:136` (now cites :141) with a break that fails inside that test, e.g. B12 `chart-rows.ts:82` failing :285 and T5 `line-chart.tsx:401` failing :137, and quote the new `mutation-items.sh` `at` line.
