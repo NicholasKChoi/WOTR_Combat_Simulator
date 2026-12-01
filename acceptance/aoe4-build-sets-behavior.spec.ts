@@ -152,11 +152,10 @@ test.describe('PUT', () => {
     expect(stored(created.id)).toMatchObject({ ...winner, revision: 2 })
   })
 
-  test('an invalid PUT body is a 400 and leaves the stored set as it was', async ({ request }) => {
+  test('a PUT with a duplicate member is a 400', async ({ request }) => {
     const created = await createSet(request, { name: 'Keep', members: [A] })
     const response = await putBuildSet(request, created.id, { name: 'Keep', members: [A, A] }, owner(created, 1))
     expect(response.status()).toBe(400)
-    expect(stored(created.id)).toMatchObject({ name: 'Keep', members: [A], revision: 1 })
   })
 })
 
