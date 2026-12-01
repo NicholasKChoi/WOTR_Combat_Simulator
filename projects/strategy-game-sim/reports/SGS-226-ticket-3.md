@@ -12,6 +12,8 @@ Folded in both [mechanical] gaps from SGS-226-spec-gate-2. Scope is unchanged.
 - Not done: the gate's note about naming where `my-sets-unavailable` sits. It is optional, and I did not read `save-build.tsx` to ground the placement.
 - Diagrams: the existing state diagram stays. Open questions: none. Overlaps: none new.
 
+
+## Verdict
 verdict: WRITTEN
 ticket: /home/choin/git/WOTR_Combat_Simulator/.claude/code-factory/projects/strategy-game-sim/tickets/SGS-226-build-set-form.md
 risk: standard

@@ -30,6 +30,8 @@ Overlap: none new. Searching for other run-count-dependent statements found only
 
 Self-check: n/a (risk standard; spec-gate runs it).
 
+
+## Verdict
 verdict: WRITTEN
 ticket: /home/choin/git/WOTR_Combat_Simulator/.claude/code-factory/projects/strategy-game-sim/tickets/SGS-223-charts-take-runs.md
 risk: standard
