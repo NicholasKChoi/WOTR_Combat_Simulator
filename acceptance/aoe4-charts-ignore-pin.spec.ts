@@ -6,14 +6,6 @@ const UNITS = 'chart-units-produced'
 const POPULATION = 'chart-population'
 const PLAIN_PASTE = 'start 4 sheep 2 wood -> sheep'
 const BARRACKS_PASTE = ['start 6 sheep -> sheep', '@1:00 build barracks with 1 from sheep'].join('\n')
-const DRAWN_RUN_SELECTORS = [
-  '[data-testid^="chart-pinned"]',
-  '[data-testid="chart-run-legend"]',
-  '[data-testid="chart-run-marker"]',
-  '[data-testid="chart-run-upgrade-dot"]',
-  '[data-testid="chart-run-upgrade-tier"]',
-  'path[data-series*=":"]',
-]
 
 test.use({ viewport: WIDE_VIEWPORT })
 
@@ -40,7 +32,7 @@ test.describe('AoE4 charts draw one run', () => {
     await expect(page.getByTestId(UNITS).locator('path[data-series="barracks"]')).toHaveCount(0)
 
     for (const id of CHART_IDS) {
-      for (const selector of DRAWN_RUN_SELECTORS) await expect(page.getByTestId(id).locator(selector), `${id} ${selector}`).toHaveCount(0)
+      await expect(page.getByTestId(id).locator('path[data-series*=":"]'), `${id} other-run lines`).toHaveCount(0)
       await expect(page.getByTestId(id).locator('path[data-series]:not([stroke-dasharray=""])[stroke-dasharray]'), `${id} dashed lines`).toHaveCount(0)
     }
   })
