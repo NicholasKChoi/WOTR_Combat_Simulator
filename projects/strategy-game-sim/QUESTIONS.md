@@ -33,6 +33,7 @@ blocks: M14
 options: A) Done | B) Not now
 recommendation: A: start M14 when ready
 priority: low
+thread: 1577177145476780062
 
 M13 is closed (M13.4 owner check answered). The next milestone, M14, starts with criteria drafting, which runs in chat here (designQuestions: chat), so a drive cannot do it.
 - run in a terminal in the code repo: /code-factory:manage strategy-game-sim milestone M14
