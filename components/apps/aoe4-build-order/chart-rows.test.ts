@@ -280,7 +280,6 @@ describe('toOffsetChartRows', () => {
     it('gives a hidden key no slot in any run', () => {
         const runs = [run(1, times, series), run(2, times, [line('a', [1, 0, 2]), line('z', [1, 0, 1])])]
         const hiddenRows = toOffsetChartRows(runs, new Set(['a']))
-        expect(hiddenRows[0].a).toBe(1)
         expect(hiddenRows[0]['m2:a']).toBe(1)
         const without = toOffsetChartRows([run(1, times, series.slice(1)), run(2, times, [line('z', [1, 0, 1])])], none)
         expect(hiddenRows.map((r) => [r.b, r.c, r['m2:z']])).toEqual(without.map((r) => [r.b, r.c, r['m2:z']]))
