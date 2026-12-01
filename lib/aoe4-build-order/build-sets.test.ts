@@ -41,7 +41,7 @@ describe('checkBuildSetRequest, accepted', () => {
         ['2 members', [A, B]],
         ['3 members', [C, A, B]],
     ])('accepts %s in the order given', (_label, members) => {
-        expect(checkBuildSetRequest({ name: 'Set', members })).toStrictEqual({ ok: true, record: { name: 'Set', members }, json: JSON.stringify({ name: 'Set', members }) })
+        expect(checkBuildSetRequest({ name: 'Set', members })).toStrictEqual({ ok: true, record: { name: 'Set', members } })
     })
 
     it('trims the name, and counts a name of exactly the cap after trimming as valid', () => {

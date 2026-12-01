@@ -7,7 +7,6 @@ import {
   checkBuildSetRequest,
   newBuildSetId,
   storedBuildSetSchema,
-  BUILD_SET_ID_PATTERN,
   BUILD_SET_VERSION,
   type BuildSet,
   type CreateBuildSetResponse,
@@ -24,7 +23,7 @@ import {
   type EditableKind,
   type StoreGetter,
 } from './builds-routes';
-import type { RandomBytes } from './named-builds';
+import { isNamedBuildId, type RandomBytes } from './named-builds';
 
 const BUILD_SET: EditableKind<StoredBuildSet> = {
   schema: storedBuildSetSchema,
@@ -61,7 +60,7 @@ export async function buildSetReply(
 ): Promise<RouteReply<BuildSet | UpdateBuildSetResponse | BuildsError | SimulateError>> {
   const disallowed = disallowedMethod(req.method, ['GET', 'PUT'], deps.env);
   if (disallowed) return disallowed;
-  if (typeof req.id !== 'string' || !BUILD_SET_ID_PATTERN.test(req.id)) return editableNotFound(BUILD_SET);
+  if (!isNamedBuildId(req.id)) return editableNotFound(BUILD_SET);
   if (req.method !== 'PUT') return readOrDeleteEditable(BUILD_SET, { method: req.method, id: req.id }, deps);
 
   const credentials = checkWriteCredentials(req);

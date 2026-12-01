@@ -43,7 +43,6 @@ export interface BuildStore {
   // Compare-and-swap: writes only when the key exists and its etag is still `etag`; never re-reads the etag to try again.
   replaceNamed(id: string, json: string, etag: string): Promise<ReplaceResult>;
   deleteNamed(id: string): Promise<void>;
-  // The set methods follow the named ones: getSet is a fresh read and replaceSet a compare-and-swap.
   createSet(id: string, json: string): Promise<PutResult>;
   getSet(id: string): Promise<StoredWithEtag | null>;
   replaceSet(id: string, json: string, etag: string): Promise<ReplaceResult>;

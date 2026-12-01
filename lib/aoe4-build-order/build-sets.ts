@@ -16,9 +16,7 @@ import { SAVED_NAME_MAX_CHARS } from './saved-builds';
 
 /** The format version stored in every build set. */
 export const BUILD_SET_VERSION = 1;
-/** The fewest members a build set lists. */
 export const BUILD_SET_MIN_MEMBERS = 1;
-/** The most members a build set lists. */
 export const BUILD_SET_MAX_MEMBERS = 3;
 /** The largest allowed set request, in UTF-8 bytes of its JSON; a larger one is a 413 (Build sets routes). */
 export const BUILD_SET_MAX_BYTES = 4_096;
@@ -70,7 +68,7 @@ export const buildSetKey = (env: string, id: string): string => `${env}/build-se
 export const buildSetPath = (id: string): string => `/apps/aoe4-build-order?s=${id}`;
 
 type BuildSetCheck =
-  | { ok: true; record: BuildSetRequest; json: string }
+  | { ok: true; record: BuildSetRequest }
   | { ok: false; status: 400; error: SimulateError }
   | { ok: false; status: 413; error: BuildsError };
 
@@ -84,7 +82,7 @@ function requestIssue(found: z.core.$ZodIssue): BuildOrderIssue {
 }
 
 /**
- * Checks a set body into the record and its JSON, or a 400 with issues or a 413 over BUILD_SET_MAX_BYTES (Build sets
+ * Checks a set body into its record, or a 400 with issues or a 413 over BUILD_SET_MAX_BYTES (Build sets
  * routes). A body that is not an object is a 400 first; then the size is checked before the schema, so a body over the
  * limit is a 413 even when a field is also invalid.
  */
@@ -98,5 +96,5 @@ export function checkBuildSetRequest(body: unknown): BuildSetCheck {
     const firsts = parsed.error.issues.filter((found, index, all) => all.findIndex((other) => other.path.join('.') === found.path.join('.')) === index);
     return { ok: false, status: 400, error: issuesError(firsts.map(requestIssue)) };
   }
-  return { ok: true, record: parsed.data, json: JSON.stringify(parsed.data) };
+  return { ok: true, record: parsed.data };
 }
