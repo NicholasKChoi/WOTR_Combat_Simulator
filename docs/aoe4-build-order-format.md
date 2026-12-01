@@ -328,10 +328,11 @@ named-builds routes use too; the record, its bounds and its request check are in
   replaces both, so a rename and a member change are one `PUT`.
 - The routes never read the members: an id that names no stored named build is accepted, and a member is resolved
   when the set is opened.
-- The body is measured before its fields are checked: when the UTF-8 bytes of its JSON (`JSON.stringify` of the
-  parsed body) are over 4,096 (`BUILD_SET_MAX_BYTES`), it is 413 `{ error }` naming the size, even when a field is
-  also invalid. Then a bad body is 400 with the first issue of each bad field, whose message starts with the
-  field (`name`, `members`, `members[1]`), or `request body` for unknown fields or a body that is not an object.
+- A body that is not a JSON object is 400 with `request body: must be a JSON object`. Any other body is measured
+  before its fields are checked: when the UTF-8 bytes of its JSON (`JSON.stringify` of the parsed body) are over
+  4,096 (`BUILD_SET_MAX_BYTES`), it is 413 `{ error }` naming the size, even when a field is also invalid. Then a
+  bad body is 400 with the first issue of each bad field, whose message starts with the field (`name`, `members`,
+  `members[1]`), or `request body` for unknown fields.
 - The route files set the body parser limit to 16 kb. A body over it is Next's plain-text 413, with no `{ error }`
   and no JSON content type, and a body that is not valid JSON is Next's plain-text 400 `Invalid JSON`; neither
   reaches the handler.

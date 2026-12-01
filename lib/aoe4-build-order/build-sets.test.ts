@@ -39,7 +39,7 @@ describe('checkBuildSetRequest, accepted', () => {
     it.each([
         ['1 member', [A]],
         ['2 members', [A, B]],
-        ['3 members', [A, B, C]],
+        ['3 members', [C, A, B]],
     ])('accepts %s in the order given', (_label, members) => {
         expect(checkBuildSetRequest({ name: 'Set', members })).toStrictEqual({ ok: true, record: { name: 'Set', members }, json: JSON.stringify({ name: 'Set', members }) })
     })

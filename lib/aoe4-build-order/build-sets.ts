@@ -85,8 +85,8 @@ function requestIssue(found: z.core.$ZodIssue): BuildOrderIssue {
 
 /**
  * Checks a set body into the record and its JSON, or a 400 with issues or a 413 over BUILD_SET_MAX_BYTES (Build sets
- * routes). The size is checked before the schema: any body the schema accepts is far below the limit, so a 413 after
- * the schema could never be reached.
+ * routes). A body that is not an object is a 400 first; then the size is checked before the schema, so a body over the
+ * limit is a 413 even when a field is also invalid.
  */
 export function checkBuildSetRequest(body: unknown): BuildSetCheck {
   if (!isPlainObject(body)) return { ok: false, status: 400, error: notAnObjectError() };
