@@ -25,20 +25,18 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q159
+next: Q160
 
-## Q158: M13.4: check the population-past-200 changes on production
+## Q159: Start M14: run the milestone criteria stage in chat
 kind: handoff
-blocks: M13 (AoE4 population past the 200 cap: production continues, and…)
-options: A) Done: checked, M13.4 can close | B) Not now
-recommendation: A: close M13 once checked
+blocks: M14
+options: A) Done | B) Not now
+recommendation: A: start M14 when ready
 priority: low
-thread: 1577176728147591221
-answered: 2026-12-01T04:17Z discord
 
-M13 code criteria are done and merged; only the owner check remains (PR previews, then production).
-- M13.1-M13.3 done (SGS-215/216/217 integrated)
-- nothing else is eligible: no open PRs, no backlog tagged for a pipeline
+M13 is closed (M13.4 owner check answered). The next milestone, M14, starts with criteria drafting, which runs in chat here (designQuestions: chat), so a drive cannot do it.
+- run in a terminal in the code repo: /code-factory:manage strategy-game-sim milestone M14
+- candidates in BACKLOG.md: gather rates and sim accuracy, patch tracking, English tech gaps, named build sets (owner decisions already recorded)
+- nothing else waits: no open PRs, no live rows
 
 ### Answer
-A) Done: checked, M13.4 can close
