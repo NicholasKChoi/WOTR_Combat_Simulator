@@ -1,7 +1,7 @@
 # AoE4 Build Order Simulator: format and API
 
 The build order the simulator accepts (JSON and the paste text format), the issues it reports for bad input,
-the simulate, builds and named-builds routes, the storage behind the builds routes, and the result the simulator
+the simulate, builds, named-builds and build-sets routes, the storage behind the builds routes, and the result the simulator
 returns. The simulation rules are
 in the [model doc](aoe4-build-order.md), which reviews judge simulator behavior against; what the page does
 with a result is in the [page doc](aoe4-build-order-ui.md). `docs/api/openapi.json` is the authoritative
@@ -309,24 +309,60 @@ adapt the request and response.
   is neither checked against the catalog nor measured against the saved-build size limit. A success writes the
   next revision, even for the same name, and changes only `buildOrder.name`, `revision` and `updatedAt`; the id,
   so `?n=<id>` links, stays the same.
-- Creates, updates, renames and `POST /builds` saves share one per-client write budget, `SAVE_RATE_LIMIT`. Reads
-  and deletes cost nothing.
+- Creates, updates, renames, build-set creates and updates, and `POST /builds` saves share one per-client write
+  budget, `SAVE_RATE_LIMIT`. Reads and deletes cost nothing.
 - `DELETE` exists outside production only, as for saved builds: in production, and when `VERCEL` is set without
   `VERCEL_ENV`, it is 405 with `Allow: GET, PUT, PATCH`.
 
+#### Build sets routes
+
+A build set is a name and 1 to 3 named-build ids that its creator can edit. `POST /api/aoe4-build-order/build-sets`
+(`createBuildSet`) stores one, and `GET`, `PUT` and `DELETE` `/api/aoe4-build-order/build-sets/{id}`
+(`getBuildSet`, `updateBuildSet`, `deleteBuildSet`) read, replace and remove it. Their logic is in
+`lib/aoe4-build-order/build-sets-routes.ts`, over the create, read and write path in `builds-routes.ts` that the
+named-builds routes use too; the record, its bounds and its request check are in `build-sets.ts`. The files under
+`pages/api/aoe4-build-order/build-sets/` only adapt the request and response.
+
+- The body of a create or update is `{ name, members }` and nothing else. The name is trimmed and must then be 1
+  to 100 characters; `members` lists 1 to 3 distinct named-build ids (22 URL-safe characters each). An update
+  replaces both, so a rename and a member change are one `PUT`.
+- The routes never read the members: an id that names no stored named build is accepted, and a member is resolved
+  when the set is opened.
+- The body is measured before its fields are checked: when the UTF-8 bytes of its JSON (`JSON.stringify` of the
+  parsed body) are over 4,096 (`BUILD_SET_MAX_BYTES`), it is 413 `{ error }` naming the size, even when a field is
+  also invalid. Then a bad body is 400 with the first issue of each bad field, whose message starts with the
+  field (`name`, `members`, `members[1]`), or `request body` for unknown fields or a body that is not an object.
+- The route files set the body parser limit to 16 kb. A body over it is Next's plain-text 413, with no `{ error }`
+  and no JSON content type, and a body that is not valid JSON is Next's plain-text 400 `Invalid JSON`; neither
+  reaches the handler.
+- Every create makes a new random id and a new edit secret, stored as revision 1; the secret is in the create
+  response only, and the store keeps only its hash. `path` is the page path `/apps/aoe4-build-order?s=<id>`.
+- `GET` returns `{ version, name, members, revision, createdAt, updatedAt, id }` with `Cache-Control: no-store`
+  and the revision as `ETag`, never the secret hash. A malformed id and an id with no set give the same 404.
+- An update checks, in this order: the id (404), the secret's form (401), `If-Match` (428), the body (413 or
+  400); then it takes a rate-limit slot (429); then whether the set exists (404), the secret (403) and the
+  revision (412), and a write that lands between the read and the replace is 412. The 404, 403 and 412 after the
+  slot still cost it. A success stores the next revision even when the name and members are unchanged.
+- Set creates and updates spend the write budget the named-build routes and `POST /builds` use; reads and
+  deletes cost nothing.
+- `DELETE` exists outside production only: in production, and when `VERCEL` is set without `VERCEL_ENV`, it is 405
+  with `Allow: GET, PUT`; elsewhere any other method gets `Allow: GET, PUT, DELETE`, and the create route
+  `Allow: POST`. Deleting a well-formed id with no set is 204.
+
 ## Storage
 
-The builds and named-builds routes read and write through the `BuildStore` interface in
+The builds, named-builds and build-sets routes read and write through the `BuildStore` interface in
 `lib/aoe4-build-order/build-store.ts`. It has three implementations: a memory store and a file store in
 `build-store.ts`, and the Vercel Blob store in `blob-build-store.ts`. Every store prefixes the keys it writes
-with its env: `<env>/builds/<id>.json` for saved builds, `namedBuildKey` for named builds and
-`<env>/rate-limit/<client>.json` for save counters.
+with its env: `<env>/builds/<id>.json` for saved builds, `namedBuildKey` for named builds, `buildSetKey`
+(`<env>/build-sets/<id>.json`) for build sets and `<env>/rate-limit/<client>.json` for save counters. Each kind
+has its own prefix, so a set id equal to a named-build id addresses a different record.
 
 **Choosing the store.** `buildStoreFromEnv` picks the store from the environment:
 
 - The env prefix is `VERCEL_ENV` when it is `production` or `preview`, and `development` for any other
-  value. When `VERCEL` is set without `VERCEL_ENV`, `buildStoreFromEnv` rejects, so every builds route
-  answers 503.
+  value. When `VERCEL` is set without `VERCEL_ENV`, `buildStoreFromEnv` rejects, so every builds, named-builds
+  and build-sets route that reaches the store answers 503.
 - The Blob store is used only when `BUILDS_STORE_ID` is set and non-empty. It is loaded with a dynamic
   `import()`.
 - Otherwise the file store is used. It writes under `.builds-local/`, or under `BUILDS_LOCAL_DIR` when that is
@@ -335,29 +371,31 @@ with its env: `<env>/builds/<id>.json` for saved builds, `namedBuildKey` for nam
 **Saved builds.** `putBuild` gives `created`, or `exists` when the key is already stored. `getBuild` gives the
 stored value or `null`, and `deleteBuild` removes it.
 
-**Named builds.** Each store also holds editable named builds:
+**Named builds and build sets.** Each store also holds editable named builds and build sets, each kind through
+the same keyed code under its own prefix:
 
-- `createNamed` gives `created` or `exists`.
-- `getNamed` is always a fresh read, never a cached one, and returns the value with an opaque etag.
-- `replaceNamed` is a compare-and-swap on that etag. It writes only when the key exists and its etag is still
-  the one given, and it never re-reads the etag to try again. A changed etag or an absent build gives
-  `conflict`, except that the Blob store gives `replaced` when its read-back (below) shows the JSON it sent.
-- `deleteNamed` removes the build.
+- `createNamed` and `createSet` give `created` or `exists`.
+- `getNamed` and `getSet` are always a fresh read, never a cached one, and return the value with an opaque etag,
+  or `null` when the key is absent.
+- `replaceNamed` and `replaceSet` are a compare-and-swap on that etag. They write only when the key exists and
+  its etag is still the one given, and never re-read the etag to try again. A changed etag or an absent record
+  gives `conflict`, except that the Blob store gives `replaced` when its read-back (below) shows the JSON it sent.
+- `deleteNamed` and `deleteSet` remove the record, and resolve when it is already absent.
 
 **Blob store.**
 
-- Its fresh reads (`getNamed` and the counter read) request the blob uncompressed
+- Its fresh reads (`getNamed`, `getSet` and the counter read) request the blob uncompressed
   (`accept-encoding: identity`), so the etag is the strong form that `ifMatch` compares against. A fresh read
   that still gets a weak `W/` etag throws, which the routes answer as 503. The read-back (below) makes the
   same kind of read, but any error in it counts as not landed.
 - When the `put` of a build write throws, the store makes a fresh read of the key. The build writes are
-  `create`, behind `putBuild` and `createNamed`, and `replaceNamed`. The write counts as done when the stored
-  value, serialized with `JSON.stringify`, is the exact text the store sent, because a write whose response
-  was lost may have landed before the SDK's retry failed.
+  `create`, behind `putBuild`, `createNamed` and `createSet`, and the replace behind `replaceNamed` and
+  `replaceSet`. The write counts as done when the stored value, serialized with `JSON.stringify`, is the exact
+  text the store sent, because a write whose response was lost may have landed before the SDK's retry failed.
 - Otherwise `create` gives `exists` when `head` finds the key and rethrows the put error when it does not.
-  `replaceNamed` gives `conflict` for a precondition or not-found error, and for any other put error when
-  `head` reports the key absent (`ifMatch` on a deleted blob raises a plain `BlobError`); it rethrows the put
-  error otherwise.
+  `replaceNamed` and `replaceSet` give `conflict` for a precondition or not-found error, and for any other put
+  error when `head` reports the key absent (`ifMatch` on a deleted blob raises a plain `BlobError`); they rethrow
+  the put error otherwise.
 - Creating the store sets `VERCEL_BLOB_RETRIES` to 1 when that variable is unset or empty, and keeps a value
   already set. `@vercel/blob` reads it as the retry count of each `put`, `head` and `del` call (default 10);
   `get` makes a single request.

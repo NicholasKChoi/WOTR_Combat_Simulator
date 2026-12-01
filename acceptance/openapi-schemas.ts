@@ -38,6 +38,16 @@ export type Examples = Record<string, { value: any }>
 
 export const examples = (operation: any, status: string): Examples => operation.responses[status].content['application/json'].examples
 
+// Every JSON response example of an operation, with the name of the schema its response refers to.
+export function responseExamples(operation: any): { schema: string; value: unknown }[] {
+  return Object.values<any>(operation.responses).flatMap((response) => {
+    const content = response.content?.['application/json']
+    if (!content) return []
+    const schema = content.schema.$ref.split('/').pop()
+    return Object.values<any>(content.examples).map((example) => ({ schema, value: example.value }))
+  })
+}
+
 export async function expectBody(response: APIResponse, status: number, example: { value: unknown }) {
   expect(response.status(), await response.text()).toBe(status)
   expect(await response.json()).toEqual(example.value)

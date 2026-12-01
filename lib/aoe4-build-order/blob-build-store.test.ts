@@ -284,6 +284,81 @@ describe('deleteNamed', () => {
     })
 })
 
+describe('build set methods over the Blob fake', () => {
+    const SET_KEY = `preview/build-sets/${NAMED_ID}.json`
+    const sets = () => {
+        const fake = installBlobFake({ put: vi.mocked(put), get: vi.mocked(get), head: vi.mocked(head), del: vi.mocked(del) }, { BlobNotFoundError, BlobPreconditionFailedError })
+        return { fake, blob: store() }
+    }
+
+    it('createSet gives created, then exists and keeps the first value, under build-sets/', async () => {
+        const { fake, blob } = sets()
+        expect(await blob.createSet(NAMED_ID, '{"a":1}')).toBe('created')
+        expect(await blob.createSet(NAMED_ID, '{"a":2}')).toBe('exists')
+        expect(fake.body(SET_KEY)).toBe('{"a":1}')
+    })
+
+    it('getSet reads fresh with the blob etag, and an absent set as null', async () => {
+        const { fake, blob } = sets()
+        expect(await blob.getSet(NAMED_ID)).toBeNull()
+        fake.seed(SET_KEY, '{"revision":3}', '"e7"')
+        expect(await blob.getSet(NAMED_ID)).toStrictEqual({ value: { revision: 3 }, etag: '"e7"' })
+        expect(get).toHaveBeenLastCalledWith(SET_KEY, FRESH_GET_OPTIONS)
+    })
+
+    it('replaceSet replaces with the current etag, then conflicts on the stale one and keeps the first replacement', async () => {
+        const { fake, blob } = sets()
+        fake.seed(SET_KEY, '{"revision":1}', '"e0"')
+        expect(await blob.replaceSet(NAMED_ID, '{"revision":2}', '"e0"')).toBe('replaced')
+        expect(await blob.replaceSet(NAMED_ID, '{"revision":3}', '"e0"')).toBe('conflict')
+        expect(fake.body(SET_KEY)).toBe('{"revision":2}')
+    })
+
+    it('replaceSet of an absent set conflicts and creates nothing', async () => {
+        const { fake, blob } = sets()
+        expect(await blob.replaceSet(NAMED_ID, '{"revision":2}', '"e0"')).toBe('conflict')
+        expect(fake.has(SET_KEY)).toBe(false)
+    })
+
+    it('deleteSet removes a set and resolves for an absent one', async () => {
+        const { fake, blob } = sets()
+        fake.seed(SET_KEY, '{}', '"e0"')
+        await blob.deleteSet(NAMED_ID)
+        expect(fake.has(SET_KEY)).toBe(false)
+        await expect(blob.deleteSet(NAMED_ID)).resolves.toBeUndefined()
+    })
+
+    it('keeps a set apart from the named build and saved build of the same id', async () => {
+        const { fake, blob } = sets()
+        fake.seed(NAMED_KEY, '{"kind":"named"}', '"n0"')
+        fake.seed(`preview/builds/${NAMED_ID}.json`, '{"kind":"saved"}', '"b0"')
+        expect(await blob.createSet(NAMED_ID, '{"kind":"set"}')).toBe('created')
+        await blob.deleteSet(NAMED_ID)
+        expect([fake.body(NAMED_KEY), fake.body(`preview/builds/${NAMED_ID}.json`)]).toStrictEqual(['{"kind":"named"}', '{"kind":"saved"}'])
+    })
+
+    it.each([
+        ['createSet', [], (blob: ReturnType<typeof store>) => blob.createSet(NAMED_ID, '{"revision":1}'), 'created'],
+        ['replaceSet', ['{"revision":0}'], (blob: ReturnType<typeof store>) => blob.replaceSet(NAMED_ID, '{"revision":1}', '"e0"'), 'replaced'],
+    ])('counts a %s put whose response was lost after it landed as written', async (_label, seeded, write, expected) => {
+        const { fake, blob } = sets()
+        for (const body of seeded) fake.seed(SET_KEY, body, '"e0"')
+        fake.aroundPut = (_key, _body, _options, landed) => {
+            landed()
+            throw new Error('response lost')
+        }
+        expect(await write(blob)).toBe(expected)
+        expect(fake.body(SET_KEY)).toBe('{"revision":1}')
+    })
+
+    it('getSet throws on a weak etag', async () => {
+        const { fake, blob } = sets()
+        fake.seed(SET_KEY, '{"revision":1}', '"e0"')
+        fake.weakReads = true
+        await expect(blob.getSet(NAMED_ID)).rejects.toThrow(`Blob read of ${SET_KEY} returned a weak etag`)
+    })
+})
+
 describe('bumpCounter', () => {
     it('creates an absent counter without overwrite or ifMatch', async () => {
         expect(await store().bumpCounter('c', W, LIMIT)).toStrictEqual({ windowStart: W, count: 1 })

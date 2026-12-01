@@ -206,6 +206,72 @@ describe.each(factories)('%s named builds', (_label, makeStore) => {
     })
 })
 
+const SET_ID = NAMED_ID
+
+// Each row acts on a fresh store and returns what it read, in order.
+const SET_ROWS: [string, (store: BuildStore) => Promise<unknown[]>, unknown[]][] = [
+    ['createSet gives created, then exists and keeps the first value', async (store) => [
+        await store.createSet(SET_ID, '{"a":1}'),
+        await store.createSet(SET_ID, '{"a":2}'),
+        (await store.getSet(SET_ID))?.value,
+    ], ['created', 'exists', { a: 1 }]],
+    ['getSet reads an absent set as null', async (store) => [await store.getSet(SET_ID)], [null]],
+    ['replaceSet with the current etag replaces, and the new value reads under a new etag', async (store) => {
+        await store.createSet(SET_ID, '{"revision":1}')
+        const first = await store.getSet(SET_ID)
+        const result = await store.replaceSet(SET_ID, '{"revision":2}', first?.etag ?? '')
+        const second = await store.getSet(SET_ID)
+        return [result, second?.value, second?.etag === first?.etag]
+    }, ['replaced', { revision: 2 }, false]],
+    ['replaceSet with a stale etag conflicts and keeps the first replacement', async (store) => {
+        await store.createSet(SET_ID, '{"revision":1}')
+        const { etag } = (await store.getSet(SET_ID))!
+        return [
+            await store.replaceSet(SET_ID, '{"revision":2}', etag),
+            await store.replaceSet(SET_ID, '{"revision":3}', etag),
+            (await store.getSet(SET_ID))?.value,
+        ]
+    }, ['replaced', 'conflict', { revision: 2 }]],
+    ['replaceSet of an absent set conflicts and creates nothing', async (store) => [
+        await store.replaceSet(SET_ID, '{"revision":2}', 'any-etag'),
+        await store.getSet(SET_ID),
+    ], ['conflict', null]],
+    ['deleteSet removes a set and resolves for an absent one', async (store) => {
+        await store.createSet(SET_ID, '{}')
+        await store.deleteSet(SET_ID)
+        return [await store.getSet(SET_ID), await store.deleteSet(SET_ID)]
+    }, [null, undefined]],
+    ['a set id equal to a named-build and a saved-build id addresses its own record', async (store) => {
+        await store.putBuild(SET_ID, '{"kind":"saved"}')
+        await store.createNamed(SET_ID, '{"kind":"named"}')
+        const created = await store.createSet(SET_ID, '{"kind":"set"}')
+        await store.deleteSet(SET_ID)
+        return [created, await store.getBuild(SET_ID), (await store.getNamed(SET_ID))?.value]
+    }, ['created', { kind: 'saved' }, { kind: 'named' }]],
+]
+
+describe.each(factories)('%s build sets', (_label, makeStore) => {
+    it.each(SET_ROWS)('%s', async (_row, act, expected) => {
+        expect(await act(makeStore('development'))).toStrictEqual(expected)
+    })
+})
+
+describe('file build store, build sets', () => {
+    it('writes a set to <dir>/<env>/build-sets/<id>.json', async () => {
+        await createFileBuildStore(dir, 'preview').createSet(SET_ID, '{"x":1}')
+        expect(readFileSync(path.join(dir, 'preview', 'build-sets', `${SET_ID}.json`), 'utf8')).toBe('{"x":1}')
+    })
+
+    it.each([
+        ['leaves the directory', '../../../escaped', 'escaped.json'],
+        ['stays inside but aliases a named build', `../named-builds/${NAMED_ID}`, path.join('inner', 'development', 'named-builds', `${NAMED_ID}.json`)],
+    ])('rejects a set id that %s without writing a file', async (_label, id, file) => {
+        const inner = path.join(dir, 'inner')
+        await expect(createFileBuildStore(inner, 'development').createSet(id, '{}')).rejects.toThrow('not a plain path')
+        expect(existsSync(path.join(dir, file))).toBe(false)
+    })
+})
+
 describe('memory build store backing', () => {
     it('gives each store without a shared backing its own storage', async () => {
         const first = createMemoryBuildStore()

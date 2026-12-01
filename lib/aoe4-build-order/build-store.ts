@@ -1,9 +1,11 @@
-// Where saved builds, named builds and save-rate counters live. Callers pass bare ids and client keys;
-// each store prefixes them with its own env through savedBuildKey, namedBuildKey and rateCounterKey.
+// Where saved builds, named builds, build sets and save-rate counters live. Callers pass bare ids and client keys;
+// each store prefixes them with its own env through savedBuildKey, namedBuildKey, buildSetKey and rateCounterKey.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { buildSetKey } from './build-sets';
+import { editableStoreMethods, type EditableMethods } from './editable-store';
 import { namedBuildKey } from './named-builds';
 import { deploymentEnv, rateCounterKey, savedBuildKey } from './saved-builds';
 
@@ -13,7 +15,7 @@ export type PutResult = 'created' | 'exists';
 /** Whether a compare-and-swap replace wrote, or lost to a missing key or a changed etag. */
 export type ReplaceResult = 'replaced' | 'conflict';
 
-/** A stored value with the etag a later replaceNamed must present. */
+/** A stored value with the etag a later replaceNamed or replaceSet must present. */
 export interface StoredWithEtag {
   value: unknown;
   etag: string;
@@ -28,7 +30,7 @@ export interface CounterUpdate {
 /** The outcome of bumping a counter: the new count, 'contended' when retries ran out, or 'refused' at the limit. */
 export type CounterResult = CounterUpdate | 'contended' | 'refused';
 
-/** Storage for saved builds, named builds and save-rate counters (Builds routes, Named builds routes). */
+/** Storage for saved builds, named builds, build sets and save-rate counters (Builds routes, Named builds routes, Build sets routes). */
 export interface BuildStore {
   putBuild(id: string, json: string): Promise<PutResult>;
   getBuild(id: string): Promise<unknown | null>;
@@ -41,6 +43,11 @@ export interface BuildStore {
   // Compare-and-swap: writes only when the key exists and its etag is still `etag`; never re-reads the etag to try again.
   replaceNamed(id: string, json: string, etag: string): Promise<ReplaceResult>;
   deleteNamed(id: string): Promise<void>;
+  // The set methods follow the named ones: getSet is a fresh read and replaceSet a compare-and-swap.
+  createSet(id: string, json: string): Promise<PutResult>;
+  getSet(id: string): Promise<StoredWithEtag | null>;
+  replaceSet(id: string, json: string, etag: string): Promise<ReplaceResult>;
+  deleteSet(id: string): Promise<void>;
 }
 
 /** The directory the file store uses when BUILDS_LOCAL_DIR is unset. */
@@ -55,7 +62,7 @@ export function nextCounter(stored: unknown, windowStart: number, limit: number)
 }
 
 // The JSON text behind each key of the memory and file stores. readNow and writeNow are synchronous so
-// replaceNamed has no await between its compare and its write.
+// replaceNamed and replaceSet have no await between their compare and their write.
 interface TextByKey {
   create(key: string, json: string): Promise<PutResult>;
   read(key: string): Promise<string | null>;
@@ -65,6 +72,28 @@ interface TextByKey {
 }
 
 const textEtag = (json: string): string => createHash('sha256').update(json).digest('hex');
+
+function editableMethods(keyOf: (id: string) => string, text: TextByKey): EditableMethods {
+  return {
+    async create(id, json) {
+      return text.create(keyOf(id), json);
+    },
+    async get(id) {
+      const json = await text.read(keyOf(id));
+      return json === null ? null : { value: JSON.parse(json), etag: textEtag(json) };
+    },
+    async replace(id, json, etag) {
+      const key = keyOf(id);
+      const current = text.readNow(key);
+      if (current === null || textEtag(current) !== etag) return 'conflict';
+      text.writeNow(key, json);
+      return 'replaced';
+    },
+    async remove(id) {
+      await text.remove(keyOf(id));
+    },
+  };
+}
 
 function buildMethods(env: string, text: TextByKey): Omit<BuildStore, 'bumpCounter'> {
   return {
@@ -78,23 +107,10 @@ function buildMethods(env: string, text: TextByKey): Omit<BuildStore, 'bumpCount
     async deleteBuild(id) {
       await text.remove(savedBuildKey(env, id));
     },
-    async createNamed(id, json) {
-      return text.create(namedBuildKey(env, id), json);
-    },
-    async getNamed(id) {
-      const json = await text.read(namedBuildKey(env, id));
-      return json === null ? null : { value: JSON.parse(json), etag: textEtag(json) };
-    },
-    async replaceNamed(id, json, etag) {
-      const key = namedBuildKey(env, id);
-      const current = text.readNow(key);
-      if (current === null || textEtag(current) !== etag) return 'conflict';
-      text.writeNow(key, json);
-      return 'replaced';
-    },
-    async deleteNamed(id) {
-      await text.remove(namedBuildKey(env, id));
-    },
+    ...editableStoreMethods(
+      editableMethods((id) => namedBuildKey(env, id), text),
+      editableMethods((id) => buildSetKey(env, id), text),
+    ),
   };
 }
 

@@ -8,8 +8,8 @@ behavior; each section below links to the one that holds its rules.
   seams and extension points.
 - [Format doc](../../docs/aoe4-build-order-format.md): the build order input, the routes and the outputs.
 
-The HTTP handlers are the files under `pages/api/aoe4-build-order/`: `simulate.ts`, `builds/` and
-`named-builds/`. They are thin; the logic they call lives here. The game data files are under
+The HTTP handlers are the files under `pages/api/aoe4-build-order/`: `simulate.ts`, `builds/`,
+`named-builds/` and `build-sets/`. They are thin; the logic they call lives here. The game data files are under
 `data/aoe4-build-order/` and are described in that directory's own `README.md`.
 
 ## Module map
@@ -80,19 +80,25 @@ Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
 ### Saved builds and routes
 
 Rules: [Route](../../docs/aoe4-build-order-format.md#route), with
-[Builds routes](../../docs/aoe4-build-order-format.md#builds-routes) and
-[Named builds routes](../../docs/aoe4-build-order-format.md#named-builds-routes).
+[Builds routes](../../docs/aoe4-build-order-format.md#builds-routes),
+[Named builds routes](../../docs/aoe4-build-order-format.md#named-builds-routes) and
+[Build sets routes](../../docs/aoe4-build-order-format.md#build-sets-routes).
 
 - `api-route.ts`: what every route shares: the reply shape, `sendReply`, the method-not-allowed and issue
   errors. Browser-safe.
-- `builds-routes.ts`: the save and read replies for saved builds, plus the error helpers the named-builds
-  replies reuse.
+- `builds-routes.ts`: the save and read replies for saved builds, the error helpers every builds route reuses,
+  and the create, read and write path (`EditableKind`) that the named-builds and build-sets replies share.
 - `named-builds-routes.ts`: the create, read, update, rename and delete replies for named builds.
+- `build-sets-routes.ts`: the create, read, update and delete replies for build sets.
 - `saved-builds.ts`: the saved-build record, its content-addressed id, storage keys and the checks a save
   request must pass.
 - `named-builds.ts`: named-build ids, edit secrets, stored and public shapes, storage keys and header parsers.
+- `build-sets.ts`: the build-set record and bounds, its storage key and page path, and the checks a set request
+  must pass. Browser-safe.
 - `build-store.ts`: the `BuildStore` interface, the memory and file stores and `buildStoreFromEnv`, which picks
-  the store for the environment.
+  the store for the environment. Named builds and build sets share the stores' keyed code.
+- `editable-store.ts`: `editableStoreMethods`, which maps one kind's keyed create, read, replace and delete onto
+  the named-build and build-set methods of a `BuildStore`.
 - `blob-build-store.ts`: the Vercel Blob `BuildStore`.
 - `save-rate-limit.ts`: the per-client save limit, kept in the `BuildStore` as serverless instances share no
   memory.

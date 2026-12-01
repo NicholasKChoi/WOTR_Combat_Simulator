@@ -20,6 +20,8 @@ const AOE4_SCHEMA_NAMES = [
   'BuildOrder',
   'BuildOrderIssue',
   'BuildOrderNote',
+  'BuildSet',
+  'BuildSetRequest',
   'BuildStart',
   'BuildStep',
   'BuildingSeries',
@@ -27,6 +29,7 @@ const AOE4_SCHEMA_NAMES = [
   'ChartMarker',
   'ChartMarkerKind',
   'CivId',
+  'CreateBuildSetResponse',
   'CreateNamedBuildResponse',
   'DepositRef',
   'FiniteGatherNodeId',
@@ -55,6 +58,7 @@ const AOE4_SCHEMA_NAMES = [
   'Trigger',
   'TripInputOverrides',
   'UnitSeries',
+  'UpdateBuildSetResponse',
   'UpdateNamedBuildResponse',
 ]
 const fightSchemas = Object.fromEntries(Object.entries<any>(schemas).filter(([name]) => FIGHT_SCHEMA_NAMES.includes(name)))
