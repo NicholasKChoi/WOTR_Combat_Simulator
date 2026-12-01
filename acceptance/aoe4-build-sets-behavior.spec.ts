@@ -201,12 +201,15 @@ test.describe('write budget', () => {
     })
   }
 
-  test('a PUT with a missing secret (401) or If-Match (428) spends no slot', async ({ request }) => {
-    const set = await createSet(request)
-    for (let write = 0; write < SAVE_RATE_LIMIT.maxSaves; write += 1) {
-      expect((await putBuildSet(request, set.id, { name: 'x', members: [A] }, { 'If-Match': '"1"' })).status()).toBe(401)
-      expect((await putBuildSet(request, set.id, { name: 'x', members: [A] }, { Authorization: wrongSecret })).status()).toBe(428)
-    }
-    expect((await postBuildSet(request, { name: 'Fine', members: [A] })).status()).toBe(201)
-  })
+  const unslotted: [string, Record<string, string>, number][] = [
+    ['a missing secret (401)', { 'If-Match': '"1"' }, 401],
+    ['a missing If-Match (428)', { Authorization: wrongSecret }, 428],
+  ]
+  for (const [label, headers, status] of unslotted) {
+    test(`a PUT refused for ${label} spends no slot`, async ({ request }) => {
+      const set = await createSet(request)
+      for (let write = 0; write < SAVE_RATE_LIMIT.maxSaves; write += 1) expect((await putBuildSet(request, set.id, { name: 'x', members: [A] }, headers)).status()).toBe(status)
+      expect((await postBuildSet(request, { name: 'Fine', members: [A] })).status()).toBe(201)
+    })
+  }
 })
