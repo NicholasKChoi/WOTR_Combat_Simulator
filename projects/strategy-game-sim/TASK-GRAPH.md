@@ -104,3 +104,8 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SGS-217 | Playwright spec for the Population chart and its cap mark | M13 | M13.2,M13.3 | | low | SGS-216 | | sgs-217-population-cap-spec | 89bdb014ca94570fde38b041906f57a3b12e921d | integrated | | 226 | tickets/SGS-217-population-cap-spec.md |
 | SGS-218 | Pin RenameNamedBuildRequest in the fight API spec surface | none | none | | low | | | sgs-218-fight-api-spec-pinned-schemas | 2f202a337a9907e318e9bf7cfaddb9aa82bf60b2 | integrated | | 223 | tickets/SGS-218-fight-api-spec-pinned-schemas.md |
 | SGS-219 | Show the population cap mark on the units chart | none | none | aoe4-build-order | standard | | | sgs-219-units-chart-population-cap-mark | c68ccbd37440697c46d3dfa722e919c77d9aa659 | integrated | 2 | 227 | tickets/SGS-219-units-chart-population-cap-mark.md |
+| SGS-222 | useSetRuns: runs of the non-active set members | M14 | M14.2 | | standard | | | | | draft | | | tickets/SGS-222-use-set-runs.md |
+| SGS-221 | Build set record, store and API, OpenAPI 2.8.0 | M14 | M14.1,M14.4 | | high | | | | | draft | | | tickets/SGS-221-build-set-api.md |
+| SGS-224 | Browser set client and My sets storage | M14 | M14.1 | | standard | SGS-221 | | | | draft | | | tickets/SGS-224-build-set-client.md |
+| SGS-223 | Charts take 1-3 runs: run keys, per-position dash, run legend; pinned chart paths removed | M14 | M14.2,M14.3,M14.4 | | standard | | | | | draft | | | tickets/SGS-223-charts-take-runs.md |
+| SGS-225 | Open a set by link or from the select; member picker; every member's run on the charts | M14 | M14.1,M14.2,M14.4 | | high | SGS-221,SGS-222,SGS-223,SGS-224 | | | | draft | | | tickets/SGS-225-open-build-set.md |
