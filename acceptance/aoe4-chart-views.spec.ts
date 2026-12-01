@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
 import { formatMinSec } from '../lib/aoe4-build-order/format-time'
-import { CHART_IDS, MIN_SUPPORTED_VIEWPORT, WIDE_VIEWPORT, acceptBeforeUnload, lineEndYs, openPage, plotPoint, waitForRun } from './helpers'
+import { CHART_IDS, MIN_SUPPORTED_VIEWPORT, WIDE_VIEWPORT, acceptBeforeUnload, lineEndYs, openPage, plotPoint, readLayout, waitForRun } from './helpers'
 
 const RATES = 'chart-gather-rates'
 const UNITS = 'chart-units-produced'
@@ -80,6 +80,8 @@ const samplesAt = (result: SimulationResult, label: string) => result.times.flat
 function expectOneOf(value: number, expected: number[]) {
   expect(expected.some((e) => Math.abs(e - value) <= TOLERANCE)).toBe(true)
 }
+
+const foodPathData = async (page: Page) => (await readLayout(chart(page, RATES), { food: 'path[data-series="food"]' })).food[0]?.d
 
 test.describe('AoE4 chart view toggles', () => {
   test('Gather rates starts as Rate; Villagers shows the gatherers at the hovered sample and Rate restores the rates', async ({ page }) => {
@@ -247,10 +249,12 @@ test.describe('AoE4 chart view toggles', () => {
     await openPage(page)
     await runOk(page, PLAIN_PASTE)
     await expect(line(page, RATES, 'food')).toHaveCount(1)
+    const ratePath = await foodPathData(page)
 
     await option(page, RATES, 'villagers').click()
     await expect(yLabel(page, RATES)).toHaveText('Villagers')
     await expect(line(page, RATES, 'food')).toHaveCount(1)
+    expect(await foodPathData(page)).not.toEqual(ratePath)
 
     const woodItem = chart(page, RATES).locator('[data-testid="chart-series-legend-item"][data-series="wood"]')
     await woodItem.click()

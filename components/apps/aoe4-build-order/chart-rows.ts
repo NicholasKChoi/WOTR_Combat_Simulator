@@ -24,7 +24,7 @@ export const runKey = (position: RunPosition, key: string): string => (position 
 
 export const activeRun = <T extends { position: RunPosition }>(runs: readonly T[], activePosition: RunPosition): T => runs.find((run) => run.position === activePosition) ?? runs[0]
 
-const RUN_KEY_PREFIX = /^m[23]:/
+const RUN_KEY_PREFIX = /^m\d+:/
 
 const seriesKeyOf = (rowKey: string): string => rowKey.replace(RUN_KEY_PREFIX, '')
 
