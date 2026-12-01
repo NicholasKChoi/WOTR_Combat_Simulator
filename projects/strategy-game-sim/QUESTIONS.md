@@ -34,9 +34,11 @@ options: A) Done: checked, M13.4 can close | B) Not now
 recommendation: A: close M13 once checked
 priority: low
 thread: 1577176728147591221
+answered: 2026-12-01T04:17Z discord
 
 M13 code criteria are done and merged; only the owner check remains (PR previews, then production).
 - M13.1-M13.3 done (SGS-215/216/217 integrated)
 - nothing else is eligible: no open PRs, no backlog tagged for a pipeline
 
 ### Answer
+A) Done: checked, M13.4 can close
