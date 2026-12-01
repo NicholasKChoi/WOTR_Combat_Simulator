@@ -133,6 +133,10 @@ describe('run legend', () => {
         expect(legendCount(renderRuns([runData(1, undefined, [feudal]), runData(2, [], [feudal])], { markerView: { hidden: new Set(['age-up']), labelKind: null } }))).toBe(0)
     })
 
+    it('lists only the drawn runs', () => {
+        expect(itemsOf(renderRuns([runData(1), runData(2), runData(3, [], [])]))).toEqual([['1', 'solid'], ['2', 'dashed']])
+    })
+
     it('draws no marker legend inside the chart', () => {
         expect(render([], [{ kind: 'age-up', label: 'Feudal', at: 2 }])).not.toContain('chart-marker-legend')
     })

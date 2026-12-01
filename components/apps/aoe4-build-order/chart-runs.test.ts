@@ -45,6 +45,11 @@ describe('otherRunAgeUps', () => {
         expect(otherRunAgeUps(runs, 1, kinds('age-up'), null).map((a) => a.marker.label)).toEqual(['Castle'])
     })
 
+    it('judges the exception against the run at the active position, not the first run', () => {
+        const runs = [run(1, [ageUp('Feudal', 10)]), run(2, [economy(3)])]
+        expect(otherRunAgeUps(runs, 2, kinds('age-up'), null).map((a) => a.marker.label)).toEqual(['Feudal'])
+    })
+
     it('hides them when the active run age-up is outside the window but the kind is hidden', () => {
         const runs = [run(1, [ageUp('Feudal', 500)]), run(2, [ageUp('Castle', 20)])]
         expect(otherRunAgeUps(runs, 1, kinds('age-up'), { from: 0, to: 100 })).toEqual([])
@@ -80,6 +85,15 @@ describe('drawnRunPositions', () => {
     it('counts the other run age-ups when the Age-up kind is hidden and the active run has none', () => {
         const runs = [run(1, [economy(3)]), run(2, [ageUp('Castle', 20)], ['b'])]
         expect(drawn(runs, ['b'], ['age-up'])).toEqual([1, 2])
+    })
+
+    it('draws the run at the active position for its own age-up, whatever its place in the list', () => {
+        const runs = [run(1, [], ['a']), run(2, [ageUp('Castle', 20)], ['b'])]
+        expect(drawnRunPositions(runs, 2, new Set(['a', 'b']), kinds(), null)).toEqual([2])
+    })
+
+    it('does not draw the active run for an age-up outside the zoom window when its lines are hidden', () => {
+        expect(drawn([run(1, [ageUp('Feudal', 500)], ['a'])], ['a'], [], { from: 0, to: 100 })).toEqual([])
     })
 
     it('draws the active run for its own age-up when all its lines are hidden, but not when the Age-up kind is hidden', () => {
