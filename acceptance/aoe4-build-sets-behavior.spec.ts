@@ -10,6 +10,7 @@ const test = gatedTest('build-sets-behavior')
 const WARM_UP_TIMEOUT_MS = 60_000
 const LOCAL_BUILDS_DIR = join(__dirname, '..', 'test-results', 'builds-local')
 const MAX_BYTES = 4_096
+const RACERS = 8
 
 test.describe.configure({ timeout: 90_000 })
 
@@ -86,8 +87,11 @@ test.describe('POST', () => {
 
     const atLimit = { ...base, name: 'n'.repeat(MAX_BYTES - Buffer.byteLength(JSON.stringify(base))) }
     expect(Buffer.byteLength(JSON.stringify(atLimit))).toBe(MAX_BYTES)
-    const atLimitReply = await postBuildSet(request, atLimit)
-    expect(atLimitReply.status()).toBe(400)
+    expect((await postBuildSet(request, atLimit)).status()).toBe(400)
+
+    const pastLimit = { ...base, name: `${atLimit.name}n` }
+    expect(Buffer.byteLength(JSON.stringify(pastLimit))).toBe(MAX_BYTES + 1)
+    expect((await postBuildSet(request, pastLimit)).status()).toBe(413)
   })
 
 })
@@ -138,14 +142,13 @@ test.describe('PUT', () => {
     expect(stored(created.id).revision).toBe(2)
   })
 
-  test('two PUTs that read the same revision: one wins, the other is a 412, and the stored set is the winner', async ({ request }) => {
+  test('PUTs that all read the same revision: exactly one wins, the rest are 412, and the stored set is the winner', async ({ request }) => {
     const created = await createSet(request, { name: 'Race', members: [A] })
-    const first = { name: 'First', members: [B] }
-    const second = { name: 'Second', members: [C] }
-    const replies = await Promise.all([putBuildSet(request, created.id, first, owner(created, 1)), putBuildSet(request, created.id, second, owner(created, 1))])
+    const bodies = Array.from({ length: RACERS }, (_, index) => ({ name: `Racer ${index}`, members: [B] }))
+    const replies = await Promise.all(bodies.map((body) => putBuildSet(request, created.id, body, owner(created, 1))))
     const statuses = replies.map((reply) => reply.status()).sort()
-    expect(statuses).toEqual([200, 412])
-    const winner = replies[0].status() === 200 ? first : second
+    expect(statuses).toEqual([200, ...Array<number>(RACERS - 1).fill(412)])
+    const winner = bodies[replies.findIndex((reply) => reply.status() === 200)]
     expect(stored(created.id)).toMatchObject({ ...winner, revision: 2 })
   })
 
