@@ -92,6 +92,13 @@ stateDiagram-v2
 - [ ] 403: a set seeded in My sets storage with a well-formed secret that does not match answers 403 on Edit set Save; the form closes, a message shows, `edit-set` is gone and the set's label reads `<name> (shared)`, and the stored My sets value is unchanged (spec).
 - [ ] Keyboard (spec): Enter in `set-name` submits when Save is enabled and does nothing when it is disabled, and never submits the run bar (no simulate request, no page load); Escape in the name or a member select closes the form and focuses the button that opened it (`new-set` or `edit-set`); Tab from the name reaches member 1, 2, 3, Save and Cancel in that order. A spec fails if Escape leaves the form open or returns focus elsewhere.
 - [ ] The run bar with the two buttons stays within its viewport share at 1200 px wide and the save row does not wrap (spec, using the run-bar height rule the page already enforces and the save row assertions already in the specs).
+- [ ] (respec 1) A set save in flight is aborted and its answer dropped by a later entry choice or an unmount, and the form closes when the active entry or the open set changes: with a held create or edit request, choosing another entry leaves the form closed and the late answer changes no My sets storage, entry or open state (spec). A spec fails if the late answer still writes or reopens.
+- [ ] (respec 1) Opening one set form closes the other (`new-set` while Edit set is open leaves only the New set form, and the reverse), while an open Save as copy or Rename form stays open when a set form opens (spec). A spec fails if a set form closes a name form or both set forms show at once.
+- [ ] (respec 1) New set with no named build to offer (only templates or a `?b=` link entry in the library) says there is no build to offer, and `set-save` stays disabled even with a name typed (spec; the wording is not pinned).
+- [ ] (respec 1) A set created but failing to open (the follow-up GET or a member load stubbed to fail) shows the open flow's set failure message, and the set stays in My sets storage and under Build sets (spec). A spec fails if the set is dropped from My sets or no message shows.
+- [ ] (respec 1) After a 412 reload, the stored My sets entry holds the loaded name and revision (read from storage). The 412, 401 and 403 message shows in `set-form-error` outside the closed form, and goes away on each of the next set form open, a member switch, a set choice and a set close (a spec case per trigger). A spec fails if the message survives one of them or the stored entry keeps the stale revision.
+- [ ] (respec 1) A 401 answer to Edit set Save is handled as a 403 is (form closed, message shown, `edit-set` gone, label `<name> (shared)`, stored My sets value unchanged), and `new-set` and `edit-set` are disabled while a load or a set save is in flight (spec with a held request). A spec fails if 401 leaves `edit-set` shown or a button stays enabled in flight.
+- [ ] (respec 1) The open function with a preferred active member id (unit test): when that member loaded, it is the active member; when it failed to load or is not among the members, the first loaded member is active; with no preferred id the behavior is unchanged. A test fails if the preferred member is ignored, or is chosen while unavailable.
 - [ ] Typecheck passes, `lint:dup` passes (no helper copied from `name-form.tsx`, `save-build.tsx` or `build-library.ts`), and every unit test above is in the `npm test` run.
 - [ ] `docs/aoe4-build-order-ui.md` documents the set form (fields and test ids, Save enabled rule, member options and the current-member rule, keyboard, create and edit outcomes, the reopen rule, and the 412, 401/403 and other failures) and its Page paragraph names the set buttons in the run bar and the Tab order; no `ARCHITECTURE.md` row says `name-form.tsx` is the only name form, and a row names `set-form.tsx` (review reads the docs against the code).
 - [ ] No INVARIANTS.md regressions
@@ -99,3 +106,9 @@ stateDiagram-v2
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-01
+
+- Underspecified: six Scope behaviors (abort and close, set forms closing each other, no-build New set, create-then-open failure, 412/401/403 message lifecycle and 401 and in-flight disabling) and the open function's preferred-member parameter had no criterion.
+- Changed: added one `(respec 1)` criterion per case; Scope is unchanged.
+- Branch work: none exists yet.
