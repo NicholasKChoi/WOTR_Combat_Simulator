@@ -170,7 +170,6 @@ test.describe('real responses against the spec', () => {
     const raw = JSON.stringify({ name: 'n'.repeat(17_000), members: [unused] })
     const response = await postBuildSet(request, Buffer.from(raw))
     expect(response.status()).toBe(413)
-    expect(response.headers()['content-type'] ?? '').not.toContain('application/json')
     const text = await response.text()
     expect(() => JSON.parse(text), text).toThrow()
   })

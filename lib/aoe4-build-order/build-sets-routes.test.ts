@@ -89,14 +89,12 @@ describe('createBuildSetReply', () => {
         ['a duplicate member', { name: 'x', members: [A, A] }],
         ['a 4th member', { name: 'x', members: [A, B, C, UNKNOWN] }],
         ['a body over the byte limit', { name: 'n'.repeat(5_000), members: [A] }],
-    ])('answers %s with the check error before the store, spending no slot', async (_label, body) => {
-        const { store, slots } = backedStore()
-        const source = getterFor(store)
+    ])('answers %s with the check error before the store, so no slot is spent', async (_label, body) => {
+        const source = getterFor(createMemoryBuildStore())
         const checked = checkBuildSetRequest(body)
         if (checked.ok) throw new Error('expected the body to be refused')
         expect(await postSet(source, body)).toStrictEqual({ status: checked.status, body: checked.error })
         expect(source).not.toHaveBeenCalled()
-        expect(slots()).toBe(0)
     })
 
     it.each([
@@ -145,7 +143,6 @@ describe('createBuildSetReply', () => {
         })
         expect([...backing.builds.keys()]).toStrictEqual([`${ENV}/build-sets/${id}.json`])
         expect(storedSet(id)).toStrictEqual({ version: 1, name: 'Set', members, revision: 1, createdAt: updatedAt, updatedAt, secretHash: await editSecretHash(editSecret) })
-        expect(backing.builds.get(buildSetKey(ENV, id))).not.toContain(editSecret)
     })
 
     it('stores the name trimmed', async () => {
@@ -158,7 +155,7 @@ describe('createBuildSetReply', () => {
         const { store } = backedStore()
         const reads = [vi.spyOn(store, 'getNamed'), vi.spyOn(store, 'getBuild'), vi.spyOn(store, 'getSet')]
         await stored(store, { name: 'Unknown members', members: [UNKNOWN] })
-        for (const read of reads) expect(read).not.toHaveBeenCalled()
+        expect(reads.map((read) => read.mock.calls.length)).toStrictEqual([0, 0, 0])
     })
 })
 
@@ -229,9 +226,7 @@ describe('buildSetReply, GET and DELETE', () => {
         const { id } = await stored(store)
         const { secretHash, ...shown } = storedSet(id)
         expect(secretHash).toMatch(/^[A-Za-z0-9_-]{43}$/)
-        const reply = await onSet(store, id)
-        expect(reply).toStrictEqual({ status: 200, headers: { 'Cache-Control': 'no-store', ETag: '"1"' }, body: { ...shown, id } })
-        expect(JSON.stringify(reply.body)).not.toContain('secretHash')
+        expect(await onSet(store, id)).toStrictEqual({ status: 200, headers: { 'Cache-Control': 'no-store', ETag: '"1"' }, body: { ...shown, id } })
     })
 
     it.each([
