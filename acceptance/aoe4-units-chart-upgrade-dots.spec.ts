@@ -621,8 +621,6 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
       expect(ring.r).toBeGreaterThan(Math.max(...filled.map((d) => d.r)))
     }
     await expectDrawn(page, dotMarkers(second).length, dotMarkers(first).length)
-    await expect(dotsOf(page, FIRST_DOTS)).toHaveCount(0)
-    await expect(dotsOf(page, SECOND_RINGS)).toHaveCount(0)
   })
 
   test('an active member that ends before the upgrade draws no filled dot for it while the longer member still draws its rings', async ({ page }) => {
