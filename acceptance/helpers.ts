@@ -183,6 +183,11 @@ export async function openSavedBuild(page: Page, id: string) {
   await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
 }
 
+export async function openBuildSetLink(page: Page, setId: string) {
+  await page.goto(`${AOE4_PAGE}?s=${setId}`)
+  await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
+}
+
 // Call just before reloading or leaving an edited page: Playwright dismisses an unhandled dialog, which cancels the unload.
 export function acceptBeforeUnload(page: Page): void {
   page.once('dialog', async (dialog) => {
@@ -443,8 +448,8 @@ export const BUILD_SETS_PATH = '/api/aoe4-build-order/build-sets'
 export const buildSetUrl = (id: string) => `${BUILD_SETS_PATH}/${id}`
 
 // The client comes from the request context, such as gatedTest's x-forwarded-for. `data` may be a Buffer, sent as is.
-export function postBuildSet(request: APIRequestContext, data: unknown, timeout = 10_000) {
-  return request.post(BUILD_SETS_PATH, { data, headers: { 'Content-Type': 'application/json' }, timeout })
+export function postBuildSet(request: APIRequestContext, data: unknown, timeout = 10_000, headers: Record<string, string> = {}) {
+  return request.post(BUILD_SETS_PATH, { data, headers: { ...headers, 'Content-Type': 'application/json' }, timeout })
 }
 
 export function putBuildSet(request: APIRequestContext, id: string, data: unknown, headers: Record<string, string>, timeout = 10_000) {
@@ -473,7 +478,7 @@ export async function createNamedFixture(request: APIRequestContext, body: unkno
 }
 
 export async function createSetAs(request: APIRequestContext, members: readonly string[], client: string, name = FIXTURE_SET_NAME): Promise<Created> {
-  const response = await request.post(BUILD_SETS_PATH, { data: { name, members }, headers: { 'x-forwarded-for': client }, timeout: WARM_UP_TIMEOUT_MS })
+  const response = await postBuildSet(request, { name, members }, WARM_UP_TIMEOUT_MS, { 'x-forwarded-for': client })
   expect(response.status(), await response.text()).toBe(201)
   return (await response.json()) as Created
 }

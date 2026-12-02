@@ -10,6 +10,7 @@ import {
   EDITED_COPY_TEXT,
   FIXTURE_SET_NAME,
   MIN_SUPPORTED_VIEWPORT,
+  openBuildSetLink,
   NAMED_BUILDS_PATH,
   WIDE_VIEWPORT,
   bodyDuration,
@@ -85,11 +86,6 @@ const seedStorage = (page: Page, key: string, value: unknown) =>
 
 const seedMySets = (page: Page, sets: unknown[]) => seedStorage(page, MY_SETS_STORAGE_KEY, { version: 1, sets })
 
-async function openSetLink(page: Page, setId: string) {
-  await page.goto(`${AOE4_PAGE}?s=${setId}`)
-  await expect(status(page)).toHaveAttribute('data-status', 'current')
-}
-
 const expectSetUrl = (page: Page, setId: string) => expect.poll(() => new URL(page.url()).search).toBe(`?s=${setId}`)
 
 // Answers the next dialog and records its message.
@@ -106,7 +102,7 @@ test.describe('opening a set', () => {
   test('a ?s= link in a fresh context lists the set and its members as shared, shows the picker with member 1 active, and runs every member once', async ({ page, request, client }) => {
     const fixture = await createSetFixture(request, MEMBERS, client)
     const posts = seen(page, 'request', isSimulatePost)
-    await openSetLink(page, fixture.setId)
+    await openBuildSetLink(page, fixture.setId)
 
     await expect(textarea(page)).toHaveValue(await memberText(request, fixture.memberIds[0]))
     await expect(duration(page)).toHaveValue('300')
@@ -145,7 +141,7 @@ test.describe('opening a set', () => {
     const first = await createNamedFixture(request, MEMBERS[0], client)
     const third = await createNamedFixture(request, MEMBERS[2], client)
     const set = await createSetAs(request, [first.id, MISSING_ID, third.id], client)
-    await openSetLink(page, set.id)
+    await openBuildSetLink(page, set.id)
 
     await expect(member(page, 2)).toBeDisabled()
     await expect(member(page, 2)).toHaveText('2. unavailable')
@@ -181,7 +177,7 @@ test.describe('the open set', () => {
   test('a member switch asks to discard an edited member, then loads and runs the other member without re-running one that stays', async ({ page, request, client }) => {
     const fixture = await createSetFixture(request, MEMBERS, client)
     const posts = seen(page, 'request', isSimulatePost)
-    await openSetLink(page, fixture.setId)
+    await openBuildSetLink(page, fixture.setId)
     await expect.poll(() => simulateDurations(posts)).toEqual(DURATIONS)
     await waitForRun(page, () => textarea(page).fill(EDITED_COPY_TEXT))
 
@@ -203,7 +199,7 @@ test.describe('the open set', () => {
 
   test("choosing a template closes the set: no picker, the template's run drawn with bare keys, and s gone from the URL", async ({ page, request, client }) => {
     const fixture = await createSetFixture(request, MEMBERS.slice(0, 2), client)
-    await openSetLink(page, fixture.setId)
+    await openBuildSetLink(page, fixture.setId)
     await expect(populationLines(page, 'm2:population')).toHaveCount(1)
 
     const template = listBuilds()[1].name
@@ -215,19 +211,19 @@ test.describe('the open set', () => {
 
   test('Save copy of a member that is not mine selects the copy and closes the set, and the set still opens with its members', async ({ page, request, client }) => {
     const fixture = await createSetFixture(request, MEMBERS.slice(0, 2), client)
-    await openSetLink(page, fixture.setId)
+    await openBuildSetLink(page, fixture.setId)
     const { created } = await saveCopy(page, 'Copied member')
 
     await expect.poll(() => new URL(page.url()).search).toBe(`?n=${created.id}`)
     await expect(picker(page)).toHaveCount(0)
 
-    await openSetLink(page, fixture.setId)
+    await openBuildSetLink(page, fixture.setId)
     await expect(page.getByTestId('set-member')).toHaveText(['1. Alpha build', '2. Bravo build'])
   })
 
   test('a Save copy whose reply lands after the editor text changed adds the copy and keeps the set open', async ({ page, request, client }) => {
     const fixture = await createSetFixture(request, MEMBERS.slice(0, 2), client)
-    await openSetLink(page, fixture.setId)
+    await openBuildSetLink(page, fixture.setId)
     const release = await holdRequests(page, NAMED_BUILDS_PATH, 'POST')
     const posted = page.waitForRequest((r) => isNamedPost(r))
     await submitCopy(page, 'Held copy')
@@ -248,7 +244,7 @@ test.describe('the open set', () => {
       const other = await createNamedFixture(request, MEMBERS[1], client)
       const set = await createSetAs(request, [mine.id, other.id], client)
       await seedStorage(page, MY_BUILDS_STORAGE_KEY, { version: 1, builds: [stored(mine.id, 'Alpha build', mine.editSecret)] })
-      await openSetLink(page, set.id)
+      await openBuildSetLink(page, set.id)
 
       await expect(groupOptions(page, 'Opened links')).toHaveText(['Bravo build (shared)'])
       await waitForRun(page, () => textarea(page).fill(EDITED_COPY_TEXT))
@@ -293,7 +289,7 @@ test.describe('the open set', () => {
     const fixture = await createSetFixture(request, MEMBERS.slice(0, 1), client)
     const second = await createSetAs(request, fixture.memberIds, client, 'Second set')
     await seedMySets(page, [stored(fixture.setId, FIXTURE_SET_NAME, fixture.editSecret)])
-    await openSetLink(page, fixture.setId)
+    await openBuildSetLink(page, fixture.setId)
     await expect(groupOptions(page, 'Build sets')).toHaveText([FIXTURE_SET_NAME])
 
     const other = await context.newPage()
@@ -342,7 +338,7 @@ test.describe('member labels', () => {
     const names = ['Alpha', 'Bravo', 'Charlie'].map(longName)
     const fixture = await createSetFixture(request, names.map((name, i) => setMemberBody(name, 300 + 60 * i, 2 + i)), client)
     await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
-    await openSetLink(page, fixture.setId)
+    await openBuildSetLink(page, fixture.setId)
     await expect(page.getByTestId('set-member')).toHaveCount(3)
 
     await expect
@@ -363,7 +359,7 @@ test.describe('member labels', () => {
     const names = ['Ab', MEDIUM_NAME, longName('Charlie')]
     const fixture = await createSetFixture(request, names.map((name, i) => setMemberBody(name, 300 + 60 * i, 2 + i)), client)
     await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
-    await openSetLink(page, fixture.setId)
+    await openBuildSetLink(page, fixture.setId)
     await expect(page.getByTestId('set-member')).toHaveCount(3)
     await expect.poll(async () => (await readPicker(page)).members[0].cut).toBe(false)
 
@@ -381,7 +377,7 @@ test.describe('member labels', () => {
     const third = await createNamedFixture(request, setMemberBody('Feudal rush', 420, 4), client)
     const set = await createSetAs(request, [first.id, MISSING_ID, third.id], client)
     await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
-    await openSetLink(page, set.id)
+    await openBuildSetLink(page, set.id)
     await expect(page.getByTestId('set-member')).toHaveCount(3)
 
     await expect
