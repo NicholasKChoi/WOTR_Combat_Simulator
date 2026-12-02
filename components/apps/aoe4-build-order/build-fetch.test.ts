@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { loadJson, sendJson } from './build-fetch'
+import { fetchJson, loadJson, sendJson } from './build-fetch'
 import { lastCall, reply, stubFetch } from './fetch-test-helpers'
 
 const schema = z.object({ name: z.string() })
@@ -37,6 +37,20 @@ describe('loadJson', () => {
         expect(url).toBe('/x/y')
         expect(init.signal).toBe(signal)
         expect(new Headers(init.headers).get('Accept')).toBe('application/json')
+    })
+})
+
+describe('fetchJson', () => {
+    it.each<[string, () => Promise<Response>, unknown]>([
+        ['200 with a valid body', reply(VALUE), { ok: true, value: VALUE }],
+        ['404', reply({ error: 'none' }, 404), { ok: false, status: 404 }],
+        ['503', reply({ error: 'down' }, 503), { ok: false, status: 503 }],
+        ['200 with a body failing the schema', reply({ name: 3 }), { ok: false, status: 200 }],
+        ['200 with a body that is not JSON', () => Promise.resolve(new Response('<html>', { status: 200 })), { ok: false, status: 200 }],
+        ['a rejecting fetch', () => Promise.reject(new TypeError('offline')), { ok: false, status: 'network' }],
+    ])('%s', async (_label, respond, expected) => {
+        stubFetch(respond)
+        expect(await fetchJson('/x', schema, new AbortController().signal)).toStrictEqual(expected)
     })
 })
 

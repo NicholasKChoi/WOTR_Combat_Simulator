@@ -25,11 +25,11 @@ function hasStrings(body: unknown, keys: readonly string[]): body is Record<stri
     return keys.every((key) => typeof record[key] === 'string')
 }
 
-function isCreateResponse(body: unknown): body is CreateNamedBuildResponse {
+export function isCreateResponse(body: unknown): body is CreateNamedBuildResponse {
     return hasStrings(body, ['id', 'path', 'editSecret', 'updatedAt']) && body.revision === 1
 }
 
-function isUpdateResponse(body: unknown): body is UpdateNamedBuildResponse {
+export function isUpdateResponse(body: unknown): body is UpdateNamedBuildResponse {
     return hasStrings(body, ['id', 'path', 'updatedAt']) && typeof body.revision === 'number'
 }
 

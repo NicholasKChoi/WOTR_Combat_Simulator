@@ -10,7 +10,7 @@ function retryWait(retryAfter: string | null): string {
     return `in ${seconds < 60 ? plural(seconds, 'second') : plural(Math.ceil(seconds / 60), 'minute')}`
 }
 
-function firstIssueMessage(body: unknown): string | null {
+export function firstIssueMessage(body: unknown): string | null {
     if (typeof body !== 'object' || body === null || !('issues' in body) || !Array.isArray(body.issues)) return null
     const first: unknown = body.issues[0]
     if (typeof first !== 'object' || first === null || !('message' in first) || typeof first.message !== 'string') return null

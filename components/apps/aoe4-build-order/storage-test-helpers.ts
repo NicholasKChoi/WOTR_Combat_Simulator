@@ -27,3 +27,18 @@ export const throwingStorage: Storage = {
         return blocked()
     },
 }
+
+export function recorded(entries: Record<string, string> = {}, overrides: Partial<Storage> = {}): { storage: ReturnType<typeof fakeStorage>; calls: string[] } {
+    const storage = fakeStorage(entries)
+    const calls: string[] = []
+    const { getItem, setItem, removeItem } = storage
+    Object.assign(storage, {
+        getItem: (key: string) => (calls.push(`get:${key}`), getItem(key)),
+        setItem: (key: string, value: string) => (calls.push(`set:${key}`), setItem(key, value)),
+        removeItem: (key: string) => (calls.push(`remove:${key}`), removeItem(key)),
+        ...overrides,
+    })
+    return { storage, calls }
+}
+
+export const writesOf = (calls: readonly string[]): string[] => calls.filter((call) => !call.startsWith('get:'))
