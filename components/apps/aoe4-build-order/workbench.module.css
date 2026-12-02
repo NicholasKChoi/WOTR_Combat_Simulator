@@ -224,6 +224,27 @@
     align-items: flex-start;
 }
 
+.setPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.setPanelOpen {
+    flex: 1 1 100%;
+}
+
+.setMemberSelect {
+    flex: 1 1 10rem;
+    min-width: 0;
+    width: auto;
+}
+
+.setFormLine {
+    flex: 1 1 100%;
+}
+
 .linkInput,
 .copyNameField {
     flex: 1 1 12rem;
