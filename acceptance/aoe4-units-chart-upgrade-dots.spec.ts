@@ -524,7 +524,10 @@ const SHORT_MEMBER_DURATION = 1000
 const MEMBER_2 = runKey(2, LINE)
 const FIRST_DOTS = `${DOT}[data-series="${LINE}"]`
 const SECOND_RINGS = `${RING}[data-series="${MEMBER_2}"]`
-const LINE_MARKS = `${FIRST_DOTS}, ${SECOND_RINGS}`
+const SECOND_DOTS = `${DOT}[data-series="${MEMBER_2}"]`
+const FIRST_RINGS = `${RING}[data-series="${LINE}"]`
+const member = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
+const LINE_MARKS =`${FIRST_DOTS}, ${SECOND_RINGS}`
 const RING_TIER_ID = 'chart-run-upgrade-tier'
 
 const memberBody = (name: string, durationSeconds: number, text: string) => ({ durationSeconds, buildOrder: { ...buildOrderFrom(text), name } })
@@ -598,6 +601,30 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
     await expect(dotsOf(page, `${RING}[data-run="1"]`)).toHaveCount(0)
   })
 
+  test('after switching the active member, the new member draws filled dots and the previous one draws rings on the bare-key line', async ({ page }) => {
+    const [first, second] = unequal.results
+    await openBuildSetLink(page, unequal.setId)
+    await expectOnLine(page, SECOND_RINGS, upgradesOf(second).length)
+    await member(page, 2).click()
+    await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
+
+    const filled = await expectOnLine(page, SECOND_DOTS, upgradesOf(second).length)
+    const rings = await expectOnLine(page, FIRST_RINGS, upgradesOf(first).length)
+    expect(filled.map((d) => Number(d.at))).toEqual(times(second))
+    expect(rings.map((d) => Number(d.at))).toEqual(times(first))
+    for (const dot of filled) expect(dot.fill).toBe(dot.lineStroke)
+    for (const ring of rings) {
+      expect(ring.run).toBe('1')
+      expect(ring.fill).toBe(WHITE)
+      expect(ring.stroke).toBe(ring.lineStroke)
+      expect(ring.dash).toBe('none')
+      expect(ring.r).toBeGreaterThan(Math.max(...filled.map((d) => d.r)))
+    }
+    await expectDrawn(page, dotMarkers(second).length, dotMarkers(first).length)
+    await expect(dotsOf(page, FIRST_DOTS)).toHaveCount(0)
+    await expect(dotsOf(page, SECOND_RINGS)).toHaveCount(0)
+  })
+
   test('an active member that ends before the upgrade draws no filled dot for it while the longer member still draws its rings', async ({ page }) => {
     const [early, long] = endsBefore.results
     expect(upgradesOf(early), 'the active member ends before the upgrade').toHaveLength(0)
@@ -616,7 +643,10 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
     await openBuildSetLink(page, rising.setId)
     await expectOnLine(page, FIRST_DOTS, 1)
     await expectOnLine(page, SECOND_RINGS, 1)
-
+    await member(page, 2).click()
+    await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await expectOnLine(page, SECOND_DOTS, 1)
+    await expectOnLine(page, FIRST_RINGS, 1)
   })
 
   test('hiding Longbowman in the series legend removes both members lines, dots and rings, and showing it brings them back', async ({ page }) => {
