@@ -1,6 +1,8 @@
 // The Vercel Blob BuildStore. Credentials come from the function's OIDC token for storeId.
 import { BlobNotFoundError, BlobPreconditionFailedError, del, get, head, put } from '@vercel/blob';
+import { buildSetKey } from './build-sets';
 import { nextCounter, type BuildStore, type PutResult, type StoredWithEtag } from './build-store';
+import { editableStoreMethods, type EditableMethods } from './editable-store';
 import { namedBuildKey } from './named-builds';
 import { rateCounterKey, savedBuildKey } from './saved-builds';
 
@@ -81,6 +83,35 @@ export function createBlobBuildStore(storeId: string, env: string): BuildStore {
     }
   };
 
+  const editable = (keyOf: (id: string) => string): EditableMethods => ({
+    create: (id, json) => create(keyOf(id), json),
+    get: (id) => read(keyOf(id), true),
+    // No retry: one that re-read the blob for its new etag would overwrite the concurrent writer. The
+    // landed check compares content only and never feeds its etag into a write.
+    // ifMatch on a deleted blob raises a plain BlobError ("The specified key does not exist.") on @vercel/blob
+    // 2.9.0, not BlobNotFoundError, so an unrecognized put error conflicts when head finds the key absent.
+    // exists() is not used: it reads any head failure as absent, which would turn an outage into a conflict.
+    async replace(id, json, etag) {
+      const key = keyOf(id);
+      try {
+        await put(key, json, { ...putOptions, allowOverwrite: true, ifMatch: etag });
+        return 'replaced';
+      } catch (error) {
+        if (await landed(key, json)) return 'replaced';
+        if (error instanceof BlobPreconditionFailedError || error instanceof BlobNotFoundError) return 'conflict';
+        if (await headNotFound(key)) return 'conflict';
+        throw error;
+      }
+    },
+    async remove(id) {
+      try {
+        await del(keyOf(id), { storeId });
+      } catch (error) {
+        if (!(error instanceof BlobNotFoundError)) throw error;
+      }
+    },
+  });
+
   return {
     async putBuild(id, json) {
       return create(savedBuildKey(env, id), json);
@@ -111,35 +142,6 @@ export function createBlobBuildStore(storeId: string, env: string): BuildStore {
       }
       return 'contended';
     },
-    async createNamed(id, json) {
-      return create(namedBuildKey(env, id), json);
-    },
-    async getNamed(id) {
-      return read(namedBuildKey(env, id), true);
-    },
-    // No retry: one that re-read the blob for its new etag would overwrite the concurrent writer. The
-    // landed check compares content only and never feeds its etag into a write.
-    // ifMatch on a deleted blob raises a plain BlobError ("The specified key does not exist.") on @vercel/blob
-    // 2.9.0, not BlobNotFoundError, so an unrecognized put error conflicts when head finds the key absent.
-    // exists() is not used: it reads any head failure as absent, which would turn an outage into a conflict.
-    async replaceNamed(id, json, etag) {
-      const key = namedBuildKey(env, id);
-      try {
-        await put(key, json, { ...putOptions, allowOverwrite: true, ifMatch: etag });
-        return 'replaced';
-      } catch (error) {
-        if (await landed(key, json)) return 'replaced';
-        if (error instanceof BlobPreconditionFailedError || error instanceof BlobNotFoundError) return 'conflict';
-        if (await headNotFound(key)) return 'conflict';
-        throw error;
-      }
-    },
-    async deleteNamed(id) {
-      try {
-        await del(namedBuildKey(env, id), { storeId });
-      } catch (error) {
-        if (!(error instanceof BlobNotFoundError)) throw error;
-      }
-    },
+    ...editableStoreMethods(editable((id) => namedBuildKey(env, id)), editable((id) => buildSetKey(env, id))),
   };
 }

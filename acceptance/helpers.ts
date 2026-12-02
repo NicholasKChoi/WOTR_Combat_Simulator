@@ -439,6 +439,18 @@ export function putNamedBuild(request: APIRequestContext, id: string, data: unkn
   return request.put(namedBuildUrl(id), { data, headers: { 'Content-Type': 'application/json', ...headers, 'x-forwarded-for': client }, timeout })
 }
 
+export const BUILD_SETS_PATH = '/api/aoe4-build-order/build-sets'
+export const buildSetUrl = (id: string) => `${BUILD_SETS_PATH}/${id}`
+
+// The client comes from the request context, such as gatedTest's x-forwarded-for. `data` may be a Buffer, sent as is.
+export function postBuildSet(request: APIRequestContext, data: unknown, timeout = 10_000) {
+  return request.post(BUILD_SETS_PATH, { data, headers: { 'Content-Type': 'application/json' }, timeout })
+}
+
+export function putBuildSet(request: APIRequestContext, id: string, data: unknown, headers: Record<string, string>, timeout = 10_000) {
+  return request.put(buildSetUrl(id), { data, headers: { ...headers, 'Content-Type': 'application/json' }, timeout })
+}
+
 // Playwright JSON-encodes a string `data`, so a raw body (a bare JSON value, an oversized body) goes as a Buffer.
 export function postBuildRaw(request: APIRequestContext, raw: string, client: string, timeout = 10_000) {
   return request.post(BUILDS_PATH, {
