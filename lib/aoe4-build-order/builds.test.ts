@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { listBuilds } from './builds'
 import { loadGameData } from './data'
 import { nodeKindOf } from './model'
-import type { NodeRef } from './model'
+import type { BuildOrder, BuildStep, NodeRef } from './model'
 import { formatBuildOrderText, parseBuildOrderText } from './parse-text'
 import { PRODUCTION_FLOORS, productionChecks } from './production-floors'
 import { buildOrderCatalog, checkBuildOrder, resolveSimInputs } from './schema'
@@ -15,21 +15,19 @@ const OWNER_BUILD_SOURCE = 'https://aoe4guides.com/builds/reinDv5vkVX6KUny571E'
 
 const data = loadGameData('english')
 
-type Build = ReturnType<typeof listBuilds>[number]
-
-const movesAll = (step: Build['steps'][number]) => step.reaction === true && step.action === 'move' && step.count === 'all'
-const hasReaction = (build: Build, test: (step: Build['steps'][number]) => boolean) => build.steps.some((step) => step.reaction === true && test(step))
-const movesAllGold = (build: Build) => build.steps.some((step) => movesAll(step) && step.action === 'move' && step.from === 'gold' && step.to === 'gold#2')
-const movesOffNode = (build: Build, node: string) => hasReaction(build, (step) => step.action === 'move' && step.from === node)
+const movesAll = (step: BuildStep): step is Extract<BuildStep, { action: 'move' }> => step.reaction === true && step.action === 'move' && step.count === 'all'
+const hasReaction = (build: BuildOrder, test: (step: BuildStep) => boolean) => build.steps.some((step) => step.reaction === true && test(step))
+const movesAllGold = (build: BuildOrder) => build.steps.some((step) => movesAll(step) && step.from === 'gold' && step.to === 'gold#2')
+const movesOffNode = (build: BuildOrder, node: string) => hasReaction(build, (step) => step.action === 'move' && step.from === node)
 
 const CHECKS = {
     'whenever-line print': movesAllGold,
     'first gold deposit runs dry': movesAllGold,
-    'second gold deposit stays stocked': (build: Build) => movesAllGold(build) && !movesOffNode(build, 'gold#2'),
-    'blacksmith techs after the palace': (build: Build) => build.steps.some((step) => step.action === 'build' && step.building === 'kings-palace'),
-    'several gold deposits run dry': (build: Build) =>
-        build.steps.filter((step) => movesAll(step) && step.action === 'move' && nodeKindOf(step.from) === 'gold' && nodeKindOf(step.to) === 'gold').length > 1,
-    'sheep gatherers move off at run-out': (build: Build) => movesOffNode(build, 'sheep'),
+    'second gold deposit stays stocked': (build: BuildOrder) => movesAllGold(build) && !movesOffNode(build, 'gold#2'),
+    'blacksmith techs after the palace': (build: BuildOrder) => build.steps.some((step) => step.action === 'build' && step.building === 'kings-palace'),
+    'several gold deposits run dry': (build: BuildOrder) =>
+        build.steps.filter((step) => movesAll(step) && nodeKindOf(step.from) === 'gold' && nodeKindOf(step.to) === 'gold').length > 1,
+    'sheep gatherers move off at run-out': (build: BuildOrder) => movesOffNode(build, 'sheep'),
 }
 
 describe('listBuilds', () => {
