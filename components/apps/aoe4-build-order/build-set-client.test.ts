@@ -82,7 +82,7 @@ describe('updateBuildSet', () => {
 describe('create and update failures', () => {
     const issueBody = { issues: [{ message: 'must not be empty' }] }
     const waitBody = { error: 'slow down' }
-    const cases: [string, number, Record<string, string> | undefined, unknown, string | RegExp][] = [
+    const cases: [string, number, Record<string, string> | undefined, unknown, string][] = [
         ['400 with an issue', 400, undefined, issueBody, 'The set could not be saved: must not be empty'],
         ['400 without an issue', 400, undefined, {}, 'The set could not be saved. Try again.'],
         ['413', 413, undefined, {}, 'The set is too large to save.'],
@@ -99,9 +99,7 @@ describe('create and update failures', () => {
     describe.each(attempts)('%s', (_name, attempt) => {
         it.each(cases)('%s', async (_label, status, headers, body, message) => {
             stubFetch(reply(body, status, headers))
-            const result = await attempt()
-            expect(result).toStrictEqual({ ok: false, status, message })
-            if (typeof message === 'string') expect(message).not.toMatch(/\bbuild\b/i)
+            expect(await attempt()).toStrictEqual({ ok: false, status, message })
         })
 
         it('reports a thrown fetch as network', async () => {

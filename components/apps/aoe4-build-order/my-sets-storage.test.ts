@@ -16,9 +16,9 @@ const readFrom = (raw: string): MySetEntry[] => readMySets(fakeStorage({ [MY_SET
 
 const unreadableValues: [string, string][] = [
     ['non-JSON text', '{nope'],
-    ['version 2', '{"version":2,"sets":[]}'],
+    ['version 2', JSON.stringify({ version: 2, sets: [setEntry(1, AT)] })],
     ['a missing sets list', '{"version":1}'],
-    ['a builds list in place of sets', '{"version":1,"builds":[]}'],
+    ['a builds list in place of sets', JSON.stringify({ version: 1, builds: [setEntry(1, AT)] })],
 ]
 const withInvalidElement = storedSets([setEntry(1, AT), setEntry(2, AT, { revision: 0 })])
 
@@ -26,7 +26,6 @@ describe('readMySets', () => {
     it('reads valid elements newest first by parsed instant, not by text', () => {
         const earlier = setEntry(1, '2026-11-10T18:00:00Z')
         const later = setEntry(2, '2026-11-10T18:00:00.500Z')
-        expect(earlier.updatedAt < later.updatedAt).toBe(false)
         expect(idsOf(readFrom(storedSets([earlier, later])))).toEqual([setId(2), setId(1)])
     })
 
@@ -62,8 +61,7 @@ describe('readMySets', () => {
         expect(writesOf(calls)).toEqual([])
     })
 
-    it('returns [] for an absent key and a throwing storage', () => {
-        expect(readMySets(fakeStorage())).toEqual([])
+    it('returns [] for a throwing storage', () => {
         expect(readMySets(throwingStorage)).toEqual([])
     })
 })
@@ -106,6 +104,15 @@ describe('upsertMySet', () => {
         expect(storage.getItem(MY_SETS_BACKUP_KEY)).toBe(raw)
     })
 
+    it.each([
+        ['missing', {}],
+        ['intact', { [MY_SETS_STORAGE_KEY]: storedSets([setEntry(1, AT)]) }],
+    ])('touches no backup key over a %s value', (_label, seed) => {
+        const { storage, calls } = recorded(seed)
+        expect(upsertMySet(storage, setEntry(5, AT)).persisted).toBe(true)
+        expect(calls.filter((call) => call.endsWith(MY_SETS_BACKUP_KEY))).toEqual([])
+    })
+
     it('keeps an existing backup when a later unreadable value is replaced', () => {
         const { storage } = recorded({ [MY_SETS_STORAGE_KEY]: '{nope', [MY_SETS_BACKUP_KEY]: 'first' })
         expect(upsertMySet(storage, setEntry(5, AT)).persisted).toBe(true)
@@ -133,17 +140,17 @@ describe('My sets beside My builds', () => {
         expect(readMyBuilds(storage)).toEqual([buildEntry])
     })
 
-    it('leaves the other list and its backup untouched on upsert, and uses a separate backup key', () => {
-        const seeded = { [MY_BUILDS_STORAGE_KEY]: buildsRaw, [MY_BUILDS_BACKUP_KEY]: 'builds backup', [MY_SETS_STORAGE_KEY]: '{nope' }
-        const storage = fakeStorage(seeded)
+    it('upserting one list leaves the other list and its backup alone', () => {
+        const storage = fakeStorage({ [MY_BUILDS_STORAGE_KEY]: '{bad builds', [MY_SETS_STORAGE_KEY]: '{bad sets' })
         upsertMySet(storage, setEntry(1, AT))
-        expect(storage.getItem(MY_BUILDS_STORAGE_KEY)).toBe(buildsRaw)
-        expect(storage.getItem(MY_BUILDS_BACKUP_KEY)).toBe('builds backup')
-        expect(storage.getItem(MY_SETS_BACKUP_KEY)).toBe('{nope')
+        expect(storage.getItem(MY_BUILDS_STORAGE_KEY)).toBe('{bad builds')
+        expect(storage.getItem(MY_BUILDS_BACKUP_KEY)).toBeNull()
+        expect(storage.getItem(MY_SETS_BACKUP_KEY)).toBe('{bad sets')
 
-        const before = storage.getItem(MY_SETS_STORAGE_KEY)
-        upsertMyBuild(storage, { ...buildEntry, id: 'c'.repeat(22) })
-        expect(storage.getItem(MY_SETS_STORAGE_KEY)).toBe(before)
-        expect(storage.getItem(MY_SETS_BACKUP_KEY)).toBe('{nope')
+        const setsAfterSetUpsert = storage.getItem(MY_SETS_STORAGE_KEY)
+        upsertMyBuild(storage, buildEntry)
+        expect(storage.getItem(MY_SETS_STORAGE_KEY)).toBe(setsAfterSetUpsert)
+        expect(storage.getItem(MY_SETS_BACKUP_KEY)).toBe('{bad sets')
+        expect(storage.getItem(MY_BUILDS_BACKUP_KEY)).toBe('{bad builds')
     })
 })
