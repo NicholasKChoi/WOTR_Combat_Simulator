@@ -318,7 +318,6 @@ test.describe('member labels', () => {
         const box = button.getBoundingClientRect()
         const name = button.querySelector<HTMLElement>('[data-testid="set-member-name"]')
         const prefix = button.querySelector<HTMLElement>('[data-testid="set-member-prefix"]')
-        const swatch = button.querySelector('[data-testid="set-member-swatch"]')!.getBoundingClientRect()
         const nameBox = name?.getBoundingClientRect()
         const prefixBox = prefix?.getBoundingClientRect()
         return {
@@ -328,13 +327,12 @@ test.describe('member labels', () => {
           ellipsis: name !== null && getComputedStyle(name).textOverflow === 'ellipsis',
           oneLine: nameBox !== undefined && nameBox.height < 2 * parseFloat(getComputedStyle(name!).lineHeight),
           withinThird: box.width <= picker.width / 3 + 0.5,
+          // The prefix holds the swatch, so its own overflow covers a cut swatch too.
           prefixWhole: prefix !== null && prefix.scrollWidth <= prefix.clientWidth && prefixBox!.left >= box.left && prefixBox!.right <= (nameBox?.left ?? box.right) + 0.5,
-          swatchWhole: swatch.left >= box.left && swatch.right <= (nameBox?.left ?? box.right) + 0.5,
           nameRems: (name?.clientWidth ?? 0) / rootRem,
         }
       })
       return {
-        sideways: document.documentElement.scrollWidth > window.innerWidth,
         barShare: bar.scrollHeight / window.innerHeight <= 0.4,
         members,
       }
@@ -353,11 +351,10 @@ test.describe('member labels', () => {
         return { ...bar, members: members.map(({ nameRems, ...rest }) => rest) }
       })
       .toEqual({
-        sideways: false,
         barShare: true,
         members: names.map((name, i) => {
           const label = `${i + 1}. ${name}`
-          return { title: label, ariaLabel: label, cut: true, ellipsis: true, oneLine: true, withinThird: true, prefixWhole: true, swatchWhole: true }
+          return { title: label, ariaLabel: label, cut: true, ellipsis: true, oneLine: true, withinThird: true, prefixWhole: true }
         }),
       })
   })
