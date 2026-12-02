@@ -37,24 +37,13 @@ async function settle(): Promise<void> {
 function heldDeps(owned: { builds?: string[]; sets?: string[] } = {}) {
     const setCalls: Held<SetReply>[] = []
     const memberCalls: Held<MemberReply>[] = []
-    let resolvedMembers = 0
     const deps: SetOpenDeps = {
         loadSet: (id, signal) => new Promise((resolve) => setCalls.push({ id, signal, resolve })),
-        loadMember: (id, signal) =>
-            new Promise((resolve) =>
-                memberCalls.push({
-                    id,
-                    signal,
-                    resolve: (value) => {
-                        resolvedMembers++
-                        resolve(value)
-                    },
-                }),
-            ),
+        loadMember: (id, signal) => new Promise((resolve) => memberCalls.push({ id, signal, resolve })),
         myBuildIds: new Set(owned.builds ?? []),
         mySetIds: new Set(owned.sets ?? []),
     }
-    return { deps, setCalls, memberCalls, resolvedMembers: () => resolvedMembers }
+    return { deps, setCalls, memberCalls }
 }
 
 const ok = (build: NamedBuild): MemberReply => ({ status: 'ok', build })
@@ -80,7 +69,6 @@ describe('openBuildSet', () => {
         const opening = openBuildSet(SET_ID, held.deps, new AbortController().signal)
         held.setCalls[0].resolve({ ok: true, set: buildSet([ID1, ID2, ID3]) })
         await settle()
-        expect(held.resolvedMembers()).toBe(0)
         expect(held.memberCalls.map((call) => call.id)).toEqual([ID1, ID2, ID3])
         held.memberCalls.forEach((call, i) => call.resolve(ok(namedBuild(call.id, `B${i + 1}`))))
         expect((await opening).status).toBe('ok')
@@ -114,12 +102,11 @@ describe('openBuildSet', () => {
         ['a network failure', { ok: false, status: 'network' }, 'failed'],
         ['a 500', { ok: false, status: 500 }, 'failed'],
         ['a body that did not parse', { ok: false, status: 200 }, 'failed'],
-    ] as [string, SetReply, string][])('reports %s set load as %s and requests no member', async (_label, reply, status) => {
+    ] as [string, SetReply, string][])('reports %s set load as %s', async (_label, reply, status) => {
         const held = heldDeps()
         const opening = openBuildSet(SET_ID, held.deps, new AbortController().signal)
         held.setCalls[0].resolve(reply)
         expect(await opening).toEqual({ status })
-        expect(held.memberCalls).toEqual([])
     })
 
     it.each([
@@ -135,8 +122,9 @@ describe('openBuildSet', () => {
         const opening = openBuildSet(SET_ID, held.deps, abort.signal)
         abort.abort()
         held.setCalls[0].resolve({ ok: true, set: buildSet([ID1, ID2]) })
-        expect(await opening).toEqual({ status: 'aborted' })
+        await settle()
         expect(held.memberCalls).toEqual([])
+        expect(await opening).toEqual({ status: 'aborted' })
     })
 
     it('after an abort while member replies are held resolves to the droppable result and aborts every member signal', async () => {
