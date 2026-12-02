@@ -375,6 +375,22 @@ test.describe('member labels', () => {
       })
       .toEqual({ cut: false, widerThan8rem: true })
   })
+
+  test('at 1200 px a set of short names around an unavailable member cuts no name and keeps the run bar within its share', async ({ page, request, client }) => {
+    const first = await createNamedFixture(request, setMemberBody('Fast castle', 300, 2), client)
+    const third = await createNamedFixture(request, setMemberBody('Feudal rush', 420, 4), client)
+    const set = await createSetAs(request, [first.id, MISSING_ID, third.id], client)
+    await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
+    await openSetLink(page, set.id)
+    await expect(page.getByTestId('set-member')).toHaveCount(3)
+
+    await expect
+      .poll(async () => {
+        const { barShare, members } = await readPicker(page)
+        return { barShare, cut: members.map((m) => m.cut) }
+      })
+      .toEqual({ barShare: true, cut: [false, false, false] })
+  })
 })
 
 test.describe('leaving while a set loads', () => {
