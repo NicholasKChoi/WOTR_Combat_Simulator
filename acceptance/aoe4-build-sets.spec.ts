@@ -201,15 +201,15 @@ test.describe('the open set', () => {
     expect(posts.filter((r) => bodyDuration(r) === 420)).toHaveLength(1)
   })
 
-  test("choosing a template closes the set: the template's run drawn with bare keys, no picker, and s gone from the URL", async ({ page, request, client }) => {
+  test("choosing a template closes the set: no picker, the template's run drawn with bare keys, and s gone from the URL", async ({ page, request, client }) => {
     const fixture = await createSetFixture(request, MEMBERS.slice(0, 2), client)
     await openSetLink(page, fixture.setId)
     await expect(populationLines(page, 'm2:population')).toHaveCount(1)
 
     const template = listBuilds()[1].name
     await waitForRun(page, () => select(page).selectOption(`template:${template}`))
-    await expect(populationLines(page, 'population')).toHaveCount(1)
     await expect(picker(page)).toHaveCount(0)
+    await expect(populationLines(page, 'population')).toHaveCount(1)
     await expect.poll(() => new URL(page.url()).searchParams.has('s')).toBe(false)
   })
 
