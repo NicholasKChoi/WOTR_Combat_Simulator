@@ -465,18 +465,25 @@ export interface SetFixture {
   editSecret: string
 }
 
+// Each fixture write spends `client`'s save rate budget.
+export async function createNamedFixture(request: APIRequestContext, body: unknown, client: string): Promise<Created> {
+  const response = await postNamedBuild(request, body, client, WARM_UP_TIMEOUT_MS)
+  expect(response.status(), await response.text()).toBe(201)
+  return (await response.json()) as Created
+}
+
+export async function createSetAs(request: APIRequestContext, members: readonly string[], client: string, name = FIXTURE_SET_NAME): Promise<Created> {
+  const response = await request.post(BUILD_SETS_PATH, { data: { name, members }, headers: { 'x-forwarded-for': client }, timeout: WARM_UP_TIMEOUT_MS })
+  expect(response.status(), await response.text()).toBe(201)
+  return (await response.json()) as Created
+}
+
 // One named build per element of `builds` (save request bodies, as `saveBody` builds them), then one set over them
-// named FIXTURE_SET_NAME; every save spends `client`'s rate budget.
+// named FIXTURE_SET_NAME.
 export async function createSetFixture(request: APIRequestContext, builds: readonly unknown[], client = uniqueClient('set-fixture')): Promise<SetFixture> {
   const memberIds: string[] = []
-  for (const body of builds) {
-    const response = await postNamedBuild(request, body, client, WARM_UP_TIMEOUT_MS)
-    expect(response.status(), await response.text()).toBe(201)
-    memberIds.push(((await response.json()) as Created).id)
-  }
-  const response = await request.post(BUILD_SETS_PATH, { data: { name: FIXTURE_SET_NAME, members: memberIds }, headers: { 'x-forwarded-for': client }, timeout: WARM_UP_TIMEOUT_MS })
-  expect(response.status(), await response.text()).toBe(201)
-  const created = (await response.json()) as Created
+  for (const body of builds) memberIds.push((await createNamedFixture(request, body, client)).id)
+  const created = await createSetAs(request, memberIds, client)
   return { setId: created.id, memberIds, editSecret: created.editSecret }
 }
 

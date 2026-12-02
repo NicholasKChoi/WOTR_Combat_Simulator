@@ -11,9 +11,11 @@ import {
   FIXTURE_SET_NAME,
   MIN_SUPPORTED_VIEWPORT,
   NAMED_BUILDS_PATH,
-  WARM_UP_TIMEOUT_MS,
+  WIDE_VIEWPORT,
   bodyDuration,
   buildSetUrl,
+  createNamedFixture,
+  createSetAs,
   createSetFixture,
   gatedTest,
   holdRequests,
@@ -21,13 +23,12 @@ import {
   isSimulatePost,
   namedBuildUrl,
   openPage,
-  postNamedBuild,
   setMemberBody,
   saveCopy,
   submitCopy,
   waitForRun,
-  type Created,
 } from './helpers'
+import { SAVED_NAME_MAX_CHARS } from '../lib/aoe4-build-order/saved-builds'
 
 const test = gatedTest('aoe4-build-sets')
 test.describe.configure({ timeout: 120_000 })
@@ -71,18 +72,6 @@ function pageErrors(page: Page): string[] {
 }
 
 const simulateDurations = (posts: Request[]) => posts.map(bodyDuration).sort()
-
-async function postSet(request: APIRequestContext, members: string[], client: string, name = FIXTURE_SET_NAME): Promise<Created> {
-  const response = await request.post(BUILD_SETS_PATH, { data: { name, members }, headers: { 'x-forwarded-for': client }, timeout: WARM_UP_TIMEOUT_MS })
-  expect(response.status(), await response.text()).toBe(201)
-  return response.json()
-}
-
-async function createNamed(request: APIRequestContext, body: unknown, client: string): Promise<Created> {
-  const response = await postNamedBuild(request, body, client, WARM_UP_TIMEOUT_MS)
-  expect(response.status(), await response.text()).toBe(201)
-  return response.json()
-}
 
 async function memberText(request: APIRequestContext, id: string): Promise<string> {
   const response = await request.get(namedBuildUrl(id))
@@ -153,15 +142,16 @@ test.describe('opening a set', () => {
   })
 
   test('a member with no build record shows disabled as unavailable and draws nothing, while the others draw', async ({ page, request, client }) => {
-    const first = await createNamed(request, MEMBERS[0], client)
-    const third = await createNamed(request, MEMBERS[2], client)
-    const set = await postSet(request, [first.id, MISSING_ID, third.id], client)
+    const first = await createNamedFixture(request, MEMBERS[0], client)
+    const third = await createNamedFixture(request, MEMBERS[2], client)
+    const set = await createSetAs(request, [first.id, MISSING_ID, third.id], client)
     await openSetLink(page, set.id)
 
     await expect(member(page, 2)).toBeDisabled()
     await expect(member(page, 2)).toHaveText('2. unavailable')
     await expect(populationLines(page, 'population')).toHaveCount(1)
     await expect(populationLines(page, 'm3:population')).toHaveCount(1)
+    await expect(populationLines(page, 'm2:population')).toHaveCount(0)
   })
 
   for (const { label, members, message } of [
@@ -169,7 +159,7 @@ test.describe('opening a set', () => {
     { label: 'whose members all fail to load', members: [MISSING_ID, OTHER_MISSING_ID], message: 'That build set could not be loaded. Showing the default build.' },
   ]) {
     test(`a link to a set ${label} shows the set message and runs the default build`, async ({ page, request, client }) => {
-      const setId = members === null ? MISSING_ID : (await postSet(request, members, client)).id
+      const setId = members === null ? MISSING_ID : (await createSetAs(request, members, client)).id
       await page.goto(`${AOE4_PAGE}?s=${setId}`)
       await expect(loadError(page)).toHaveText(message)
       await expect(status(page)).toHaveAttribute('data-status', 'current')
@@ -211,13 +201,14 @@ test.describe('the open set', () => {
     expect(posts.filter((r) => bodyDuration(r) === 420)).toHaveLength(1)
   })
 
-  test('choosing a template closes the set: no picker, one run with bare keys, and s gone from the URL', async ({ page, request, client }) => {
+  test("choosing a template closes the set: the template's run drawn with bare keys, no picker, and s gone from the URL", async ({ page, request, client }) => {
     const fixture = await createSetFixture(request, MEMBERS.slice(0, 2), client)
     await openSetLink(page, fixture.setId)
     await expect(populationLines(page, 'm2:population')).toHaveCount(1)
 
     const template = listBuilds()[1].name
     await waitForRun(page, () => select(page).selectOption(`template:${template}`))
+    await expect(populationLines(page, 'population')).toHaveCount(1)
     await expect(picker(page)).toHaveCount(0)
     await expect.poll(() => new URL(page.url()).searchParams.has('s')).toBe(false)
   })
@@ -253,9 +244,9 @@ test.describe('the open set', () => {
 
   test.describe('a member that is mine', () => {
     async function openWithMineMember(page: Page, request: APIRequestContext, client: string) {
-      const mine = await createNamed(request, MEMBERS[0], client)
-      const other = await createNamed(request, MEMBERS[1], client)
-      const set = await postSet(request, [mine.id, other.id], client)
+      const mine = await createNamedFixture(request, MEMBERS[0], client)
+      const other = await createNamedFixture(request, MEMBERS[1], client)
+      const set = await createSetAs(request, [mine.id, other.id], client)
       await seedStorage(page, MY_BUILDS_STORAGE_KEY, { version: 1, builds: [stored(mine.id, 'Alpha build', mine.editSecret)] })
       await openSetLink(page, set.id)
 
@@ -300,7 +291,7 @@ test.describe('the open set', () => {
 
   test('a My sets write in another page re-reads the Build sets group and keeps the open set', async ({ page, context, request, client }) => {
     const fixture = await createSetFixture(request, MEMBERS.slice(0, 1), client)
-    const second = await postSet(request, fixture.memberIds, client, 'Second set')
+    const second = await createSetAs(request, fixture.memberIds, client, 'Second set')
     await seedMySets(page, [stored(fixture.setId, FIXTURE_SET_NAME, fixture.editSecret)])
     await openSetLink(page, fixture.setId)
     await expect(groupOptions(page, 'Build sets')).toHaveText([FIXTURE_SET_NAME])
@@ -311,21 +302,85 @@ test.describe('the open set', () => {
     await expect(groupOptions(page, 'Build sets')).toHaveText([FIXTURE_SET_NAME, 'Second set'])
   })
 
-  test('the run bar with the picker fits its viewport share at 1200 px wide without scrolling inside', async ({ page, request, client }) => {
-    const long = (name: string, seconds: number, villagers: number) => setMemberBody(`${name} ${'with a long descriptive name '.repeat(3).trim()}`, seconds, villagers)
-    const fixture = await createSetFixture(request, [long('Alpha', 300, 2), long('Bravo', 360, 3), long('Charlie', 420, 4)], client)
+})
+
+test.describe('member labels', () => {
+  const longName = (head: string) => `${head} ${'long name '.repeat(20)}`.slice(0, SAVED_NAME_MAX_CHARS - 1) + 'x'
+  const MEDIUM_NAME = 'Fast castle into knights'
+
+  // Every value one evaluate reads, so a redraw between reads cannot mix two layouts.
+  const readPicker = (page: Page) =>
+    page.evaluate(() => {
+      const bar = document.querySelector('[data-testid="run-bar"]')!
+      const editor = document.querySelector('[data-testid="build-order-text"]')!.getBoundingClientRect()
+      const picker = document.querySelector('[data-testid="set-member-picker"]')!.getBoundingClientRect()
+      const rootRem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const members = [...document.querySelectorAll<HTMLElement>('[data-testid="set-member"]')].map((button) => {
+        const box = button.getBoundingClientRect()
+        const name = button.querySelector<HTMLElement>('[data-testid="set-member-name"]')
+        const prefix = button.querySelector<HTMLElement>('[data-testid="set-member-prefix"]')
+        const swatch = button.querySelector('[data-testid="set-member-swatch"]')!.getBoundingClientRect()
+        const nameBox = name?.getBoundingClientRect()
+        const prefixBox = prefix?.getBoundingClientRect()
+        return {
+          title: button.title,
+          ariaLabel: button.getAttribute('aria-label'),
+          cut: name !== null && name.scrollWidth > name.clientWidth,
+          ellipsis: name !== null && getComputedStyle(name).textOverflow === 'ellipsis',
+          oneLine: nameBox !== undefined && nameBox.height < 2 * parseFloat(getComputedStyle(name!).lineHeight),
+          withinThird: box.width <= picker.width / 3 + 0.5,
+          prefixWhole: prefix !== null && prefix.scrollWidth <= prefix.clientWidth && prefixBox!.right <= nameBox!.left + 0.5 && prefixBox!.left >= box.left,
+          swatchWhole: swatch.left >= box.left && swatch.right <= prefixBox!.right + 0.5,
+          nameRems: (name?.clientWidth ?? 0) / rootRem,
+        }
+      })
+      return {
+        sideways: document.documentElement.scrollWidth > window.innerWidth,
+        editorUnderBar: editor.top < bar.getBoundingClientRect().bottom,
+        barShare: bar.scrollHeight / window.innerHeight <= 0.4,
+        members,
+      }
+    })
+
+  test('at 1200 px three 100-character names stay on one line, each cut with an ellipsis after a whole prefix, in a third of the picker, with the full label on hover', async ({ page, request, client }) => {
+    const names = ['Alpha', 'Bravo', 'Charlie'].map(longName)
+    expect(names.map((name) => name.length)).toEqual([SAVED_NAME_MAX_CHARS, SAVED_NAME_MAX_CHARS, SAVED_NAME_MAX_CHARS])
+    const fixture = await createSetFixture(request, names.map((name, i) => setMemberBody(name, 300 + 60 * i, 2 + i)), client)
     await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
     await openSetLink(page, fixture.setId)
     await expect(page.getByTestId('set-member')).toHaveCount(3)
+
     await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const bar = document.querySelector('[data-testid="run-bar"]')!
-          const editor = document.querySelector('[data-testid="build-order-text"]')!.getBoundingClientRect()
-          return { sideways: document.documentElement.scrollWidth > window.innerWidth, editorUnderBar: editor.top < bar.getBoundingClientRect().bottom, barShare: bar.scrollHeight / window.innerHeight <= 0.4 }
+      .poll(async () => {
+        const { members, ...bar } = await readPicker(page)
+        return { ...bar, members: members.map(({ nameRems, ...rest }) => rest) }
+      })
+      .toEqual({
+        sideways: false,
+        editorUnderBar: false,
+        barShare: true,
+        members: names.map((name, i) => {
+          const label = `${i + 1}. ${name}`
+          return { title: label, ariaLabel: label, cut: true, ellipsis: true, oneLine: true, withinThird: true, prefixWhole: true, swatchWhole: true }
         }),
-      )
-      .toEqual({ sideways: false, editorUnderBar: false, barShare: true })
+      })
+  })
+
+  test('a 2-character name is never cut, and at 1800 px a name wider than 8rem that fits its third shows in full', async ({ page, request, client }) => {
+    const names = ['Ab', MEDIUM_NAME, longName('Charlie')]
+    const fixture = await createSetFixture(request, names.map((name, i) => setMemberBody(name, 300 + 60 * i, 2 + i)), client)
+    await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
+    await openSetLink(page, fixture.setId)
+    await expect(page.getByTestId('set-member')).toHaveCount(3)
+    await expect.poll(async () => (await readPicker(page)).members[0].cut).toBe(false)
+
+    await page.setViewportSize(WIDE_VIEWPORT)
+    await expect
+      .poll(async () => {
+        const medium = (await readPicker(page)).members[1]
+        return { cut: medium.cut, widerThan8rem: medium.nameRems > 8 }
+      })
+      .toEqual({ cut: false, widerThan8rem: true })
   })
 })
 

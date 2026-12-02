@@ -26,10 +26,11 @@ function Swatch({ position }: { position: RunPosition }) {
 export function SetMemberPicker({ members, active, disabled, onSwitch }: SetMemberPickerProps) {
     if (members === null) return null
     return (
-        <div className="btn-group btn-group-sm" role="group" aria-label="Set member" data-testid="set-member-picker">
+        <div className={cn('btn-group btn-group-sm', styles.memberPicker)} role="group" aria-label="Set member" data-testid="set-member-picker">
             {members.map(({ position, name }) => {
                 const pressed = position === active
-                const label = name === null ? `${position}. unavailable` : `${position}. ${name}`
+                const shownName = name ?? 'unavailable'
+                const label = `${position}. ${shownName}`
                 return (
                     <button
                         key={position}
@@ -39,11 +40,17 @@ export function SetMemberPicker({ members, active, disabled, onSwitch }: SetMemb
                         aria-pressed={pressed}
                         disabled={disabled || name === null}
                         title={label}
-                        className={cn('btn btn-outline-secondary', pressed && 'active')}
+                        aria-label={label}
+                        className={cn('btn btn-outline-secondary', styles.memberButton, pressed && 'active')}
                         onClick={() => onSwitch(position)}
                     >
-                        <Swatch position={position} />
-                        <span className={styles.memberName}>{label}</span>
+                        <span className={styles.memberPrefix} data-testid="set-member-prefix">
+                            <Swatch position={position} />
+                            {`${position}. `}
+                        </span>
+                        <span className={styles.memberName} data-testid="set-member-name">
+                            {shownName}
+                        </span>
                     </button>
                 )
             })}

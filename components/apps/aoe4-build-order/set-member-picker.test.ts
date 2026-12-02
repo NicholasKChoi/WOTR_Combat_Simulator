@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { SAVED_NAME_MAX_CHARS } from '../../../lib/aoe4-build-order/saved-builds'
 import type { RunPosition } from './chart-rows'
 import { SetMemberPicker, type PickerMember } from './set-member-picker'
 
@@ -17,6 +18,12 @@ const buttons = (markup: string) =>
         text: inner.replace(/<[^>]*>/g, ''),
     }))
 
+const hoverLabels = (markup: string) =>
+    [...markup.matchAll(/<button([^>]*data-testid="set-member"[^>]*)>/g)].map(([, attrs]) => ({
+        title: attrs.match(/ title="([^"]*)"/)?.[1],
+        ariaLabel: attrs.match(/aria-label="([^"]*)"/)?.[1],
+    }))
+
 const MEMBERS: PickerMember[] = [
     { position: 1, name: 'Boom' },
     { position: 2, name: null },
@@ -30,6 +37,13 @@ describe('SetMemberPicker markup', () => {
             { position: '2', pressed: 'false', disabled: true, dash: '6 4', text: '2. unavailable' },
             { position: '3', pressed: 'true', disabled: false, dash: '2 3', text: '3. Rush' },
         ])
+    })
+
+    it('puts the full label of a longest-allowed name in each button title and aria-label', () => {
+        const names = ['a', 'b'].map((head) => head.padEnd(SAVED_NAME_MAX_CHARS, ' long name'))
+        expect(names.map((name) => name.length)).toEqual([SAVED_NAME_MAX_CHARS, SAVED_NAME_MAX_CHARS])
+        const labels = names.map((name, i) => `${i + 1}. ${name}`)
+        expect(hoverLabels(render([{ position: 1, name: names[0] }, { position: 2, name: names[1] }]))).toEqual(labels.map((label) => ({ title: label, ariaLabel: label })))
     })
 
     it('disables every member while a load is in flight', () => {

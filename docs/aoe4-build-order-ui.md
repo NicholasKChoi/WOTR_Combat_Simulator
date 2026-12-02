@@ -374,7 +374,7 @@ table and the save buttons are disabled while the build loads, with no run until
 `n` and `n` over `b`, and only the winner is fetched; an empty value counts as absent. The first `s`, `n` or `b` in
 the address is the only one read, and a later change of any of them (back or forward) loads nothing. After a load or
 a choice the address follows the selected entry: `s=<id>` for a set, `n=<id>` for My builds and shared builds,
-`b=<id>` for an opened `?b=` build, and none of them for a template; other query keys are kept. A load that fails leaves the address as it was. For either key, an unknown or malformed id shows `That saved build was not found. Showing the
+`b=<id>` for an opened `?b=` build, and none of them for a template; other query keys are kept. A load that fails leaves the address as it was. For `n` or `b`, an unknown or malformed id shows `That saved build was not found. Showing the
 default build.`, and a load that failed shows `That saved build could not be loaded. Showing the default build.`;
 either runs the default build. A saved build whose text no longer converts opens as text with its issues and does
 not run.
@@ -405,7 +405,10 @@ marker, `data-edited`, the discard question and the save buttons follow the acti
 member (`set-member`, with `data-position`), labelled `<position>. <name>` after a swatch in that position's line
 style, with `aria-pressed="true"` on the active member; Enter or Space on a button switches to it. A member whose
 build is not found or fails to load is a disabled button reading `<position>. unavailable` and draws nothing; the
-other members keep their positions.
+other members keep their positions. A label stays on one line. Each button is at most a third of the picker's width,
+and when a name does not fit its button only the name is cut, ending in an ellipsis; the swatch and `<position>. `
+are never cut, and a name that fits shows in full at any width. The button's hover title and accessible name hold
+the full label `<position>. <name>`.
 
 Switching to another member while the active one is edited asks `Discard your edits to "<label>"?` with the active
 member's label, and cancelling keeps it and its text. Otherwise the editor takes the other member's saved text and

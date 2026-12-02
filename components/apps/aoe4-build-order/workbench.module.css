@@ -135,13 +135,32 @@
     min-width: 0;
 }
 
+.memberPicker {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+/* Beats Bootstrap's `.btn-group > .btn { flex: 1 1 auto }`, which would stretch a short label's button. */
+.memberPicker > button.memberButton {
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: calc(100% / 3);
+}
+
+.memberPrefix {
+    display: flex;
+    align-items: center;
+    flex: none;
+    white-space: pre;
+}
+
 .memberName {
-    display: inline-block;
-    max-width: 8rem;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    vertical-align: bottom;
 }
 
 .issues,
