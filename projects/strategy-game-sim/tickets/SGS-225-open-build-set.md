@@ -110,6 +110,7 @@ stateDiagram-v2
 - [ ] The run bar with the picker stays within its viewport share at 1200 px wide (spec, using the run-bar height rule the page already enforces).
 - [ ] Typecheck passes and `lint:dup` passes (no helper copied from `named-build-client.ts`, `my-builds-storage.ts` or `build-library.ts`).
 - [ ] (respec 2) `docs/aoe4-build-order-ui.md` documents the Build sets behavior (open by link and select, groups and labels, picker and its long-label rule, URL rules and precedence, member switch and discard, unavailable and failing members, Save copy and Save a new version with a set open, closing the set), and no statement in the Page, select, load and saving paragraphs still says the select has only My builds, Opened links and Templates, that only `n` and `b` are read, that an unknown id under any read key shows the saved-build message, or that every save moves the address to `?n=` (review reads the doc against the code).
+- [ ] (rework 1) In the browser at 1200 px wide, a set of `Fast castle`, an unavailable member and `Feudal rush` (no long member) shows no member name cut and the run bar stays within 40% of the viewport height; the picker's flex basis keeps it off a narrow share of the select's row.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -127,3 +128,13 @@ none
 - Underspecified: how a member label too long for the run bar is shown (names run to 100 characters); the branch picked a fixed `8rem` clip at every width that nobody decided, and the doc's "For either key" sentence that three read keys make untrue was not listed.
 - Changed: the picker's long-label rule from `design/M14.md` (one line, buttons capped at a third of the picker, only the name cut with an ellipsis and only on overflow, full label in `title` and `aria-label`) is in Scope with a static-render criterion and a 1200/1800 px browser criterion; the docs Scope and criterion add the long-label rule and the "either key" sentence; LOC 390 to 395.
 - Branch work at `ada0ea8` stands except the picker's `.memberName` fixed `max-width: 8rem` rule and its missing `aria-label`; review 6's blocking findings 1-3 (two unasserted test-name claims and the duplicated fixture writes) are code fixes still owed on the branch.
+
+## Rework 1 - 2026-12-01 (review)
+
+### Findings
+
+- `components/apps/aoe4-build-order/workbench.module.css:139`: `.memberPicker { flex: 1 1 18rem }` lets the picker share the select's row, so each button (a third of 380-406 px) cuts any name of about 10+ characters at 1200, 1280 and 1800 px (`1. Fast c…`, `2. unavai…`). It is the fixed clip Re-spec 2 rejected, at every width. The specs miss it because every set they use has a 100-character member that pushes the picker onto its own row. Review: reports/SGS-225-review-10.md; tip bbdb86f.
+
+### Required fixes
+
+- [x] components/apps/aoe4-build-order/workbench.module.css:139 - Give `.memberPicker` a flex basis that keeps it off a narrow share of the select's row. `flex: 1 1 32rem` was checked: names of 11 characters show in full at 1200/1280/1800, and the bar stays at 265 px for long, mixed and short sets. Add a `member labels` test in `acceptance/aoe4-build-sets.spec.ts` at `MIN_SUPPORTED_VIEWPORT`. It uses a set built from `createNamedFixture` for `Fast castle` and `Feudal rush` around `MISSING_ID` (no long member). It asserts in one `expect.poll` over `readPicker` that every member's `cut` is `false` and `barShare` is `true`. It fails at `flex: 1 1 18rem`: member 1's name span measures 62/74 (cut) there and 74/74 after the fix.
