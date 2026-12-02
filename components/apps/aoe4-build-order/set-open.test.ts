@@ -98,11 +98,11 @@ describe('openBuildSet', () => {
     })
 
     it.each([
-        ['a 404', { ok: false, status: 404 }, 'not-found'],
-        ['a network failure', { ok: false, status: 'network' }, 'failed'],
-        ['a 500', { ok: false, status: 500 }, 'failed'],
-        ['a body that did not parse', { ok: false, status: 200 }, 'failed'],
-    ] as [string, SetReply, string][])('reports %s set load as %s', async (_label, reply, status) => {
+        { label: 'a 404', reply: { ok: false, status: 404 } as SetReply, status: 'not-found' },
+        { label: 'a network failure', reply: { ok: false, status: 'network' } as SetReply, status: 'failed' },
+        { label: 'a 500', reply: { ok: false, status: 500 } as SetReply, status: 'failed' },
+        { label: 'a body that did not parse', reply: { ok: false, status: 200 } as SetReply, status: 'failed' },
+    ])('reports $label set load as $status', async ({ reply, status }) => {
         const held = heldDeps()
         const opening = openBuildSet(SET_ID, held.deps, new AbortController().signal)
         held.setCalls[0].resolve(reply)
@@ -110,9 +110,9 @@ describe('openBuildSet', () => {
     })
 
     it.each([
-        ['every member fails', [{ status: 'not-found' }, { status: 'failed' }] as MemberReply[], 'failed'],
-        ['one member loads', [{ status: 'failed' }, ok(namedBuild(ID2, 'Only'))] as MemberReply[], 'ok'],
-    ])('when %s the open is %s', async (_label, members, status) => {
+        { label: 'every member fails', members: [{ status: 'not-found' }, { status: 'failed' }] as MemberReply[], status: 'failed' },
+        { label: 'one member loads', members: [{ status: 'failed' }, ok(namedBuild(ID2, 'Only'))] as MemberReply[], status: 'ok' },
+    ])('when $label the open is $status', async ({ members, status }) => {
         expect((await open(members)).status).toBe(status)
     })
 

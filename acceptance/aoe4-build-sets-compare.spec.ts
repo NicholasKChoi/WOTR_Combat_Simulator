@@ -52,14 +52,15 @@ test('switching the active member keeps both members drawn', async ({ page }) =>
   await expectBothDrawn(page)
 })
 
-test('switching to a member whose run is held draws that member once when it lands', async ({ page }) => {
+test('switching to a member whose run is held draws nothing for it until its run lands, then both members', async ({ page }) => {
   const release = await holdNextSimulate(page, SECOND.durationSeconds)
   await openSet(page, twoMembers.setId)
   await expect(lines(page, 'population')).toHaveCount(1)
-  await expect(lines(page, 'm2:population')).toHaveCount(0)
 
   await member(page, 2).click()
   await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(500)
+  await expect(lines(page, 'm2:population')).toHaveCount(0)
   release()
   await expectBothDrawn(page)
 })
