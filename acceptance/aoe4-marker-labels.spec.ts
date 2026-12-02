@@ -1,8 +1,10 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { listBuilds } from '../lib/aoe4-build-order/builds'
 import type { ChartMarkerKind, SimulationResult } from '../lib/aoe4-build-order/model'
 import { CHART_MARKER_KINDS } from '../lib/aoe4-build-order/model'
+import { RUN_STROKE_DASH } from '../components/apps/aoe4-build-order/chart-rows'
 import { MARKER_KIND_LABELS, markerLabel } from '../components/apps/aoe4-build-order/chart-markers'
-import { CHART_IDS, openPage, setDurationInPlace, waitForRun } from './helpers'
+import { CHART_IDS, createSetFixture, openBuildSetLink, openPage, setDurationInPlace, setMemberBody, simulateOk, uniqueClient, waitForRun, type SetFixture } from './helpers'
 
 const BUILD_LABEL = "ENG Knight/Longbow (King's Palace)"
 
@@ -191,7 +193,7 @@ test.describe('AoE4 marker control', () => {
     await expectLines(page, result.markers.length - labelsOf(result, 'age-up').length)
   })
 
-  test('the hidden kinds survive collapsing a chart, pinning, and a new run, and hiding leaves the series lines', async ({ page }) => {
+  test('the hidden kinds survive collapsing a chart and a new run, and hiding leaves the series lines', async ({ page }) => {
     const { result, control, kind } = await setup(page)
     const seriesCount = () => page.getByTestId(CHART_IDS[0]).locator('svg path.recharts-line-curve').count()
     const before = await seriesCount()
@@ -202,7 +204,6 @@ test.describe('AoE4 marker control', () => {
 
     await page.getByTestId(CHART_IDS[0]).getByTestId('chart-collapse').dispatchEvent('click')
     await page.getByTestId(CHART_IDS[0]).getByTestId('chart-collapse').dispatchEvent('click')
-    await page.getByTestId('pin-run').click()
     await expect(item(control, kind)).toHaveAttribute('aria-pressed', 'false')
     await expectLines(page, result.markers.length - labelsOf(result, kind).length)
     expect(await seriesCount()).toBeGreaterThanOrEqual(before)
@@ -229,5 +230,115 @@ test.describe('AoE4 marker control', () => {
     await tabTo(page, control, kind, present)
     expect((await style(kind)).outline).not.toEqual(inactive.outline)
     expect((await style(kind)).outline).not.toMatch(/^none/)
+  })
+})
+
+interface SetMember {
+  result: SimulationResult
+}
+
+const knightLongbow = "ENG Knight/Longbow (King's Palace)"
+const spearLongbow = 'ENG Spear/Longbow into MAA/Crossbow'
+const councilHall = 'ENG 1TC Council Hall'
+const shipped = (name: string) => ({ buildOrder: listBuilds().find((build) => build.name === name)!, durationSeconds: 1200 })
+
+const ageUpsOf = (member: SetMember) => member.result.markers.filter((m) => m.kind === 'age-up')
+const memberButton = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
+
+interface RunMarkerDrawn {
+  run: number
+  at: number
+  dash: string | null
+  text: boolean
+}
+
+const readRunMarkers = (chart: Locator): Promise<RunMarkerDrawn[]> =>
+  chart.evaluate((el) =>
+    [...el.querySelectorAll('[data-testid="chart-run-marker"]')]
+      .map((n) => ({ run: Number(n.getAttribute('data-run')), at: Number(n.getAttribute('data-at')), dash: n.getAttribute('stroke-dasharray'), text: n.parentElement!.querySelector('text') !== null }))
+      .sort((a, b) => a.run - b.run || a.at - b.at),
+  )
+
+const drawnFor = (members: SetMember[], positions: number[]): RunMarkerDrawn[] =>
+  positions
+    .flatMap((position) => ageUpsOf(members[position - 1]).map((m) => ({ run: position, at: m.at, dash: RUN_STROKE_DASH[position as 1 | 2 | 3] ?? null, text: false })))
+    .sort((a, b) => a.run - b.run || a.at - b.at)
+
+const expectRunMarkers = async (page: Page, expected: RunMarkerDrawn[]) => {
+  for (const id of CHART_IDS) await expect.poll(() => readRunMarkers(page.getByTestId(id))).toEqual(expected)
+}
+
+async function openSet(page: Page, fixture: SetFixture, members: SetMember[], others: number[]) {
+  await openBuildSetLink(page, fixture.setId)
+  await expect(page.getByTestId('set-member')).toHaveCount(3)
+  await expectRunMarkers(page, drawnFor(members, others))
+}
+
+test.describe('AoE4 marker control on a set', () => {
+  let main: { fixture: SetFixture; members: SetMember[] }
+  let plain: { fixture: SetFixture; members: SetMember[] }
+
+  test.beforeAll(async ({ request }) => {
+    const client = uniqueClient('aoe4-marker-labels')
+    const create = async (bodies: { buildOrder: unknown; durationSeconds: number }[]) => ({
+      fixture: await createSetFixture(request, bodies, client),
+      members: await Promise.all(bodies.map(async (body) => ({ result: await simulateOk<SimulationResult>(request, body.buildOrder, body.durationSeconds) }))),
+    })
+    main = await create([knightLongbow, spearLongbow, councilHall].map(shipped))
+    plain = await create([shipped(knightLongbow), shipped(spearLongbow), setMemberBody('No age-up member', 600, 2)])
+  })
+
+  test('the age-ups of the members that are not active follow the Age-up toggle on every chart, in their own dash, and no other kind touches them', async ({ page }) => {
+    const { fixture, members } = main
+    await openSet(page, fixture, members, [2, 3])
+    const control = page.getByTestId('chart-marker-legend')
+    const ofOther = members[0].result.markers.filter((m) => m.kind === 'blacksmith').length
+    expect(ofOther, 'the active member has a marker kind besides age-up').toBeGreaterThan(0)
+    expect(drawnFor(members, [2, 3]).length, 'the other members have age-ups').toBeGreaterThan(0)
+    expect(new Set(drawnFor(members, [2, 3]).map((m) => m.dash)).size, 'the two positions draw different dashes').toBe(2)
+
+    await item(control, 'age-up').click()
+    await expect(item(control, 'age-up')).toHaveAttribute('aria-pressed', 'false')
+    await expectRunMarkers(page, [])
+    for (const id of CHART_IDS) await expect(page.getByTestId(id).getByTestId('chart-run-legend')).toHaveCount(1)
+
+    await item(control, 'age-up').click()
+    await expectRunMarkers(page, drawnFor(members, [2, 3]))
+
+    await item(control, 'blacksmith').click()
+    await expect(item(control, 'blacksmith')).toHaveAttribute('aria-pressed', 'false')
+    await expectLines(page, members[0].result.markers.length - ofOther)
+    await expectRunMarkers(page, drawnFor(members, [2, 3]))
+  })
+
+  test('when the active member has no age-up marker, the age-ups of the other members are drawn whatever the control shows', async ({ page }) => {
+    const { fixture, members } = plain
+    expect(ageUpsOf(members[2]), 'the third member has no age-up marker').toHaveLength(0)
+    await openSet(page, fixture, members, [2, 3])
+    const control = page.getByTestId('chart-marker-legend')
+    await item(control, 'age-up').click()
+    await expect(item(control, 'age-up')).toHaveAttribute('aria-pressed', 'false')
+    await expectRunMarkers(page, [])
+
+    await memberButton(page, 3).click()
+    await expect(memberButton(page, 3)).toHaveAttribute('aria-pressed', 'true')
+    await expectRunMarkers(page, drawnFor(members, [1, 2]))
+    await expect(item(control, 'age-up')).toHaveCount(0)
+  })
+
+  test('a hidden marker kind stays hidden after a switch of the active member, and the new active member draws its markers minus that kind', async ({ page }) => {
+    const { fixture, members } = main
+    await openSet(page, fixture, members, [2, 3])
+    const control = page.getByTestId('chart-marker-legend')
+    const ofKind = (member: SetMember) => member.result.markers.filter((m) => m.kind === 'blacksmith').length
+    expect(ofKind(members[0]), 'the first member has the kind').toBeGreaterThan(0)
+    expect(ofKind(members[1]), 'the second member has the kind').toBeGreaterThan(0)
+
+    await item(control, 'blacksmith').click()
+    await expect(item(control, 'blacksmith')).toHaveAttribute('aria-pressed', 'false')
+    await memberButton(page, 2).click()
+    await expect(memberButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await expect(item(control, 'blacksmith')).toHaveAttribute('aria-pressed', 'false')
+    await expectLines(page, members[1].result.markers.length - ofKind(members[1]))
   })
 })

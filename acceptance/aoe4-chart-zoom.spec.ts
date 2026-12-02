@@ -1,7 +1,24 @@
 import { test, expect, type Page } from '@playwright/test'
-import type { SimulationResult } from '../lib/aoe4-build-order/model'
+import { listBuilds } from '../lib/aoe4-build-order/builds'
+import type { ChartMarker, SimulationResult } from '../lib/aoe4-build-order/model'
 import { CHART_LAYOUT_STORAGE_KEY } from '../components/apps/aoe4-build-order/chart-layout'
-import { CHART_IDS, INVALID_PASTE, MIN_SUPPORTED_VIEWPORT, WIDE_VIEWPORT, expectInvalidNoRun, openPage, plotPoint, setDurationInPlace, showView, waitForRun } from './helpers'
+import {
+  CHART_IDS,
+  INVALID_PASTE,
+  MIN_SUPPORTED_VIEWPORT,
+  WIDE_VIEWPORT,
+  createSetFixture,
+  expectInvalidNoRun,
+  openBuildSetLink,
+  openPage,
+  plotPoint,
+  setDurationInPlace,
+  showView,
+  simulateOk,
+  uniqueClient,
+  waitForRun,
+  type SetFixture,
+} from './helpers'
 
 const BUILD_LABEL = "ENG Knight/Longbow (King's Palace)"
 const TWO_BARRACKS = ['start 6 sheep -> sheep', 'move 4 sheep to wood', '@1:00 build barracks with 1 from sheep', '@2:30 build barracks with 1 from sheep'].join('\n')
@@ -114,6 +131,15 @@ async function expectUnzoomed(page: Page, id: string) {
 
 const xTickLabels = (page: Page, id: string) => chart(page, id).locator('.recharts-cartesian-axis-tick-value:not([text-anchor="end"])').allTextContents()
 const yTickTop = async (page: Page, id: string) => Math.max(...(await chart(page, id).locator('.recharts-cartesian-axis-tick-value[text-anchor="end"]').allTextContents()).map(Number))
+
+const readMarkers = (page: Page, id: string) =>
+  chart(page, id).evaluate((el) => {
+    const ats = (testId: string) => [...el.querySelectorAll(`[data-testid="${testId}"]`)].map((n) => Number(n.getAttribute('data-at'))).sort((a, b) => a - b)
+    const labels = [...el.querySelectorAll('svg text.recharts-label')].filter((t) => !t.getAttribute('transform')?.includes('rotate')).map((t) => t.getBoundingClientRect())
+    const overlap = labels.some((a, i) => labels.some((b, j) => i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))
+    const tops = new Set(labels.map((l) => Math.round(l.top)))
+    return { markers: ats('chart-marker'), overlap, rows: Number(el.getAttribute('data-label-rows')), labelRows: tops.size }
+  })
 
 test.describe('AoE4 chart zoom select', () => {
   for (const viewport of [MIN_SUPPORTED_VIEWPORT, WIDE_VIEWPORT]) {
@@ -397,14 +423,7 @@ test.describe('AoE4 chart zoom markers and the step band', () => {
     expect(ageUps.some((m) => inside(m.at))).toBe(true)
     expect(ageUps.some((m) => !inside(m.at))).toBe(true)
 
-    const read = () =>
-      chart(page, RATES).evaluate((el) => {
-        const ats = (id: string) => [...el.querySelectorAll(`[data-testid="${id}"]`)].map((n) => Number(n.getAttribute('data-at'))).sort((a, b) => a - b)
-        const labels = [...el.querySelectorAll('svg text.recharts-label')].filter((t) => !t.getAttribute('transform')?.includes('rotate')).map((t) => t.getBoundingClientRect())
-        const overlap = labels.some((a, i) => labels.some((b, j) => i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))
-        const tops = new Set(labels.map((l) => Math.round(l.top)))
-        return { markers: ats('chart-marker'), overlap, rows: Number(el.getAttribute('data-label-rows')), labelRows: tops.size }
-      })
+    const read = () => readMarkers(page, RATES)
     await expect
       .poll(async () => {
         const got = await read()
@@ -607,7 +626,7 @@ test.describe('AoE4 chart zoom independence and persistence', () => {
     expect(await snapshot()).toEqual(before)
   })
 
-  test('the window survives collapse, reorder, a view toggle and a pin or unpin', async ({ page }) => {
+  test('the window survives collapse, reorder and a view toggle', async ({ page }) => {
     await setupKnightLongbow(page)
     await select(page, RATES, 0.3, 0.6)
     const shown = await zoomed(page, RATES)
@@ -626,10 +645,6 @@ test.describe('AoE4 chart zoom independence and persistence', () => {
     await expect.poll(before).toBe(GATHERED)
     await stays()
     await chart(page, RATES).locator('[data-testid="chart-view-option"][data-view="villagers"]').click()
-    await stays()
-    await page.getByTestId('pin-run').click()
-    await stays()
-    await page.getByTestId('unpin-run').click()
     await stays()
   })
 
@@ -705,5 +720,137 @@ test.describe('AoE4 chart zoom keyboard and dimmed results', () => {
     await expect.poll(async () => (await zoomOf(page, RATES))!.from).toBeGreaterThan(start.from)
     await chart(page, RATES).getByTestId('chart-zoom-reset').click()
     await expectUnzoomed(page, RATES)
+  })
+})
+
+interface SetMember {
+  name: string
+  result: SimulationResult
+}
+
+// Age-ups at 262 and 776 s (Knight/Longbow), 379 and 680 s (Spear/Longbow), 269 and 923 s (Council Hall) in a 1200 s run.
+const SET_BUILD_NAMES = ["ENG Knight/Longbow (King's Palace)", 'ENG Spear/Longbow into MAA/Crossbow', 'ENG 1TC Council Hall']
+
+const ageUps = (member: SetMember) => member.result.markers.filter((m) => m.kind === 'age-up')
+const insideOf = (shown: Window, list: readonly ChartMarker[]) => list.filter((m) => m.at >= shown.from && m.at <= shown.to)
+const byTime = (list: readonly { at: number }[]) => list.map((m) => m.at).sort((a, b) => a - b)
+const memberButton = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
+const runLegend = (page: Page, id: string) => chart(page, id).getByTestId('chart-run-legend')
+
+interface DrawnRunMarker {
+  run: number
+  at: number
+  label: string | null
+  text: boolean
+}
+
+const readRunMarkers = (page: Page, id: string): Promise<DrawnRunMarker[]> =>
+  chart(page, id).evaluate((el) =>
+    [...el.querySelectorAll('[data-testid="chart-run-marker"]')]
+      .map((n) => ({ run: Number(n.getAttribute('data-run')), at: Number(n.getAttribute('data-at')), label: n.getAttribute('data-label'), text: n.parentElement!.querySelector('text') !== null }))
+      .sort((a, b) => a.run - b.run || a.at - b.at),
+  )
+
+const expectedRunMarkers = (members: SetMember[], positions: number[], shown?: Window): DrawnRunMarker[] =>
+  positions
+    .flatMap((position) => (shown ? insideOf(shown, ageUps(members[position - 1])) : ageUps(members[position - 1])).map((m) => ({ run: position, at: m.at, label: m.label, text: false })))
+    .sort((a, b) => a.run - b.run || a.at - b.at)
+
+test.describe('AoE4 chart zoom set members', () => {
+  let fixture: SetFixture
+  let members: SetMember[]
+
+  test.beforeAll(async ({ request }) => {
+    const bodies = SET_BUILD_NAMES.map((name) => ({ buildOrder: listBuilds().find((build) => build.name === name)!, durationSeconds: END }))
+    fixture = await createSetFixture(request, bodies, uniqueClient('aoe4-chart-zoom'))
+    members = await Promise.all(bodies.map(async (body) => ({ name: body.buildOrder.name, result: await simulateOk<SimulationResult>(request, body.buildOrder, END) })))
+  })
+
+  async function openSet(page: Page) {
+    await openBuildSetLink(page, fixture.setId)
+    await expect(page.getByTestId('set-member')).toHaveCount(3)
+    await expect.poll(() => readRunMarkers(page, RATES)).toEqual(expectedRunMarkers(members, [2, 3]))
+  }
+
+  const hideEverySeries = async (page: Page, id: string) => {
+    const items = chart(page, id).getByTestId('chart-series-legend-item')
+    for (let i = (await items.count()) - 1; i >= 0; i--) await items.nth(i).click()
+    await expect(chart(page, id).locator('[data-testid="chart-series-legend-item"][aria-pressed="true"]')).toHaveCount(0)
+  }
+
+  test('markers of the members that are not active follow the window as unlabelled age-ups, and the active member keeps its own markers', async ({ page }) => {
+    await openSet(page)
+    const [active, second, third] = members
+    await select(page, RATES, 0.2, 0.58)
+    const shown = await zoomed(page, RATES)
+    expect(ageUps(third).some((m) => m.at >= shown.from && m.at <= shown.to), 'a non-active member has an age-up inside the window').toBe(true)
+    expect(ageUps(third).some((m) => m.at < shown.from || m.at > shown.to), 'the same member has an age-up outside it').toBe(true)
+    expect(ageUps(second).some((m) => m.at >= shown.from && m.at <= shown.to), 'another non-active member has an age-up inside it').toBe(true)
+    expect(active.result.markers.some((m) => m.at >= shown.from && m.at <= shown.to) && active.result.markers.some((m) => m.at > shown.to), 'the active member has markers inside and outside').toBe(true)
+
+    await expect
+      .poll(async () => {
+        const { markers, overlap } = await readMarkers(page, RATES)
+        return { markers, overlap }
+      })
+      .toEqual({ markers: byTime(insideOf(shown, active.result.markers)), overlap: false })
+    expect(await readRunMarkers(page, RATES)).toEqual(expectedRunMarkers(members, [2, 3], shown))
+  })
+
+  test('the run legend with every series line hidden shows only while two members have an age-up inside the window, and not on a collapsed chart', async ({ page }) => {
+    await openSet(page)
+    await hideEverySeries(page, RATES)
+    const withAgeUpIn = (shown: Window) => [1, 2, 3].filter((position) => insideOf(shown, ageUps(members[position - 1])).length > 0)
+    const expectLegend = async (positions: number[]) => {
+      if (positions.length < 2) await expect(runLegend(page, RATES)).toHaveCount(0)
+      else await expect.poll(() => runLegend(page, RATES).getByTestId('chart-run-legend-item').evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-run'))))).toEqual(positions)
+    }
+    await expectLegend([1, 2, 3])
+
+    for (const [from, to, count] of [[0.1, 0.2, 0], [0.54, 0.6, 1], [0.54, 0.665, 2]] as const) {
+      await select(page, RATES, from, to)
+      const shown = await zoomed(page, RATES)
+      const positions = withAgeUpIn(shown)
+      expect(positions, `${from}-${to} holds age-ups of ${count} members`).toHaveLength(count)
+      await expectLegend(positions)
+      if (count === 2) {
+        await caret(page, RATES).click()
+        await expect(chart(page, RATES)).toHaveAttribute('data-collapsed', 'true')
+        await expect(runLegend(page, RATES)).toHaveCount(0)
+        await caret(page, RATES).click()
+        await expectLegend(positions)
+      }
+      await chart(page, RATES).getByTestId('chart-zoom-reset').click()
+      await expectUnzoomed(page, RATES)
+    }
+  })
+
+  test('the window survives a switch of the active member, which swaps which age-ups are markers and which are run markers', async ({ page }) => {
+    await openSet(page)
+    const [first, second] = members
+    await select(page, RATES, 0.2, 0.7)
+    const shown = await zoomed(page, RATES)
+    const stays = async () => {
+      await expect(bar(page, RATES)).toBeVisible()
+      expect(await zoomOf(page, RATES)).toEqual(shown)
+    }
+    const drawnMarkers = () => chart(page, RATES).evaluate((el) => [...el.querySelectorAll('[data-testid="chart-marker"]')].map((n) => Number(n.getAttribute('data-at'))).sort((a, b) => a - b))
+    expect(byTime(insideOf(shown, first.result.markers)), 'the two members draw different markers in the window').not.toEqual(byTime(insideOf(shown, second.result.markers)))
+    await expect.poll(drawnMarkers).toEqual(byTime(insideOf(shown, first.result.markers)))
+
+    await caret(page, RATES).click()
+    await caret(page, RATES).click()
+    await stays()
+    await handle(page, RATES).focus()
+    await page.keyboard.press('ArrowDown')
+    await stays()
+    await chart(page, RATES).locator('[data-testid="chart-view-option"][data-view="villagers"]').click()
+    await stays()
+    await memberButton(page, 2).click()
+    await expect(memberButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await stays()
+    await expect.poll(drawnMarkers).toEqual(byTime(insideOf(shown, second.result.markers)))
+    await expect.poll(() => readRunMarkers(page, RATES)).toEqual(expectedRunMarkers(members, [1, 3], shown))
+    await stays()
   })
 })

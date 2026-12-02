@@ -1,8 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 import { estimateLabelWidth, timeMarkLabel } from '../components/apps/aoe4-build-order/chart-markers'
 import { formatMinSec } from '../lib/aoe4-build-order/format-time'
+import { listBuilds } from '../lib/aoe4-build-order/builds'
 import { CHART_MARKER_KINDS, type SimulationResult } from '../lib/aoe4-build-order/model'
-import { CHART_IDS, SIMULATE_PATH, WIDE_VIEWPORT, bodyDuration, openPage, plotPoint, setDurationInPlace, waitForRun } from './helpers'
+import { RUN_STROKE_DASH } from '../components/apps/aoe4-build-order/chart-rows'
+import { CHART_IDS, SIMULATE_PATH, WIDE_VIEWPORT, createSetFixture, openBuildSetLink, openPage, plotPoint, setDurationInPlace, simulateOk, uniqueClient, waitForRun } from './helpers'
 
 const POPULATION = 'chart-population'
 const UNITS = 'chart-units-produced'
@@ -105,7 +107,7 @@ test.describe('AoE4 population cap mark', () => {
   })
 
   for (const id of MARKED_CHARTS) {
-    test(`on ${id}, hiding every marker kind, hovering an entry and pinning a run leave the one mark drawn where it was`, async ({ page }) => {
+    test(`on ${id}, hiding every marker kind and hovering an entry leave the one mark drawn where it was`, async ({ page }) => {
       await setup(page)
       const mark = marks(page, id)
       const before = await mark.evaluate((el) => el.getBoundingClientRect().left)
@@ -117,8 +119,6 @@ test.describe('AoE4 population cap mark', () => {
       await expect.poll(() => mark.evaluate((el) => el.getBoundingClientRect().left)).toBe(before)
       for (const kind of kinds) await page.locator(`[data-testid="chart-marker-legend-item"][data-kind="${kind}"]`).click()
       await expect(page.getByTestId(id).getByTestId('chart-marker')).toHaveCount(0)
-      await expect(mark).toHaveCount(1)
-      await page.getByTestId('pin-run').click()
       await expect(mark).toHaveCount(1)
       await expect(markLabel(page, id)).toHaveText('Population cap 18:15')
       await expect.poll(() => mark.evaluate((el) => el.getBoundingClientRect().left)).toBe(before)
@@ -222,27 +222,6 @@ test.describe('AoE4 population cap mark', () => {
     for (const entry of entries) expect(`${entry.kind} ${entry.text} ${entry.name}`).not.toMatch(/pop|cap/i)
   })
 
-  test('a pinned run that reached the cap draws no mark against a current run that did not, and its cap time is in the Key results row', async ({ page }) => {
-    const pinned = await setup(page)
-    await page.getByTestId('pin-run').click()
-    const response = await waitForRun(page, () => setDurationInPlace(page, SHORT_RUN_SECONDS))
-    expect(bodyDuration(response.request())).toBe(Number(SHORT_RUN_SECONDS))
-    expect(((await response.json()) as SimulationResult).populationCapReachedAt, 'the 600 s run does not reach the cap').toBeNull()
-    await expect(marks(page, POPULATION)).toHaveCount(0)
-    const cells = page.locator('[data-testid="compare-row"][data-key="pop-cap"] td')
-    await expect(cells.nth(1)).toHaveText(formatMinSec(pinned.populationCapReachedAt!))
-    await expect(cells.nth(2)).toHaveText('not reached')
-  })
-
-  test('a pinned run that reached the cap adds no mark to the Units produced chart when the current run did not', async ({ page }) => {
-    await setup(page)
-    await page.getByTestId('pin-run').click()
-    await expect(marks(page, UNITS)).toHaveCount(1)
-    const response = await waitForRun(page, () => setDurationInPlace(page, SHORT_RUN_SECONDS))
-    expect(((await response.json()) as SimulationResult).populationCapReachedAt, 'the 600 s run does not reach the cap').toBeNull()
-    await expect(marks(page, UNITS)).toHaveCount(0)
-  })
-
   test('inside a zoom window containing the cap the line sits at the window axis position and the label right of it', async ({ page }) => {
     const result = await setup(page)
     const cap = result.populationCapReachedAt!
@@ -310,5 +289,144 @@ test.describe('AoE4 population cap mark', () => {
     await expect(chart.getByTestId('chart-zoom-selection')).toBeVisible()
     await page.mouse.up()
     await expect(chart).toHaveAttribute('data-zoom-from', /\d+/)
+  })
+})
+
+interface CapMember {
+  name: string
+  cap: number | null
+}
+
+interface CapLayout {
+  marks: { run: number; at: number; dash: string | null; left: number; title: string | null }[]
+  labels: { text: string; left: number; right: number }[]
+}
+
+const readCapLayout = (page: Page, id: string): Promise<CapLayout> =>
+  page.getByTestId(id).evaluate((el) => ({
+    marks: [...el.querySelectorAll('[data-testid="chart-time-mark"]')]
+      .map((n) => ({
+        run: Number(n.getAttribute('data-run')),
+        at: Number(n.getAttribute('data-at')),
+        dash: n.getAttribute('stroke-dasharray'),
+        left: n.getBoundingClientRect().left,
+        title: n.parentElement!.querySelector('title')?.textContent ?? null,
+      }))
+      .sort((a, b) => a.run - b.run),
+    labels: [...el.querySelectorAll('text.recharts-label')]
+      .filter((text) => text.textContent?.startsWith('Population cap'))
+      .map((text) => ({ text: text.textContent ?? '', left: text.getBoundingClientRect().left, right: text.getBoundingClientRect().right })),
+  }))
+
+const windowOf = (page: Page, id: string) => page.getByTestId(id).evaluate((el) => ({ from: Number(el.getAttribute('data-zoom-from')), to: Number(el.getAttribute('data-zoom-to')) }))
+const memberButton = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
+
+test.describe('AoE4 population cap marks of a set', () => {
+  let setId: string
+  let members: CapMember[]
+  // A mark's label sits against its line; the line's box is a stroke wide.
+  const LABEL_GAP_PX = 4
+
+  const capped = () => members.flatMap((member, i) => (member.cap === null ? [] : [{ run: i + 1, at: member.cap, dash: RUN_STROKE_DASH[(i + 1) as 1 | 2 | 3] ?? null }]))
+  const titleOf = (position: number) => `${timeMarkLabel({ at: members[position - 1].cap!, label: 'Population cap' })} (${position}. ${members[position - 1].name})`
+  const markedRuns = (layout: CapLayout) => layout.marks.map(({ run, at, dash }) => ({ run, at, dash }))
+
+  test.beforeAll(async ({ request }) => {
+    const bodies = ['ENG 1TC', 'ENG Spear/Longbow into MAA/Crossbow', "ENG Knight/Longbow (King's Palace)"].map((name) => ({ buildOrder: listBuilds().find((build) => build.name === name)!, durationSeconds: 1200 }))
+    setId = (await createSetFixture(request, bodies, uniqueClient('aoe4-population-cap-mark'))).setId
+    members = await Promise.all(
+      bodies.map(async (body) => ({ name: body.buildOrder.name, cap: (await simulateOk<SimulationResult>(request, body.buildOrder, 1200)).populationCapReachedAt })),
+    )
+  })
+
+  async function openSet(page: Page, active = 1) {
+    expect(members[0].cap, 'the first member reaches the cap').not.toBeNull()
+    expect(members[1].cap, 'the second member reaches the cap').not.toBeNull()
+    expect(members[0].cap, 'the two caps are at different times').not.toBe(members[1].cap)
+    expect(members[2].cap, 'the third member never reaches the cap').toBeNull()
+    await openBuildSetLink(page, setId)
+    await expect(page.getByTestId('set-member')).toHaveCount(3)
+    for (const id of MARKED_CHARTS) await expect.poll(async () => markedRuns(await readCapLayout(page, id))).toEqual(capped())
+    if (active !== 1) {
+      await memberButton(page, active).click()
+      await expect(memberButton(page, active)).toHaveAttribute('aria-pressed', 'true')
+    }
+  }
+
+  test('Population and Units produced carry one mark per member that reached the cap, at that member own cap time and in its dash, and no other chart carries one', async ({ page }) => {
+    await openSet(page)
+    for (const id of MARKED_CHARTS) await expect(marks(page, id)).toHaveCount(2)
+    for (const id of CHART_IDS.filter((chart) => !MARKED_CHARTS.includes(chart))) await expect(marks(page, id)).toHaveCount(0)
+    await expect(page.getByTestId(POPULATION).locator('[data-testid="chart-time-mark"][data-run="3"]')).toHaveCount(0)
+  })
+
+  test('only the active member mark is labelled, the others carry a hover title naming their member, and the label follows a switch of the active member', async ({ page }) => {
+    await openSet(page)
+    const expectLabelOn = async (active: number, other: number) => {
+      for (const id of MARKED_CHARTS) {
+        await expect(async () => {
+          const layout = await readCapLayout(page, id)
+          const line = layout.marks.find((mark) => mark.run === active)!
+          expect(layout.labels.map((label) => label.text)).toEqual([timeMarkLabel({ at: members[active - 1].cap!, label: 'Population cap' })])
+          const [label] = layout.labels
+          expect(Math.min(Math.abs(label.left - line.left), Math.abs(label.right - line.left))).toBeLessThanOrEqual(LABEL_GAP_PX)
+          expect(line.title, 'the labelled mark has no title').toBeNull()
+          expect(layout.marks.find((mark) => mark.run === other)!.title).toBe(titleOf(other))
+        }).toPass()
+      }
+    }
+    await expectLabelOn(1, 2)
+    await memberButton(page, 2).click()
+    await expect(memberButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await expectLabelOn(2, 1)
+  })
+
+  for (const id of MARKED_CHARTS) {
+    test(`on ${id}, hiding every marker kind, hovering a Markers entry and switching the member leave every mark where it was`, async ({ page }) => {
+      await openSet(page)
+      const placed = async () => (await readCapLayout(page, id)).marks.map(({ run, at, left }) => ({ run, at, left }))
+      const before = await placed()
+      expect(before).toHaveLength(2)
+      const items = page.getByTestId('chart-marker-legend-item')
+      const kinds = await items.evaluateAll((els) => els.map((el) => el.getAttribute('data-kind')))
+      expect(kinds.length, 'the active member has marker kinds to hide').toBeGreaterThan(1)
+      await items.first().hover()
+      await expect(items.first()).toHaveAttribute('data-active', 'true')
+      await expect.poll(placed).toEqual(before)
+      for (const kind of kinds) await page.locator(`[data-testid="chart-marker-legend-item"][data-kind="${kind}"]`).click()
+      await expect(page.getByTestId(id).getByTestId('chart-marker')).toHaveCount(0)
+      await expect.poll(placed).toEqual(before)
+      await memberButton(page, 2).click()
+      await expect(memberButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId(id).getByTestId('chart-marker')).toHaveCount(0)
+      await expect.poll(placed).toEqual(before)
+    })
+  }
+
+  test('each mark follows the zoom window on its own cap time, the unzoomed chart keeps all of them, and a reset draws them all again', async ({ page }) => {
+    await openSet(page)
+    const runsIn = async (id: string) => (await readCapLayout(page, id)).marks.map((mark) => mark.run)
+    for (const [from, to, expected] of [[0.833, 0.933, [1]], [0.925, 0.99, [2]]] as const) {
+      await zoomTo(page, from, to, UNITS)
+      const shown = await windowOf(page, UNITS)
+      expect(capped().filter((c) => c.at >= shown.from && c.at <= shown.to).map((c) => c.run), 'the window holds one member cap time and not the other').toEqual(expected)
+      await expect.poll(() => runsIn(UNITS)).toEqual(expected)
+      await expect(page.getByTestId(POPULATION)).not.toHaveAttribute('data-zoom-from', /.*/)
+      expect(await runsIn(POPULATION)).toEqual([1, 2])
+      await page.getByTestId(UNITS).getByTestId('chart-zoom-reset').click()
+      await expect.poll(() => runsIn(UNITS)).toEqual([1, 2])
+    }
+  })
+
+  test('with an active member that never reached the cap, the marks of the members that did are drawn on both charts and none is labelled', async ({ page }) => {
+    await openSet(page, 3)
+    for (const id of MARKED_CHARTS) {
+      await expect(async () => {
+        const layout = await readCapLayout(page, id)
+        expect(markedRuns(layout)).toEqual(capped())
+        expect(layout.labels).toEqual([])
+        expect(layout.marks.map((mark) => mark.title)).toEqual([titleOf(1), titleOf(2)])
+      }).toPass()
+    }
   })
 })
