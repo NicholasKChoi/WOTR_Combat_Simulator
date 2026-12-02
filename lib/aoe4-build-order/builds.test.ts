@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { listBuilds } from './builds'
 import { loadGameData } from './data'
 import { nodeKindOf } from './model'
-import type { NodeRef } from './model'
+import type { BuildOrder, BuildStep, NodeRef } from './model'
 import { formatBuildOrderText, parseBuildOrderText } from './parse-text'
 import { PRODUCTION_FLOORS, productionChecks } from './production-floors'
 import { buildOrderCatalog, checkBuildOrder, resolveSimInputs } from './schema'
@@ -14,6 +14,21 @@ const BUILDS_DIR = new URL('../../data/aoe4-build-order/builds/', import.meta.ur
 const OWNER_BUILD_SOURCE = 'https://aoe4guides.com/builds/reinDv5vkVX6KUny571E'
 
 const data = loadGameData('english')
+
+const movesAll = (step: BuildStep): step is Extract<BuildStep, { action: 'move' }> => step.reaction === true && step.action === 'move' && step.count === 'all'
+const hasReaction = (build: BuildOrder, test: (step: BuildStep) => boolean) => build.steps.some((step) => step.reaction === true && test(step))
+const movesAllGold = (build: BuildOrder) => build.steps.some((step) => movesAll(step) && step.from === 'gold' && step.to === 'gold#2')
+const movesOffNode = (build: BuildOrder, node: string) => hasReaction(build, (step) => step.action === 'move' && step.from === node)
+
+const CHECKS = {
+    'whenever-line print': movesAllGold,
+    'first gold deposit runs dry': movesAllGold,
+    'second gold deposit stays stocked': (build: BuildOrder) => movesAllGold(build) && !movesOffNode(build, 'gold#2'),
+    'blacksmith techs after the palace': (build: BuildOrder) => build.steps.some((step) => step.action === 'build' && step.building === 'kings-palace'),
+    'several gold deposits run dry': (build: BuildOrder) =>
+        build.steps.filter((step) => movesAll(step) && nodeKindOf(step.from) === 'gold' && nodeKindOf(step.to) === 'gold').length > 1,
+    'sheep gatherers move off at run-out': (build: BuildOrder) => movesOffNode(build, 'sheep'),
+}
 
 describe('listBuilds', () => {
     it('lists every JSON file in the builds folder', () => {
@@ -33,6 +48,12 @@ describe('listBuilds', () => {
     })
 })
 
+describe('build check predicates', () => {
+    it.each(Object.entries(CHECKS))('%s applies to at least one prebuilt build', (check, applies) => {
+        expect(listBuilds().some(applies), `no prebuilt build selected by the "${check}" check`).toBe(true)
+    })
+})
+
 describe.each(listBuilds().map((build) => [build.name, build] as const))('prebuilt build %s', (_, build) => {
     it('is an English build with a source and a start rally', () => {
         expect(build.civ).toBe('english')
@@ -49,7 +70,7 @@ describe.each(listBuilds().map((build) => [build.name, build] as const))('prebui
         }
     })
 
-    it.runIf(build.name.includes('1TC'))('prints its gold reaction as a whenever line', () => {
+    it.runIf(CHECKS['whenever-line print'](build))('prints its gold reaction as a whenever line', () => {
         expect(formatBuildOrderText(build).split('\n')).toContain('whenever gold runs out move all gold to gold#2')
     })
 
@@ -98,17 +119,20 @@ describe.each(listBuilds().map((build) => [build.name, build] as const))('prebui
         expect(goldWarnings.filter((w) => w.severity === 'warning')).toEqual([])
     })
 
-    it.runIf(build.name.includes('1TC'))('runs its first gold deposit dry by 3600 s and moves off it at that instant', () => {
+    it.runIf(CHECKS['first gold deposit runs dry'](build))('runs its first gold deposit dry by 3600 s and moves off it at that instant', () => {
         const result = simulateTo(3600)
         const gold = result.depletions.find((d) => d.node === 'gold')
-        const second = result.depletions.find((d) => d.node === 'gold#2')
         const reactionIndex = build.steps.findIndex((step) => step.reaction)
         expect(gold?.depletedAt).not.toBeNull()
-        expect(second?.depletedAt).toBeNull()
         expect(result.steps[reactionIndex].startedAt).toBe(gold?.depletedAt)
     })
 
-    it.runIf(build.name.includes('King'))('researches its blacksmith techs after the King\'s Palace starts', () => {
+    it.runIf(CHECKS['second gold deposit stays stocked'](build))('keeps its second gold deposit stocked at 3600 s', () => {
+        const second = simulateTo(3600).depletions.find((d) => d.node === 'gold#2')
+        expect(second?.depletedAt).toBeNull()
+    })
+
+    it.runIf(CHECKS['blacksmith techs after the palace'](build))('researches its blacksmith techs after the King\'s Palace starts', () => {
         const techs = ['steeled-arrow', 'fitted-leatherwork', 'bloomery', 'iron-undermesh']
         const palace = build.steps.findIndex((step) => step.action === 'build' && step.building === 'kings-palace')
         const researches = techs.map((tech) => build.steps.findIndex((step) => step.action === 'research' && step.tech === tech))
@@ -120,7 +144,7 @@ describe.each(listBuilds().map((build) => [build.name, build] as const))('prebui
         }
     })
 
-    it.runIf(build.name.includes('King'))('leaves no villager idle through 1800 s and moves the sheep gatherers off at the sheep run-out', () => {
+    it.runIf(CHECKS['sheep gatherers move off at run-out'](build))('leaves no villager idle through 1800 s and moves the sheep gatherers off at the sheep run-out', () => {
         const result = simulateTo(1800)
         expect(result.warnings.filter((w) => w.code === 'idle-arrival' || w.code === 'step-stuck')).toEqual([])
         expect(result.steps.filter((s) => s.status === 'waiting')).toEqual([])
@@ -134,7 +158,7 @@ describe.each(listBuilds().map((build) => [build.name, build] as const))('prebui
         expect(result.steps[reactionIndex].startedAt).toBe(result.depletions.find((d) => d.node === 'sheep')?.depletedAt)
     })
 
-    it.runIf(build.name.includes('King'))('runs several gold deposits dry by 3600 s', () => {
+    it.runIf(CHECKS['several gold deposits run dry'](build))('runs several gold deposits dry by 3600 s', () => {
         const dry = simulateTo(3600).depletions.filter((d) => nodeKindOf(d.node) === 'gold' && d.depletedAt !== null)
         expect(dry.length).toBeGreaterThan(1)
     })
