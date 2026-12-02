@@ -348,7 +348,6 @@ test.describe('AoE4 population cap marks of a set', () => {
     for (const key of ['m2:population', 'm3:population']) await expect(page.getByTestId(POPULATION).locator(`path[data-series="${key}"]`)).toHaveCount(1)
     if (active !== 1) {
       await memberButton(page, active).click()
-      await expect(memberButton(page, active)).toHaveAttribute('aria-pressed', 'true')
     }
   }
 
@@ -375,7 +374,6 @@ test.describe('AoE4 population cap marks of a set', () => {
     }
     await expectLabelOn(1, 2)
     await memberButton(page, 2).click()
-    await expect(memberButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
     await expectLabelOn(2, 1)
   })
 

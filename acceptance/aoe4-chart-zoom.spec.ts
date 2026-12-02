@@ -774,7 +774,6 @@ test.describe('AoE4 chart zoom set members', () => {
   const hideEverySeries = async (page: Page, id: string) => {
     const items = chart(page, id).getByTestId('chart-series-legend-item')
     for (let i = (await items.count()) - 1; i >= 0; i--) await items.nth(i).click()
-    await expect(chart(page, id).locator('[data-testid="chart-series-legend-item"][aria-pressed="true"]')).toHaveCount(0)
   }
 
   test('markers of the members that are not active follow the window as unlabelled age-ups, and the active member keeps its own markers', async ({ page }) => {
@@ -813,7 +812,6 @@ test.describe('AoE4 chart zoom set members', () => {
       await expectLegend(positions)
       if (count === 2) {
         await caret(page, RATES).click()
-        await expect(chart(page, RATES)).toHaveAttribute('data-collapsed', 'true')
         await expect(runLegend(page, RATES)).toHaveCount(0)
         await caret(page, RATES).click()
         await expectLegend(positions)

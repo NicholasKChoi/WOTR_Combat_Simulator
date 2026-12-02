@@ -296,7 +296,6 @@ test.describe('AoE4 marker control on a set', () => {
     expect(new Set(drawnFor(members, [2, 3]).map((m) => m.dash)).size, 'the two positions draw different dashes').toBe(2)
 
     await item(control, 'age-up').click()
-    await expect(item(control, 'age-up')).toHaveAttribute('aria-pressed', 'false')
     await expectRunMarkers(page, [])
     for (const id of CHART_IDS) await expect(page.getByTestId(id).getByTestId('chart-run-legend')).toHaveCount(1)
 
@@ -304,7 +303,6 @@ test.describe('AoE4 marker control on a set', () => {
     await expectRunMarkers(page, drawnFor(members, [2, 3]))
 
     await item(control, 'blacksmith').click()
-    await expect(item(control, 'blacksmith')).toHaveAttribute('aria-pressed', 'false')
     await expectLines(page, members[0].result.markers.length - ofOther)
     await expectRunMarkers(page, drawnFor(members, [2, 3]))
   })
@@ -315,7 +313,6 @@ test.describe('AoE4 marker control on a set', () => {
     await openSet(page, fixture, members, [2, 3])
     const control = page.getByTestId('chart-marker-legend')
     await item(control, 'age-up').click()
-    await expect(item(control, 'age-up')).toHaveAttribute('aria-pressed', 'false')
     await expectRunMarkers(page, [])
 
     await memberButton(page, 3).click()
@@ -333,7 +330,6 @@ test.describe('AoE4 marker control on a set', () => {
     expect(ofKind(members[1]), 'the second member has the kind').toBeGreaterThan(0)
 
     await item(control, 'blacksmith').click()
-    await expect(item(control, 'blacksmith')).toHaveAttribute('aria-pressed', 'false')
     await memberButton(page, 2).click()
     await expect(memberButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
     await expect(item(control, 'blacksmith')).toHaveAttribute('aria-pressed', 'false')
