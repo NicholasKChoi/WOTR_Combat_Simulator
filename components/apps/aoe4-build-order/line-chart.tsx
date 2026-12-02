@@ -58,9 +58,11 @@ const DOT_RADIUS = 4
 const RING_RADIUS = 5
 const RING_TIER_TEXT_OPACITY = 0.6
 // Recharts orders same-layer reference dots by registration; explicit layers keep every filled dot above every ring,
-// and a ring of a lower position above one of a higher position.
+// and a ring of a lower position above one of a higher position. Each position gets its own layer, and a dot's key holds
+// while its position keeps its role: a dot that remounts into the layer its predecessor left in the same commit is never
+// drawn, since recharts drops the layer's registration with the old dot and the layer does not register its element again.
 const RING_Z_INDEX = 600
-const DOT_Z_INDEX = 601
+const DOT_Z_INDEX = 600
 const SELECTION_COLOR = '#6c757d'
 
 const NO_MARKER_VIEW: MarkerView = { hidden: new Set(), labelKind: null }
@@ -347,7 +349,7 @@ export function SeriesChart({ testId, title, yLabel, runs, activePosition, highl
                                                 )
                                                 return ring ? (
                                                     <ReferenceDot
-                                                        key={`ring:${position}:${dot.key}:${dot.label}:${dot.at}:${i}`}
+                                                        key={`ring:${position}:${dot.key}:${dot.label}`}
                                                         x={dot.at}
                                                         y={dot.value}
                                                         r={RING_RADIUS}
@@ -367,11 +369,11 @@ export function SeriesChart({ testId, title, yLabel, runs, activePosition, highl
                                                     </ReferenceDot>
                                                 ) : (
                                                     <ReferenceDot
-                                                        key={`${dot.key}:${dot.label}:${dot.at}:${i}`}
+                                                        key={`filled:${position}:${dot.key}:${dot.label}`}
                                                         x={dot.at}
                                                         y={dot.value}
                                                         r={DOT_RADIUS}
-                                                        zIndex={DOT_Z_INDEX}
+                                                        zIndex={DOT_Z_INDEX + position}
                                                         fill={color}
                                                         stroke="#fff"
                                                         data-testid="chart-upgrade-dot"
