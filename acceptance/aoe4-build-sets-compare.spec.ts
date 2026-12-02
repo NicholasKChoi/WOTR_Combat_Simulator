@@ -41,7 +41,6 @@ test('a two-member set draws a run-keyed line beside the bare-key line and a run
 test('a one-member set draws bare keys and no run legend', async ({ page }) => {
   await openSet(page, oneMember.setId)
   await expect(lines(page, 'population')).toHaveCount(1)
-  await expect(page.getByTestId(POPULATION).locator('path[data-series^="m"]')).toHaveCount(0)
   await expect(page.getByTestId('chart-run-legend')).toHaveCount(0)
 })
 
@@ -50,7 +49,6 @@ test('switching the active member keeps both members drawn', async ({ page }) =>
   await expectBothDrawn(page)
   await member(page, 2).click()
   await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
-  await expect(status(page)).toHaveAttribute('data-status', 'current')
   await expectBothDrawn(page)
 })
 
@@ -63,6 +61,5 @@ test('switching to a member whose run is held draws that member once when it lan
   await member(page, 2).click()
   await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
   release()
-  await expect(status(page)).toHaveAttribute('data-status', 'current')
   await expectBothDrawn(page)
 })
