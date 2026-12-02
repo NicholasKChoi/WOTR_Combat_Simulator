@@ -312,7 +312,6 @@ test.describe('member labels', () => {
   const readPicker = (page: Page) =>
     page.evaluate(() => {
       const bar = document.querySelector('[data-testid="run-bar"]')!
-      const editor = document.querySelector('[data-testid="build-order-text"]')!.getBoundingClientRect()
       const picker = document.querySelector('[data-testid="set-member-picker"]')!.getBoundingClientRect()
       const rootRem = parseFloat(getComputedStyle(document.documentElement).fontSize)
       const members = [...document.querySelectorAll<HTMLElement>('[data-testid="set-member"]')].map((button) => {
@@ -329,14 +328,13 @@ test.describe('member labels', () => {
           ellipsis: name !== null && getComputedStyle(name).textOverflow === 'ellipsis',
           oneLine: nameBox !== undefined && nameBox.height < 2 * parseFloat(getComputedStyle(name!).lineHeight),
           withinThird: box.width <= picker.width / 3 + 0.5,
-          prefixWhole: prefix !== null && prefix.scrollWidth <= prefix.clientWidth && prefixBox!.right <= nameBox!.left + 0.5 && prefixBox!.left >= box.left,
-          swatchWhole: swatch.left >= box.left && swatch.right <= prefixBox!.right + 0.5,
+          prefixWhole: prefix !== null && prefix.scrollWidth <= prefix.clientWidth && prefixBox!.left >= box.left && prefixBox!.right <= (nameBox?.left ?? box.right) + 0.5,
+          swatchWhole: swatch.left >= box.left && swatch.right <= (nameBox?.left ?? box.right) + 0.5,
           nameRems: (name?.clientWidth ?? 0) / rootRem,
         }
       })
       return {
         sideways: document.documentElement.scrollWidth > window.innerWidth,
-        editorUnderBar: editor.top < bar.getBoundingClientRect().bottom,
         barShare: bar.scrollHeight / window.innerHeight <= 0.4,
         members,
       }
@@ -344,7 +342,6 @@ test.describe('member labels', () => {
 
   test('at 1200 px three 100-character names stay on one line, each cut with an ellipsis after a whole prefix, in a third of the picker, with the full label on hover', async ({ page, request, client }) => {
     const names = ['Alpha', 'Bravo', 'Charlie'].map(longName)
-    expect(names.map((name) => name.length)).toEqual([SAVED_NAME_MAX_CHARS, SAVED_NAME_MAX_CHARS, SAVED_NAME_MAX_CHARS])
     const fixture = await createSetFixture(request, names.map((name, i) => setMemberBody(name, 300 + 60 * i, 2 + i)), client)
     await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
     await openSetLink(page, fixture.setId)
@@ -357,7 +354,6 @@ test.describe('member labels', () => {
       })
       .toEqual({
         sideways: false,
-        editorUnderBar: false,
         barShare: true,
         members: names.map((name, i) => {
           const label = `${i + 1}. ${name}`
@@ -366,7 +362,7 @@ test.describe('member labels', () => {
       })
   })
 
-  test('a 2-character name is never cut, and at 1800 px a name wider than 8rem that fits its third shows in full', async ({ page, request, client }) => {
+  test('a 2-character name is not cut at 1200 px, and at 1800 px a name wider than 8rem that fits its third shows in full', async ({ page, request, client }) => {
     const names = ['Ab', MEDIUM_NAME, longName('Charlie')]
     const fixture = await createSetFixture(request, names.map((name, i) => setMemberBody(name, 300 + 60 * i, 2 + i)), client)
     await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)

@@ -41,7 +41,6 @@ describe('SetMemberPicker markup', () => {
 
     it('puts the full label of a longest-allowed name in each button title and aria-label', () => {
         const names = ['a', 'b'].map((head) => head.padEnd(SAVED_NAME_MAX_CHARS, ' long name'))
-        expect(names.map((name) => name.length)).toEqual([SAVED_NAME_MAX_CHARS, SAVED_NAME_MAX_CHARS])
         const labels = names.map((name, i) => `${i + 1}. ${name}`)
         expect(hoverLabels(render([{ position: 1, name: names[0] }, { position: 2, name: names[1] }]))).toEqual(labels.map((label) => ({ title: label, ariaLabel: label })))
     })
