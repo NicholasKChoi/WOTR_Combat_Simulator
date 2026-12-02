@@ -22,6 +22,7 @@ interface SaveBuildProps {
     onCreated: (response: CreateNamedBuildResponse, input: LiveInput, name: string) => void
     onUpdated: (response: UpdateNamedBuildResponse, input: LiveInput) => void
     onRenamed: (response: UpdateNamedBuildResponse, name: string) => void
+    setsUnavailable?: boolean
 }
 
 type CopyState = 'idle' | 'copied' | 'failed'
@@ -42,6 +43,7 @@ interface Lock {
     revision: number
 }
 
+const UNSTORED_SET_TEXT = 'This browser could not store the edit key, so you can edit this set only until you close the page.'
 const UNSTORED_TEXT = 'This browser could not store the edit key, so you can edit this build only until you close the page.'
 
 function remember(entry: MyBuildEntry): boolean {
@@ -55,7 +57,7 @@ export function saveStatusText(saved: SavedStatus | null, settled: LiveInput, sa
     return saved.by === 'version' ? `Saved version ${saved.revision}` : 'Saved'
 }
 
-export function SaveBuild({ status, settled, conversion, busy, entry, editSecret, edited, onCreated, onUpdated, onRenamed }: SaveBuildProps) {
+export function SaveBuild({ status, settled, conversion, busy, entry, editSecret, edited, onCreated, onUpdated, onRenamed, setsUnavailable = false }: SaveBuildProps) {
     const [saving, setSaving] = useState(false)
     const [form, setForm] = useState<{ kind: 'copy' | 'rename'; key: string | undefined } | null>(null)
     const [saved, setSaved] = useState<Saved | null>(null)
@@ -344,6 +346,11 @@ export function SaveBuild({ status, settled, conversion, busy, entry, editSecret
             {unstoredVisible ? (
                 <p data-testid="my-builds-unavailable" role="status" className={cn('text-warning-emphasis', styles.saveNotice)}>
                     {UNSTORED_TEXT}
+                </p>
+            ) : null}
+            {setsUnavailable ? (
+                <p data-testid="my-sets-unavailable" role="status" className={cn('text-warning-emphasis', styles.saveNotice)}>
+                    {UNSTORED_SET_TEXT}
                 </p>
             ) : null}
             {error !== null && errorVisible ? (

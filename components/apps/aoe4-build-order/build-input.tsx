@@ -1,15 +1,29 @@
 import cn from 'classnames'
 import type { ReactNode, RefObject } from 'react'
 
+import type { BuildSetRequest } from '../../../lib/aoe4-build-order/build-sets'
 import type { CreateNamedBuildResponse, UpdateNamedBuildResponse } from '../../../lib/aoe4-build-order/named-builds'
 import type { TextToBuildResult } from '../../../lib/aoe4-build-order/text-to-build'
 import type { AutoRunStatus, LiveInput } from './auto-run'
 import { autoRunStatusMessage } from './auto-run-status'
 import { LIBRARY_GROUPS, entryLabel, type LibraryEntry } from './build-library'
 import { SaveBuild } from './save-build'
+import { SetForm, type MemberOption, type SetFormKind } from './set-form'
 import styles from './workbench.module.css'
 
 export type EditorView = 'text' | 'table'
+
+export interface SetControls {
+    open: SetFormKind | null
+    canEdit: boolean
+    message: string | null
+    unstored: boolean
+    options: readonly MemberOption[]
+    prefill: { name: string; picks: readonly string[] }
+    onOpen: (kind: SetFormKind) => void
+    onSubmit: (request: BuildSetRequest) => void
+    onCancel: () => void
+}
 
 interface BuildInputProps {
     entries: LibraryEntry[]
@@ -34,6 +48,7 @@ interface BuildInputProps {
     onViewChange: (view: EditorView) => void
     runBarRef: RefObject<HTMLFormElement | null>
     memberPicker?: ReactNode
+    sets: SetControls
 }
 
 const VIEWS: { view: EditorView; label: string }[] = [
@@ -41,7 +56,7 @@ const VIEWS: { view: EditorView; label: string }[] = [
     { view: 'table', label: 'Table' },
 ]
 
-export function BuildInput({ entries, selected, edited, onBuildSelect, duration, onDurationChange, durationError, status, settled, conversion, hasResult, busy = false, entry, editSecret, onCreated, onUpdated, onRenamed, onSubmit, view, onViewChange, runBarRef, memberPicker }: BuildInputProps) {
+export function BuildInput({ entries, selected, edited, onBuildSelect, duration, onDurationChange, durationError, status, settled, conversion, hasResult, busy = false, entry, editSecret, onCreated, onUpdated, onRenamed, onSubmit, view, onViewChange, runBarRef, memberPicker, sets }: BuildInputProps) {
     return (
         <form
             ref={runBarRef}
@@ -127,7 +142,37 @@ export function BuildInput({ entries, selected, edited, onBuildSelect, duration,
                 onCreated={onCreated}
                 onUpdated={onUpdated}
                 onRenamed={onRenamed}
+                setsUnavailable={sets.unstored}
             />
+            <div data-testid="set-panel" className={cn(styles.setPanel, (sets.open !== null || sets.message !== null) && styles.setPanelOpen)}>
+                <div className={styles.saveRow}>
+                    <button type="button" data-testid="new-set" className="btn btn-outline-primary" disabled={busy} onClick={() => sets.onOpen('new')}>
+                        New set
+                    </button>
+                    {sets.canEdit ? (
+                        <button type="button" data-testid="edit-set" className="btn btn-outline-primary" disabled={busy} onClick={() => sets.onOpen('edit')}>
+                            Edit set
+                        </button>
+                    ) : null}
+                </div>
+                {sets.open !== null ? (
+                    <SetForm
+                        key={sets.open}
+                        kind={sets.open}
+                        initialName={sets.prefill.name}
+                        initialPicks={sets.prefill.picks}
+                        options={sets.options}
+                        busy={busy}
+                        error={sets.message}
+                        onSubmit={sets.onSubmit}
+                        onCancel={sets.onCancel}
+                    />
+                ) : sets.message !== null ? (
+                    <p data-testid="set-form-error" role="alert" className={cn('text-danger', styles.saveError)}>
+                        {sets.message}
+                    </p>
+                ) : null}
+            </div>
             <p id="auto-run-status" data-testid="auto-run-status" role="status" data-status={status} className={styles.autoRunStatus}>
                 {autoRunStatusMessage(status, hasResult)}
             </p>

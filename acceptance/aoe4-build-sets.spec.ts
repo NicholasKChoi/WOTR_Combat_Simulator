@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test'
+import { expect, type APIRequestContext, type Browser, type Page, type Request } from '@playwright/test'
 import { listBuilds } from '../lib/aoe4-build-order/builds'
 import { formatBuildOrderText } from '../lib/aoe4-build-order/parse-text'
 import { AUTO_RUN_DEBOUNCE_MS } from '../components/apps/aoe4-build-order/auto-run'
@@ -11,10 +11,19 @@ import {
   FIXTURE_SET_NAME,
   MIN_SUPPORTED_VIEWPORT,
   openBuildSetLink,
+  openSavedBuild,
   NAMED_BUILDS_PATH,
   WIDE_VIEWPORT,
+  blockStorageWrites,
   bodyDuration,
   buildSetUrl,
+  copyButton,
+  copyForm,
+  postBuild,
+  putBuildSet,
+  reply,
+  saveBody,
+  uniqueClient,
   createNamedFixture,
   createSetAs,
   createSetFixture,
@@ -29,6 +38,7 @@ import {
   submitCopy,
   waitForRun,
 } from './helpers'
+import { revisionEtag } from '../lib/aoe4-build-order/named-builds'
 import { SAVED_NAME_MAX_CHARS } from '../lib/aoe4-build-order/saved-builds'
 
 const test = gatedTest('aoe4-build-sets')
@@ -48,6 +58,7 @@ const select = (page: Page) => page.getByTestId('build-order-select')
 const checkedOption = (page: Page) => select(page).locator('option:checked')
 const groupOptions = (page: Page, group: string) => select(page).locator(`optgroup[label="${group}"] option`)
 const picker = (page: Page) => page.getByTestId('set-member-picker')
+const activeMember = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"][aria-pressed="true"]`)
 const member = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
 const loadError = (page: Page) => page.getByTestId('saved-build-error')
 const populationLines = (page: Page, key: string) => page.getByTestId('chart-population').locator(`path[data-series="${key}"]`)
@@ -431,4 +442,579 @@ test.describe('leaving while a set loads', () => {
     await page.waitForTimeout(500)
     expect(errors).toEqual([])
   })
+})
+
+const newSetButton = (page: Page) => page.getByTestId('new-set')
+const editSetButton = (page: Page) => page.getByTestId('edit-set')
+const setFormBox = (page: Page) => page.getByTestId('set-form')
+const setName = (page: Page) => page.getByTestId('set-name')
+const setSlot = (page: Page, slot: number) => page.getByTestId(`set-member-${slot}`)
+const setSave = (page: Page) => page.getByTestId('set-save')
+const setError = (page: Page) => page.getByTestId('set-form-error')
+
+const formValues = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLInputElement>('[data-testid="set-name"], [data-testid^="set-member-"]')].map((field) => field.value))
+
+const isSetPost = (r: Request) => new URL(r.url()).pathname === BUILD_SETS_PATH && r.method() === 'POST'
+const isSetPut = (r: Request) => new URL(r.url()).pathname.startsWith(`${BUILD_SETS_PATH}/`) && r.method() === 'PUT'
+
+const rawSets = (page: Page) => page.evaluate((key) => window.localStorage.getItem(key), MY_SETS_STORAGE_KEY)
+const storedSets = async (page: Page) => JSON.parse((await rawSets(page)) ?? 'null')
+
+const FORM_NAMES = MEMBERS.map((body) => body.buildOrder.name)
+const SET_ERROR_412 = 'This set changed elsewhere'
+
+async function savedBuilds(request: APIRequestContext, client: string) {
+  const builds = []
+  for (const body of MEMBERS) builds.push(await createNamedFixture(request, body, client))
+  return builds
+}
+
+const seedMyBuilds = (page: Page, builds: { id: string; editSecret: string }[]) =>
+  seedStorage(page, MY_BUILDS_STORAGE_KEY, { version: 1, builds: builds.map((build, i) => stored(build.id, FORM_NAMES[i], build.editSecret)) })
+
+async function freshPage(browser: Browser, baseURL: string | undefined): Promise<{ page: Page; close: () => Promise<void> }> {
+  const context = await browser.newContext({ baseURL, extraHTTPHeaders: { 'x-forwarded-for': uniqueClient('aoe4-build-sets-fresh') } })
+  return { page: await context.newPage(), close: () => context.close() }
+}
+
+async function fillNewSet(page: Page, name: string, builds: { id: string }[]) {
+  await newSetButton(page).click()
+  await setFormBox(page).waitFor()
+  await setName(page).fill(name)
+  for (const [i, build] of builds.entries()) await setSlot(page, i + 1).selectOption(build.id)
+}
+
+async function createdSet(page: Page, action: () => Promise<unknown>): Promise<{ id: string; editSecret: string; revision: number; updatedAt: string }> {
+  const responded = page.waitForResponse((r) => isSetPost(r.request()))
+  await action()
+  const response = await responded
+  expect(response.status(), await response.text()).toBe(201)
+  return response.json()
+}
+
+async function openMineSet(page: Page, request: APIRequestContext, client: string, count = 2) {
+  const builds = await savedBuilds(request, client)
+  const set = await createSetAs(request, builds.slice(0, count).map((build) => build.id), client)
+  await seedMyBuilds(page, builds)
+  await seedMySets(page, [stored(set.id, FIXTURE_SET_NAME, set.editSecret)])
+  await openBuildSetLink(page, set.id)
+  await editSetButton(page).waitFor()
+  return { builds, set }
+}
+
+async function openWithMyBuilds(page: Page, request: APIRequestContext, client: string) {
+  const builds = await savedBuilds(request, client)
+  await seedMyBuilds(page, builds)
+  await openPage(page)
+  return builds
+}
+
+async function renameSet(page: Page, name: string): Promise<void> {
+  await editSetButton(page).click()
+  await setName(page).fill(name)
+  await setSave(page).click()
+}
+
+test.describe('New set', () => {
+  test('Save needs a name and slot 1, disables a pick in the other slots, creates the set and opens it', async ({ page, browser, baseURL, request, client }) => {
+    const builds = await openWithMyBuilds(page, request, client)
+    await expect(newSetButton(page)).toBeVisible()
+    await newSetButton(page).click()
+    await expect(setName(page)).toBeFocused()
+    await expect(setSave(page)).toBeDisabled()
+
+    await setName(page).fill('Rush vs boom')
+    await expect(setSave(page)).toBeDisabled()
+    await setSlot(page, 1).selectOption(builds[0].id)
+    await expect(setSave(page)).toBeEnabled()
+    await setName(page).fill('   ')
+    await expect(setSave(page)).toBeDisabled()
+    await setName(page).fill('  Rush vs boom  ')
+    await expect(setSave(page)).toBeEnabled()
+
+    await expect(setSlot(page, 2).locator(`option[value="${builds[0].id}"]`)).toBeDisabled()
+    await expect(setSlot(page, 2).locator(`option[value="${builds[1].id}"]`)).toBeEnabled()
+    await expect(setSlot(page, 1).locator(`option[value="${builds[0].id}"]`)).toBeEnabled()
+    await setSlot(page, 2).selectOption(builds[1].id)
+    await expect(setSlot(page, 1).locator(`option[value="${builds[1].id}"]`)).toBeDisabled()
+
+    const created = await createdSet(page, () => setSave(page).click())
+    await expect(setFormBox(page)).toHaveCount(0)
+    await expect(groupOptions(page, 'Build sets')).toHaveText(['Rush vs boom'])
+    await expect(checkedOption(page)).toHaveText('Rush vs boom')
+    await expectSetUrl(page, created.id)
+    const pickerLabels = [`1. ${FORM_NAMES[0]}`, `2. ${FORM_NAMES[1]}`]
+    await expect(page.getByTestId('set-member')).toHaveText(pickerLabels)
+    const fresh = await freshPage(browser, baseURL)
+    try {
+      await openBuildSetLink(fresh.page, created.id)
+      await expect(checkedOption(fresh.page)).toHaveText('Rush vs boom (shared)')
+      await expect(fresh.page.getByTestId('set-member')).toHaveText(pickerLabels)
+    } finally {
+      await fresh.close()
+    }
+    expect(await storedSets(page)).toEqual({ version: 1, sets: [{ id: created.id, name: 'Rush vs boom', editSecret: created.editSecret, revision: 1, updatedAt: created.updatedAt }] })
+  })
+
+  test('with the active member edited it asks to discard before any request: cancel sends no POST and keeps the form, accept creates the set', async ({ page, request, client }) => {
+    const builds = await openWithMyBuilds(page, request, client)
+    const posts = seen(page, 'request', isSetPost)
+    await waitForRun(page, () => textarea(page).fill(EDITED_COPY_TEXT))
+    await fillNewSet(page, 'Kept set', builds.slice(0, 1))
+
+    const cancelled = answerDialog(page, false)
+    await setSave(page).click()
+    await expect.poll(() => cancelled).toEqual([`Discard your edits to "${DEFAULT.name}"?`])
+    await page.waitForTimeout(500)
+    expect(posts).toHaveLength(0)
+    expect(await formValues(page)).toEqual(['Kept set', builds[0].id, '', ''])
+
+    answerDialog(page, true)
+    const created = await createdSet(page, () => setSave(page).click())
+    expect(posts).toHaveLength(1)
+    await expectSetUrl(page, created.id)
+    await expect(setFormBox(page)).toHaveCount(0)
+  })
+
+  test('a held create disables Save and a second activation sends no second POST', async ({ page, request, client }) => {
+    const builds = await openWithMyBuilds(page, request, client)
+    const posts = seen(page, 'request', isSetPost)
+    const release = await holdRequests(page, BUILD_SETS_PATH, 'POST')
+    await fillNewSet(page, 'Held set', builds.slice(0, 1))
+    await setSave(page).click()
+    await expect.poll(() => posts.length).toBe(1)
+    await expect(setSave(page)).toBeDisabled()
+
+    await setName(page).press('Enter')
+    await page.waitForTimeout(500)
+    expect(posts).toHaveLength(1)
+    const responded = page.waitForResponse((r) => isSetPost(r.request()))
+    release()
+    expect((await responded).status()).toBe(201)
+    await expect(setFormBox(page)).toHaveCount(0)
+  })
+
+  for (const status of [429, 400]) {
+    test(`a create refused with ${status} keeps the form and its input, shows a message, adds nothing, and leaves Save enabled`, async ({ page, request, client }) => {
+      const builds = await openWithMyBuilds(page, request, client)
+      await page.route(`**${BUILD_SETS_PATH}`, (route) => (route.request().method() === 'POST' ? reply(status, { error: 'stubbed' }, { 'Retry-After': '60' })(route) : route.fallback()))
+      await fillNewSet(page, 'Refused set', builds.slice(0, 2))
+      await setSave(page).click()
+
+      await expect(setError(page)).toHaveText(/\S/)
+      await expect(setFormBox(page)).toBeVisible()
+      expect(await formValues(page)).toEqual(['Refused set', builds[0].id, builds[1].id, ''])
+      await expect(setSave(page)).toBeEnabled()
+      await expect(groupOptions(page, 'Build sets')).toHaveCount(0)
+      expect(await rawSets(page)).toBeNull()
+    })
+  }
+
+  test('with storage writes blocked the set is still created and opened, the save panel says the edit key was not stored, and Edit set works', async ({ page, request, client }) => {
+    const source = await createSetFixture(request, MEMBERS.slice(0, 2), client)
+    await blockStorageWrites(page)
+    await openBuildSetLink(page, source.setId)
+    const created = await createdSet(page, async () => {
+      await newSetButton(page).click()
+      await setName(page).fill('Unstored set')
+      await setSlot(page, 1).selectOption(source.memberIds[0])
+      await setSave(page).click()
+    })
+
+    await expectSetUrl(page, created.id)
+    await expect(checkedOption(page)).toHaveText('Unstored set')
+    await expect(page.getByTestId('save-panel').getByTestId('my-sets-unavailable')).toContainText('could not store the edit key')
+    await expect(page.getByTestId('save-row').getByTestId('my-sets-unavailable')).toHaveCount(0)
+    await expect(editSetButton(page)).toBeVisible()
+
+    const responded = page.waitForResponse((r) => isSetPut(r.request()))
+    await renameSet(page, 'Renamed unstored')
+    expect((await responded).status()).toBe(200)
+    await expect(checkedOption(page)).toHaveText('Renamed unstored')
+  })
+
+  test('with only templates, then only a ?b= link, in the library it says there is no build to offer and Save stays disabled', async ({ page, request, client }) => {
+    await openPage(page)
+    await newSetButton(page).click()
+    await setName(page).fill('No builds')
+    await expect(page.getByTestId('set-form-empty')).toBeVisible()
+    await expect(setSave(page)).toBeDisabled()
+
+    const linked = await postBuild(request, saveBody('Linked build'), client)
+    await openSavedBuild(page, (await linked.json()).id)
+    await newSetButton(page).click()
+    await setName(page).fill('No builds')
+    await expect(page.getByTestId('set-form-empty')).toBeVisible()
+    await expect(setSave(page)).toBeDisabled()
+  })
+
+  test('a set created but failing to open shows the set failure message and stays in My sets and under Build sets', async ({ page, request, client }) => {
+    const builds = await openWithMyBuilds(page, request, client)
+    await page.route(
+      (url) => url.pathname.startsWith(`${BUILD_SETS_PATH}/`),
+      (route) => (route.request().method() === 'GET' ? reply(500)(route) : route.fallback()),
+    )
+    const created = await createdSet(page, async () => {
+      await fillNewSet(page, 'Unopened set', builds.slice(0, 1))
+      await setSave(page).click()
+    })
+
+    await expect(loadError(page)).toHaveText('That build set could not be loaded. The current build is unchanged.')
+    await expect(groupOptions(page, 'Build sets')).toHaveText(['Unopened set'])
+    expect((await storedSets(page)).sets.map((set: { id: string }) => set.id)).toEqual([created.id])
+  })
+})
+
+test.describe('Edit set shown', () => {
+  test('only for an open set that is mine: not unopened, not by link in a fresh context; new-set shows in every state', async ({ page, browser, baseURL, request, client }) => {
+    const { set } = await openMineSet(page, request, client)
+    await expect(newSetButton(page)).toBeVisible()
+
+    const fresh = await freshPage(browser, baseURL)
+    try {
+      await openBuildSetLink(fresh.page, set.id)
+      await fresh.page.getByTestId('set-member-picker').waitFor()
+      await expect(editSetButton(fresh.page)).toHaveCount(0)
+      await expect(newSetButton(fresh.page)).toBeVisible()
+    } finally {
+      await fresh.close()
+    }
+
+    await waitForRun(page, () => select(page).selectOption(`template:${listBuilds()[1].name}`))
+    await expect(editSetButton(page)).toHaveCount(0)
+    await expect(newSetButton(page)).toBeVisible()
+    await select(page).selectOption(`set:${set.id}`)
+    await expect(editSetButton(page)).toBeVisible()
+  })
+
+  for (const refusal of [
+    { status: 403, label: 'a secret the server does not match', stub: false },
+    { status: 401, label: 'a stubbed 401', stub: true },
+  ]) {
+    test(`a write refused with ${refusal.status} (${refusal.label}) closes the form, shows a message, removes Edit set, marks the set shared and leaves My sets unchanged`, async ({ page, request, client }) => {
+      const builds = await savedBuilds(request, client)
+      const set = await createSetAs(request, builds.slice(0, 2).map((build) => build.id), client)
+      await seedMySets(page, [stored(set.id, FIXTURE_SET_NAME, refusal.stub ? set.editSecret : 'e'.repeat(43))])
+      if (refusal.stub) await page.route(`**${buildSetUrl(set.id)}`, (route) => (route.request().method() === 'PUT' ? reply(401)(route) : route.fallback()))
+      await openBuildSetLink(page, set.id)
+      const before = await rawSets(page)
+
+      await renameSet(page, 'Refused rename')
+      await expect(setFormBox(page)).toHaveCount(0)
+      await expect(setError(page)).toHaveText(/\S/)
+      await expect(editSetButton(page)).toHaveCount(0)
+      await expect(newSetButton(page)).toBeVisible()
+      await expect(checkedOption(page)).toHaveText(`${FIXTURE_SET_NAME} (shared)`)
+      expect(await rawSets(page)).toBe(before)
+    })
+  }
+})
+
+test.describe('Edit set', () => {
+  test('a rename prefills the name and members, sends a PUT with the secret and revision, renames the entry and storage, reopens nothing and keeps the edit, and a second rename works', async ({ page, browser, baseURL, request, client }) => {
+    const { builds, set } = await openMineSet(page, request, client)
+    await waitForRun(page, () => textarea(page).fill(EDITED_COPY_TEXT))
+    const puts = seen(page, 'request', isSetPut)
+    const memberGets = seen(page, 'request', isNamedGet)
+    const posts = seen(page, 'request', isSimulatePost)
+    const [gets, runs] = [memberGets.length, posts.length]
+
+    await editSetButton(page).click()
+    await expect(setName(page)).toHaveValue(FIXTURE_SET_NAME)
+    await expect(setSlot(page, 1)).toHaveValue(builds[0].id)
+    await expect(setSlot(page, 2)).toHaveValue(builds[1].id)
+    await expect(setSlot(page, 3)).toHaveValue('')
+    await setName(page).fill('Renamed set')
+    const responded = page.waitForResponse((r) => isSetPut(r.request()))
+    await setSave(page).click()
+    const first = await (await responded).json()
+    await expect(setFormBox(page)).toHaveCount(0)
+
+    expect(puts[0].headers()['authorization']).toBe(`Bearer ${set.editSecret}`)
+    expect(puts[0].headers()['if-match']).toBe(revisionEtag(1))
+    await page.waitForTimeout(AUTO_RUN_DEBOUNCE_MS + 500)
+    expect([memberGets.length, posts.length]).toEqual([gets, runs])
+    await expect(checkedOption(page)).toHaveText('Renamed set (edited)')
+    await expect(textarea(page)).toHaveValue(EDITED_COPY_TEXT)
+    expect((await storedSets(page)).sets).toEqual([{ id: set.id, name: 'Renamed set', editSecret: set.editSecret, revision: first.revision, updatedAt: first.updatedAt }])
+
+    await renameSet(page, 'Renamed twice')
+    await expect(checkedOption(page)).toHaveText('Renamed twice (edited)')
+    const fresh = await freshPage(browser, baseURL)
+    try {
+      await openBuildSetLink(fresh.page, set.id)
+      await expect(checkedOption(fresh.page)).toHaveText('Renamed twice (shared)')
+    } finally {
+      await fresh.close()
+    }
+  })
+
+  for (const change of [
+    { label: 'replacing a member', start: 2, activate: 2, picks: [2, 1, null], names: [2, 1], active: 2 },
+    { label: 'removing a member', start: 3, activate: 2, picks: [0, null, 2], names: [0, 2], active: 1 },
+    { label: 'adding a member', start: 2, activate: 1, picks: [0, 1, 2], names: [0, 1, 2], active: 1 },
+  ]) {
+    test(`${change.label} saves, reopens the set with the new members, keeps ?s= and the right active member`, async ({ page, request, client }) => {
+      const { builds, set } = await openMineSet(page, request, client, change.start)
+      await member(page, change.activate).click()
+      await activeMember(page, change.activate).waitFor()
+
+      await editSetButton(page).click()
+      for (const [i, pick] of change.picks.entries()) await setSlot(page, i + 1).selectOption(pick === null ? '' : builds[pick].id)
+      await setSave(page).click()
+
+      const labels = change.names.map((index, i) => `${i + 1}. ${FORM_NAMES[index]}`)
+      await expect(page.getByTestId('set-member')).toHaveText(labels)
+      await expect(member(page, change.active)).toHaveAttribute('aria-pressed', 'true')
+      await expect(setFormBox(page)).toHaveCount(0)
+      await expectSetUrl(page, set.id)
+    })
+  }
+
+  test('a member change with the active member edited asks to discard before the PUT: cancel sends none, accept saves', async ({ page, request, client }) => {
+    const { builds } = await openMineSet(page, request, client)
+    await waitForRun(page, () => textarea(page).fill(EDITED_COPY_TEXT))
+    const puts = seen(page, 'request', isSetPut)
+    await editSetButton(page).click()
+    await setSlot(page, 2).selectOption(builds[2].id)
+
+    const cancelled = answerDialog(page, false)
+    await setSave(page).click()
+    await expect.poll(() => cancelled).toEqual([`Discard your edits to "${FORM_NAMES[0]}"?`])
+    await page.waitForTimeout(500)
+    expect(puts).toHaveLength(0)
+    await expect(setFormBox(page)).toBeVisible()
+
+    answerDialog(page, true)
+    await setSave(page).click()
+    await expect(page.getByTestId('set-member')).toHaveText([`1. ${FORM_NAMES[0]}`, `2. ${FORM_NAMES[2]}`])
+  })
+
+  test('a member that failed to load is offered as an unavailable build in its slot and a rename keeps it in members', async ({ page, request, client }) => {
+    const first = await createNamedFixture(request, MEMBERS[0], client)
+    const set = await createSetAs(request, [first.id, MISSING_ID], client)
+    await seedMySets(page, [stored(set.id, FIXTURE_SET_NAME, set.editSecret)])
+    await openBuildSetLink(page, set.id)
+    await editSetButton(page).click()
+    await expect(setSlot(page, 2)).toHaveValue(MISSING_ID)
+    await expect(setSlot(page, 2).locator('option:checked')).toHaveText('Unavailable build')
+
+    const responded = page.waitForResponse((r) => isSetPut(r.request()))
+    await setName(page).fill('Kept member')
+    await setSave(page).click()
+    expect((await responded).status()).toBe(200)
+    const body = await (await request.get(buildSetUrl(set.id))).json()
+    expect({ name: body.name, members: body.members }).toEqual({ name: 'Kept member', members: [first.id, MISSING_ID] })
+  })
+})
+
+test.describe('Edit set conflict', () => {
+  async function conflicted(page: Page, request: APIRequestContext, client: string) {
+    const { builds, set } = await openMineSet(page, request, client)
+    const other = await createSetAs(request, [builds[2].id], client, 'Second set')
+    await seedMySets(page, [stored(set.id, FIXTURE_SET_NAME, set.editSecret), stored(other.id, 'Second set', other.editSecret)])
+    await openBuildSetLink(page, set.id)
+    await putBuildSet(
+      request,
+      set.id,
+      { name: 'Changed elsewhere', members: [builds[1].id, builds[0].id] },
+      { Authorization: `Bearer ${set.editSecret}`, 'If-Match': revisionEtag(1) },
+    )
+    await renameSet(page, 'Local edit')
+    return { set, other }
+  }
+
+  test('a 412 shows the message, closes the form, reloads the changed set, stores its name and revision, and the next save succeeds', async ({ page, request, client }) => {
+    const { set } = await conflicted(page, request, client)
+
+    await expect(setError(page)).toHaveText(SET_ERROR_412)
+    await expect(setFormBox(page)).toHaveCount(0)
+    await expect(checkedOption(page)).toHaveText('Changed elsewhere')
+    await expect(page.getByTestId('set-member')).toHaveText([`1. ${FORM_NAMES[1]}`, `2. ${FORM_NAMES[0]}`])
+    expect((await storedSets(page)).sets[0]).toMatchObject({ id: set.id, name: 'Changed elsewhere', revision: 2 })
+
+    const responded = page.waitForResponse((r) => isSetPut(r.request()))
+    await renameSet(page, 'Local edit again')
+    expect((await responded).status()).toBe(200)
+  })
+
+  for (const trigger of [
+    { label: 'the next set form open', act: (page: Page) => newSetButton(page).click() },
+    { label: 'a member switch', act: (page: Page) => member(page, 2).click() },
+    { label: 'a set choice', act: (page: Page, other: string) => select(page).selectOption(`set:${other}`) },
+    { label: 'a set close', act: (page: Page) => select(page).selectOption(`template:${listBuilds()[1].name}`) },
+  ]) {
+    test(`the 412 message goes away on ${trigger.label}`, async ({ page, request, client }) => {
+      const { other } = await conflicted(page, request, client)
+      await expect(setError(page)).toHaveText(SET_ERROR_412)
+
+      await trigger.act(page, other.id)
+      await expect(setError(page)).toHaveCount(0)
+    })
+  }
+})
+
+test.describe('set form keyboard', () => {
+  test('Enter in the name submits only when Save is enabled', async ({ page, request, client }) => {
+    const builds = await openWithMyBuilds(page, request, client)
+    const posts = seen(page, 'request', isSetPost)
+
+    await newSetButton(page).click()
+    await setName(page).fill('Enter set')
+    await expect(setSave(page)).toBeDisabled()
+    await setName(page).press('Enter')
+    await page.waitForTimeout(500)
+    expect(posts).toHaveLength(0)
+
+    await setSlot(page, 1).selectOption(builds[0].id)
+    const created = await createdSet(page, () => setName(page).press('Enter'))
+    await expectSetUrl(page, created.id)
+    expect(posts).toHaveLength(1)
+  })
+
+  for (const { kind, target } of [
+    { kind: 'new', target: 'name' },
+    { kind: 'new', target: 'a member select' },
+    { kind: 'edit', target: 'name' },
+    { kind: 'edit', target: 'a member select' },
+  ] as const) {
+    test(`Escape in the ${target} closes the ${kind} form and focuses ${kind}-set`, async ({ page, request, client }) => {
+      await openMineSet(page, request, client)
+      const opener = kind === 'new' ? newSetButton(page) : editSetButton(page)
+      await opener.click()
+      await setFormBox(page).waitFor()
+      await (target === 'name' ? setName(page) : setSlot(page, 2)).focus()
+      await page.keyboard.press('Escape')
+
+      await expect(setFormBox(page)).toHaveCount(0)
+      await expect(opener).toBeFocused()
+    })
+  }
+
+  test('Tab from the name reaches member 1, 2, 3, Save and Cancel in that order', async ({ page, request, client }) => {
+    await openMineSet(page, request, client)
+    await editSetButton(page).click()
+    await setName(page).focus()
+    const order: (string | null)[] = []
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab')
+      order.push(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.testid ?? null))
+    }
+    expect(order).toEqual(['set-member-1', 'set-member-2', 'set-member-3', 'set-save', 'set-cancel'])
+  })
+})
+
+test.describe('set form layout and interplay', () => {
+  test('at 1200 px with a set open and Edit set shown the run bar content stays within its viewport share and the save row does not wrap; with the form open the capped bar still holds', async ({ page, request, client }) => {
+    await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
+    await openMineSet(page, request, client, 3)
+    const measure = () =>
+      page.evaluate(() => {
+        const bar = document.querySelector('[data-testid="run-bar"]')!
+        const rowButtons = [...document.querySelectorAll('[data-testid="save-row"] > button')].map((b) => b.getBoundingClientRect())
+        const row = document.querySelector('[data-testid="save-row"]')!.getBoundingClientRect()
+        const setButtons = [...document.querySelectorAll('[data-testid="new-set"], [data-testid="edit-set"]')].map((b) => b.getBoundingClientRect())
+        return {
+          contentShare: bar.scrollHeight / window.innerHeight <= 0.4,
+          barShare: bar.getBoundingClientRect().height / window.innerHeight <= 0.4,
+          saveRowOneLine: row.height <= Math.max(...rowButtons.map((b) => b.height)) + 2,
+          setButtonsOneLine: setButtons.length === 2 && Math.abs(setButtons[0].top - setButtons[1].top) < 2,
+        }
+      })
+
+    await expect.poll(measure).toEqual({ contentShare: true, barShare: true, saveRowOneLine: true, setButtonsOneLine: true })
+    await editSetButton(page).click()
+    await setFormBox(page).waitFor()
+    await expect.poll(async () => ({ ...(await measure()), contentShare: true })).toEqual({ contentShare: true, barShare: true, saveRowOneLine: true, setButtonsOneLine: true })
+  })
+
+  test('opening one set form closes the other', async ({ page, request, client }) => {
+    await openMineSet(page, request, client)
+    await newSetButton(page).click()
+    await expect(setFormBox(page)).toHaveAttribute('aria-label', 'New set')
+    await editSetButton(page).click()
+    await expect(setFormBox(page)).toHaveAttribute('aria-label', 'Edit set')
+    await newSetButton(page).click()
+    await expect(setFormBox(page)).toHaveAttribute('aria-label', 'New set')
+  })
+
+  for (const name of ['copy', 'rename'] as const) {
+    test(`an open Save as ${name === 'copy' ? 'copy' : 'Rename'} form stays open when a set form opens`, async ({ page, request, client }) => {
+      const builds = await openWithMyBuilds(page, request, client)
+      if (name === 'rename') {
+        await waitForRun(page, () => select(page).selectOption(`named:${builds[0].id}`))
+        await page.getByTestId('rename-build').click()
+      } else {
+        await copyButton(page).click()
+      }
+      const nameForm = name === 'copy' ? copyForm(page) : page.getByTestId('rename-form')
+      await nameForm.waitFor()
+      await newSetButton(page).click()
+      await expect(nameForm).toBeVisible()
+    })
+  }
+
+  test('an open New set form closes when another entry is chosen', async ({ page, request, client }) => {
+    await openMineSet(page, request, client)
+    await newSetButton(page).click()
+    await setFormBox(page).waitFor()
+    await waitForRun(page, () => select(page).selectOption(`template:${listBuilds()[1].name}`))
+    await expect(setFormBox(page)).toHaveCount(0)
+  })
+
+  test('an open Edit set form closes when the active member is switched', async ({ page, request, client }) => {
+    await openMineSet(page, request, client)
+    await editSetButton(page).click()
+    await setFormBox(page).waitFor()
+    await member(page, 2).click()
+    await expect(setFormBox(page)).toHaveCount(0)
+  })
+
+  test('new-set and edit-set are disabled while a set load is in flight and enabled after', async ({ page, request, client }) => {
+    const builds = await savedBuilds(request, client)
+    const set = await createSetAs(request, builds.slice(0, 2).map((build) => build.id), client)
+    const other = await createSetAs(request, [builds[2].id], client, 'Second set')
+    await seedMySets(page, [stored(set.id, FIXTURE_SET_NAME, set.editSecret), stored(other.id, 'Second set', other.editSecret)])
+    await openBuildSetLink(page, other.id)
+    await expect(editSetButton(page)).toBeEnabled()
+    const release = await holdRequests(page, buildSetUrl(set.id), 'GET')
+    await select(page).selectOption(`set:${set.id}`)
+    await expect(newSetButton(page)).toBeDisabled()
+    await expect(editSetButton(page)).toBeDisabled()
+    await release()
+    await expect(newSetButton(page)).toBeEnabled()
+    await expect(editSetButton(page)).toBeEnabled()
+  })
+})
+
+test.describe('leaving while a set save is held', () => {
+  for (const kind of ['create', 'edit'] as const) {
+    test(`a held ${kind} disables new-set, edit-set, the select and the picker, and leaving aborts the request`, async ({ page, request, client }) => {
+      const failed = seen(page, 'requestfailed', kind === 'create' ? isSetPost : isSetPut)
+      const { builds, set } = await openMineSet(page, request, client)
+      let release: () => void
+      if (kind === 'create') {
+        release = await holdRequests(page, BUILD_SETS_PATH, 'POST')
+        await fillNewSet(page, 'Left set', builds.slice(0, 1))
+      } else {
+        release = await holdRequests(page, buildSetUrl(set.id), 'PUT')
+        await editSetButton(page).click()
+        await setName(page).fill('Left rename')
+      }
+      await setSave(page).click()
+
+      await expect(select(page)).toBeDisabled()
+      await expect(newSetButton(page)).toBeDisabled()
+      await expect(editSetButton(page)).toBeDisabled()
+      await expect(member(page, 1)).toBeDisabled()
+      await expect(member(page, 2)).toBeDisabled()
+
+      await page.locator('a[href="/"]').first().click()
+      await page.waitForURL(/\/$/)
+      release()
+      await page.waitForTimeout(1000)
+      expect(failed).toHaveLength(1)
+    })
+  }
 })
