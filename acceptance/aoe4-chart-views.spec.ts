@@ -9,7 +9,6 @@ const HOVER_FRACTION = 0.15
 // The tooltip rounds to one decimal.
 const TOLERANCE = 0.05
 const PLAIN_PASTE = 'start 4 sheep 2 wood -> sheep'
-const SHEEP_ONLY_PASTE = 'start 6 sheep -> sheep'
 const BARRACKS_PASTE = ['start 6 sheep -> sheep', '@1:00 build barracks with 1 from sheep'].join('\n')
 const THREE_BUILDINGS_PASTE = ['start 6 sheep -> sheep', 'move 4 sheep to wood', '@2:00 build dock with 1 from sheep', '@2:00 build barracks with 1 from sheep'].join('\n')
 const DEFAULT_Y_LABELS: Record<string, string> = {
@@ -82,11 +81,7 @@ function expectOneOf(value: number, expected: number[]) {
   expect(expected.some((e) => Math.abs(e - value) <= TOLERANCE)).toBe(true)
 }
 
-const RATE_FOOD_PATHS = { current: 'path[data-series="food"]', pinned: 'path[data-series="pinned:food"]' }
-const foodPathData = async (page: Page) => {
-  const { current, pinned } = await readLayout(chart(page, RATES), RATE_FOOD_PATHS)
-  return { current: current[0]?.d, pinned: pinned[0]?.d }
-}
+const foodPathData = async (page: Page) => (await readLayout(chart(page, RATES), { food: 'path[data-series="food"]' })).food[0]?.d
 
 test.describe('AoE4 chart view toggles', () => {
   test('Gather rates starts as Rate; Villagers shows the gatherers at the hovered sample and Rate restores the rates', async ({ page }) => {
@@ -209,29 +204,6 @@ test.describe('AoE4 chart view toggles', () => {
     await expect.poll(gap).toBeGreaterThan(before)
   })
 
-  test('Buildings draws a pinned line at the same height as the current line with its key', async ({ page }) => {
-    await openPage(page)
-    await runOk(page, BARRACKS_PASTE)
-    await page.getByTestId('pin-run').click()
-    const second = await runOk(page, ['start 6 sheep -> sheep', '@1:10 build barracks with 1 from sheep'].join('\n'))
-    expect(second.productionBuildings.find((b) => b.baseId === 'barracks')?.counts.at(-1)).toBe(1)
-    await option(page, UNITS, 'buildings').click()
-
-    await expect(line(page, UNITS, 'pinned:barracks')).toHaveCount(1)
-    await expect(line(page, UNITS, 'pinned:capital-town-center')).toHaveCount(1)
-    await expect(async () => {
-      const [pinnedBarracks, barracks, pinnedTownCenter, townCenter] = await lineEndYs(page, UNITS, [
-        'pinned:barracks',
-        'barracks',
-        'pinned:capital-town-center',
-        'capital-town-center',
-      ])
-      expect(pinnedBarracks).toBe(barracks)
-      expect(pinnedTownCenter).toBe(townCenter)
-      expect(pinnedBarracks).not.toBe(pinnedTownCenter)
-    }).toPass()
-  })
-
   test('a toggle works while its chart is collapsed and the new view is shown on expand', async ({ page }) => {
     await openPage(page)
     const body = chart(page, RATES).getByTestId('chart-body')
@@ -273,25 +245,16 @@ test.describe('AoE4 chart view toggles', () => {
     await expectPressed(page, RATES, 'rate', 'villagers')
   })
 
-  test('with a pin, Villagers draws the pinned line from the pinned run and a hidden series stays hidden across the switch', async ({ page }) => {
+  test('a hidden series stays hidden across the Rate and Villagers switch', async ({ page }) => {
     await openPage(page)
-    const first = await runOk(page, PLAIN_PASTE)
-    await page.getByTestId('pin-run').click()
-    const second = await runOk(page, SHEEP_ONLY_PASTE)
-    expect(first.gatherers.food.some((n, i) => n !== second.gatherers.food[i])).toBe(true)
-
+    await runOk(page, PLAIN_PASTE)
     await expect(line(page, RATES, 'food')).toHaveCount(1)
-    await expect(line(page, RATES, 'pinned:food')).toHaveCount(1)
-    const ratePaths = await foodPathData(page)
+    const ratePath = await foodPathData(page)
 
     await option(page, RATES, 'villagers').click()
     await expect(yLabel(page, RATES)).toHaveText('Villagers')
     await expect(line(page, RATES, 'food')).toHaveCount(1)
-    await expect(line(page, RATES, 'pinned:food')).toHaveCount(1)
-    const { current, pinned } = await foodPathData(page)
-    expect(current).not.toEqual(pinned)
-    expect(current).not.toEqual(ratePaths.current)
-    expect(pinned).not.toEqual(ratePaths.pinned)
+    expect(await foodPathData(page)).not.toEqual(ratePath)
 
     const woodItem = chart(page, RATES).locator('[data-testid="chart-series-legend-item"][data-series="wood"]')
     await woodItem.click()
@@ -301,28 +264,8 @@ test.describe('AoE4 chart view toggles', () => {
       await expectPressed(page, RATES, view, view === 'rate' ? 'villagers' : 'rate')
       await expect(woodItem).toHaveAttribute('aria-pressed', 'false')
       await expect(line(page, RATES, 'wood')).toHaveCount(0)
-      await expect(line(page, RATES, 'pinned:wood')).toHaveCount(0)
       await expect(line(page, RATES, 'food')).toHaveCount(1)
     }
-  })
-
-  test('with a pin, Buildings draws a dashed line only for a building the current run lacks and both lines for a shared one', async ({ page }) => {
-    await openPage(page)
-    const first = await runOk(page, BARRACKS_PASTE)
-    await page.getByTestId('pin-run').click()
-    const second = await runOk(page, SHEEP_ONLY_PASTE)
-    const ids = (r: SimulationResult) => r.productionBuildings.map((b) => b.baseId)
-    expect(ids(first)).toContain('barracks')
-    expect(ids(second)).not.toContain('barracks')
-    const shared = ids(first).find((id) => ids(second).includes(id))!
-    expect(shared).toBeDefined()
-
-    await option(page, UNITS, 'buildings').click()
-    await expect(yLabel(page, UNITS)).toHaveText('Buildings')
-    await expect(line(page, UNITS, 'pinned:barracks')).toHaveCount(1)
-    await expect(line(page, UNITS, 'barracks')).toHaveCount(0)
-    await expect(line(page, UNITS, shared)).toHaveCount(1)
-    await expect(line(page, UNITS, `pinned:${shared}`)).toHaveCount(1)
   })
 
   for (const viewport of [MIN_SUPPORTED_VIEWPORT, WIDE_VIEWPORT]) {

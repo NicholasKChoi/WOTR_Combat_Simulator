@@ -518,12 +518,10 @@ test.describe('AoE4 chart marker labels after collapse', () => {
 test.describe('AoE4 chart layout with the build view', () => {
   test.use({ viewport: SPLIT_VIEWPORT })
 
-  test('after a reorder the step band and pinned lines show on expanded charts and not on a collapsed one', async ({ page }) => {
+  test('after a reorder the step band shows on expanded charts and not on a collapsed one', async ({ page }) => {
     await openPage(page)
     await showView(page, 'table')
-    await page.getByTestId('pin-run').click()
     const expanded: ChartId[] = [UNITS, RATES, FLOATING]
-    for (const id of expanded) await expect(chart(page, id).locator('path[data-series^="pinned:"]').first()).toBeAttached()
 
     await control(page, GATHERED, 'chart-collapse').click()
     await control(page, UNITS, 'chart-drag-handle').press('ArrowDown')
@@ -533,10 +531,7 @@ test.describe('AoE4 chart layout with the build view', () => {
     await expect(page.getByTestId('step-row').first()).toBeVisible()
 
     await page.getByTestId('step-row').nth(1).hover()
-    for (const id of expanded) {
-      await expect(chart(page, id).getByTestId('chart-step-band').first()).toBeVisible()
-      await expect(chart(page, id).locator('path[data-series^="pinned:"]').first()).toBeAttached()
-    }
+    for (const id of expanded) await expect(chart(page, id).getByTestId('chart-step-band').first()).toBeVisible()
     await expect(chart(page, GATHERED).getByTestId('chart-step-band')).toHaveCount(0)
   })
 })

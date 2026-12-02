@@ -1,5 +1,5 @@
 import { RESOURCE_KINDS, type ResourceKind, type SimulationResult } from '../../../lib/aoe4-build-order/model'
-import { type ChartSeries, type PinnedSeries, isLineHidden, valueAt } from './chart-rows'
+import { type ChartSeries, type RunPosition, type TimedSeries, isLineHidden, valueAt } from './chart-rows'
 import type { ChartTimeMark } from './chart-markers'
 import type { TimeWindow } from './chart-zoom'
 import type { GatherRatesView, UnitsProducedView } from './chart-view-toggle'
@@ -33,7 +33,7 @@ export interface PlacedUpgradeDot extends UpgradeDot {
 
 export function visibleUpgradeDots(
     dots: readonly UpgradeDot[],
-    run: PinnedSeries,
+    run: TimedSeries,
     shown: TimeWindow,
     hidden: ReadonlySet<string>,
 ): PlacedUpgradeDot[] {
@@ -42,6 +42,20 @@ export function visibleUpgradeDots(
         if (!line || isLineHidden(hidden, dot.key) || dot.at < shown.from || dot.at > shown.to) return []
         return [{ ...dot, value: valueAt(run.times, line.values, dot.at) }]
     })
+}
+
+export interface DrawnUpgradeDot {
+    position: RunPosition
+    ring: boolean
+    dot: PlacedUpgradeDot
+}
+
+// Every other run's dots are rings and the active run's are filled. Draw order is bottom first: rings of higher positions,
+// then rings of lower positions, then the active run's filled dots.
+export function upgradeDotsInDrawOrder(runs: readonly { position: RunPosition; dots: readonly PlacedUpgradeDot[] }[], activePosition: RunPosition): DrawnUpgradeDot[] {
+    const drawn = (run: { position: RunPosition; dots: readonly PlacedUpgradeDot[] }, ring: boolean) => run.dots.map((dot) => ({ position: run.position, ring, dot }))
+    const rings = runs.filter((run) => run.position !== activePosition).sort((a, b) => b.position - a.position)
+    return [...rings.flatMap((run) => drawn(run, true)), ...runs.filter((run) => run.position === activePosition).flatMap((run) => drawn(run, false))]
 }
 
 export function upgradeTierName(upgradeId: string, unitId: string): string {

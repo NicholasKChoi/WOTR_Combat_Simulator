@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { SimulationResult } from '../../../lib/aoe4-build-order/model'
 import type { ChartMarker } from '../../../lib/aoe4-build-order/model'
-import { type PinnedSeries, toChartRows } from './chart-rows'
+import { type TimedSeries, toChartRows } from './chart-rows'
 import type { TimeWindow } from './chart-zoom'
 import { loadGameData } from '../../../lib/aoe4-build-order/data'
-import { type TierTextBounds, type TierTextDot, type TierTextSlot, boxesIntersect, buildingSeries, gatherRatesSeries, placeTierText, populationCapMark, populationSeries, resourceSeries, tierTextBox, tierTextSlots, unitLineSeries, unitUpgradeDots, unitsProducedSeries, upgradeTierName, visibleUpgradeDots, type UpgradeDot } from './result-series'
+import { type TierTextBounds, type TierTextDot, type TierTextSlot, boxesIntersect, buildingSeries, gatherRatesSeries, placeTierText, populationCapMark, populationSeries, resourceSeries, tierTextBox, tierTextSlots, unitLineSeries, unitUpgradeDots, unitsProducedSeries, upgradeDotsInDrawOrder, upgradeTierName, visibleUpgradeDots, type PlacedUpgradeDot, type UpgradeDot } from './result-series'
 
 function result(): SimulationResult {
     return {
@@ -52,7 +52,7 @@ describe('unitLineSeries', () => {
 
     it('aligns the summed values with times', () => {
         const input = result()
-        expect(toChartRows(input.times, unitLineSeries(input))).toEqual([
+        expect(toChartRows([{ position: 1, name: 'Run', times: input.times, series: unitLineSeries(input) }])).toEqual([
             { t: 0, spearman: 0 },
             { t: 5, spearman: 1 },
             { t: 10, spearman: 6 },
@@ -110,7 +110,7 @@ describe('unitUpgradeDots', () => {
 })
 
 describe('visibleUpgradeDots', () => {
-    const drawn: PinnedSeries = {
+    const drawn: TimedSeries = {
         times: [0, 4, 8],
         series: [
             { key: 'spearman', name: 'Spearman', values: [0, 2, 6] },
@@ -153,10 +153,36 @@ describe('visibleUpgradeDots', () => {
         expect(visibleUpgradeDots(dots, drawn, shown, none).map((d) => d.label)).toEqual(['from', 'to'])
     })
 
+    it('places a dot with the line values and times of the run it is given, not those of another run', () => {
+        const other: TimedSeries = { times: [0, 8], series: [{ key: 'spearman', name: 'Spearman', values: [0, 16] }] }
+        expect(visibleUpgradeDots([dot('spearman', 4)], drawn, whole, none).map((d) => d.value)).toEqual([2])
+        expect(visibleUpgradeDots([dot('spearman', 4)], other, whole, none).map((d) => d.value)).toEqual([8])
+    })
+
     it('puts a dot between samples on the interpolated line, not at the previous sample', () => {
         const [placed] = visibleUpgradeDots([dot('spearman', 6)], drawn, whole, none)
         expect(placed.value).toBe(4)
         expect(drawn.series[0].values).not.toContain(4)
+    })
+})
+
+describe('upgradeDotsInDrawOrder', () => {
+    const placed = (label: string): PlacedUpgradeDot => ({ key: 'spearman', label, at: 1, value: 1 })
+    const runDots = (position: 1 | 2 | 3, ...labels: string[]) => ({ position, dots: labels.map(placed) })
+    const order = (runs: ReturnType<typeof runDots>[], active: 1 | 2 | 3) => upgradeDotsInDrawOrder(runs, active).map((d) => `${d.ring ? 'ring' : 'dot'}${d.position}:${d.dot.label}`)
+
+    it('draws every ring before every filled dot, and among rings position 3 then 2 then 1', () => {
+        expect(order([runDots(1, 'a'), runDots(2, 'b'), runDots(3, 'c')], 2)).toEqual(['ring3:c', 'ring1:a', 'dot2:b'])
+        expect(order([runDots(1, 'a', 'a2'), runDots(3, 'c')], 3)).toEqual(['ring1:a', 'ring1:a2', 'dot3:c'])
+    })
+
+    it('puts rings of positions 1 and 3 below an active dot at 2 even when listed after it', () => {
+        expect(order([runDots(2, 'b'), runDots(3, 'c'), runDots(1, 'a')], 2)).toEqual(['ring3:c', 'ring1:a', 'dot2:b'])
+    })
+
+    it('makes the active run dots filled and all others rings, keeping a run dots in input order', () => {
+        const drawn = upgradeDotsInDrawOrder([runDots(1, 'x', 'y'), runDots(2, 'z')], 1)
+        expect(drawn.map((d) => [d.ring, d.dot.label])).toEqual([[true, 'z'], [false, 'x'], [false, 'y']])
     })
 })
 
@@ -306,14 +332,14 @@ describe('gatherRatesSeries', () => {
         expect(gatherRatesSeries('villagers', input).map((s) => s.values)).toEqual([[1, 1, 1], [2, 2, 2], [0, 1, 0], [0, 0, 0]])
     })
 
-    it('reads only the run it is given, so a pinned run keeps its own gatherers', () => {
-        const pinned: SimulationResult = { ...result(), gatherers: { ...input.gatherers, food: [4, 0, 3] } }
-        const rows = toChartRows(input.times, gatherRatesSeries('villagers', input), {
-            times: pinned.times,
-            series: gatherRatesSeries('villagers', pinned),
-        })
+    it('reads only the run it is given, so a second run keeps its own gatherers', () => {
+        const second: SimulationResult = { ...result(), gatherers: { ...input.gatherers, food: [4, 0, 3] } }
+        const rows = toChartRows([
+            { position: 1, name: 'One', times: input.times, series: gatherRatesSeries('villagers', input) },
+            { position: 2, name: 'Two', times: second.times, series: gatherRatesSeries('villagers', second) },
+        ])
         expect(rows.map((r) => r.food)).toEqual([1, 1, 1])
-        expect(rows.map((r) => r['pinned:food'])).toEqual([4, 0, 3])
+        expect(rows.map((r) => r['m2:food'])).toEqual([4, 0, 3])
     })
 })
 

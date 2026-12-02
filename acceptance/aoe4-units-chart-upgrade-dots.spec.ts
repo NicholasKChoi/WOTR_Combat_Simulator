@@ -9,11 +9,8 @@ const BUILD_LABEL = "ENG Knight/Longbow (King's Palace)"
 const PREFIXED_BUILD_LABEL = 'ENG Spear/Longbow into MAA/Crossbow'
 const UNITS = 'chart-units-produced'
 const LINE = 'longbowman'
-const PINNED_LINE = `pinned:${LINE}`
 const DOT = '[data-testid="chart-upgrade-dot"]'
-const PINNED_DOT = '[data-testid="chart-pinned-upgrade-dot"]'
 const TIER = '[data-testid="chart-upgrade-tier"]'
-const PINNED_TIER = '[data-testid="chart-pinned-upgrade-tier"]'
 const BOX_TOLERANCE_PX = 0.5
 // Closer to the plot's right edge than the "Veteran" text is wide, so the text cannot sit to the dot's right.
 const NEAR_RIGHT_EDGE_PX = 40
@@ -23,7 +20,6 @@ const MAA_ANCHOR = 'research steeled-arrow'
 const MAA_TIER_STEPS = 'research early-men-at-arms\nresearch men-at-arms'
 // The Knight/Longbow build runs 1200 s with its only longbowman upgrade near 838 s.
 const FULL_DURATION = 1200
-const SHORT_DURATION = 900
 const NEAR_FULL_DURATION = 1190
 const ON_LINE_PX = 1.5
 const WHITE = 'rgb(255, 255, 255)'
@@ -67,15 +63,6 @@ async function rerun(page: Page, durationSeconds: number): Promise<SimulationRes
   return result
 }
 
-async function loadPinned(page: Page): Promise<{ full: SimulationResult; short: SimulationResult }> {
-  const full = await load(page)
-  await page.getByTestId('pin-run').click()
-  const short = await rerun(page, SHORT_DURATION)
-  expect(upgradesOf(full).at(0)!.at, 'the short run ends past the first upgrade').toBeLessThan(SHORT_DURATION)
-  expect(upgradesOf(short).map((m) => m.at)).toEqual(upgradesOf(full).map((m) => m.at))
-  return { full, short }
-}
-
 interface DotReading {
   at: string | null
   label: string | null
@@ -115,7 +102,7 @@ function readDots(root: Locator, dotSelector: string, lineKey: string): Promise<
         }
         return best
       }
-      const all = [...el.querySelectorAll('[data-testid="chart-upgrade-dot"], [data-testid="chart-pinned-upgrade-dot"]')]
+      const all = [...el.querySelectorAll('[data-testid="chart-upgrade-dot"]')]
       return [...el.querySelectorAll(found.dotSelector)].map((dot) => {
         const style = getComputedStyle(dot)
         const cx = Number(dot.getAttribute('cx'))
@@ -153,11 +140,10 @@ async function expectOnLine(page: Page, selector: string, lineKey: string, count
 
 async function expectNoDots(page: Page) {
   await expect(dotsOf(page, DOT)).toHaveCount(0)
-  await expect(dotsOf(page, PINNED_DOT)).toHaveCount(0)
 }
 
 async function expectNoDotsElsewhere(page: Page) {
-  for (const id of CHART_IDS.filter((c) => c !== UNITS)) await expect(chart(page, id).locator(`${DOT}, ${PINNED_DOT}`)).toHaveCount(0)
+  for (const id of CHART_IDS.filter((c) => c !== UNITS)) await expect(chart(page, id).locator(DOT)).toHaveCount(0)
 }
 
 async function dragZoom(page: Page, from: number, to: number) {
@@ -241,10 +227,9 @@ test.describe('AoE4 Units chart unit lines and upgrade dots', () => {
       expect(dot.stroke).toBe(WHITE)
       expect(dot.r).toBe(4)
     }
-    await expect(dotsOf(page, PINNED_DOT)).toHaveCount(0)
   })
 
-  test('an upgrade between two samples where the line rises is drawn on the line for the current and the pinned run', async ({ page }) => {
+  test('an upgrade between two samples where the line rises is drawn on the line', async ({ page }) => {
     const base = await load(page)
     const text = await page.getByTestId('build-order-text').inputValue()
     expect(text).toContain(RISING_ANCHOR)
@@ -259,88 +244,42 @@ test.describe('AoE4 Units chart unit lines and upgrade dots', () => {
     expect(lineAt(after) - lineAt(after - 1), 'the line rises across the upgrade').toBeGreaterThanOrEqual(1)
     await expectOnLine(page, `${DOT}[data-series="${LINE}"]`, LINE, 1)
 
-    await page.getByTestId('pin-run').click()
     await rerun(page, NEAR_FULL_DURATION)
-    await expectOnLine(page, `${PINNED_DOT}[data-series="${PINNED_LINE}"]`, PINNED_LINE, 1)
     await expectOnLine(page, `${DOT}[data-series="${LINE}"]`, LINE, 1)
 
     const before = await rerun(page, Math.floor(upgrade.at / 5) * 5 - 20)
     expect(upgradesOf(before)).toHaveLength(0)
-    await expectOnLine(page, `${PINNED_DOT}[data-series="${PINNED_LINE}"]`, PINNED_LINE, 1)
     await expect(dotsOf(page, DOT)).toHaveCount(0)
   })
 
-  test('with a pin, each pinned upgrade is a dashed white ring on the pinned line and the current run draws only its own dots; unpinning removes them and a rerun recomputes both', async ({ page }) => {
-    const { full, short } = await loadPinned(page)
-    await expect(lineOf(page, PINNED_LINE)).toHaveCount(1)
-
-    const pinnedDots = await expectOnLine(page, `${PINNED_DOT}[data-series="${PINNED_LINE}"]`, PINNED_LINE, upgradesOf(full).length)
-    expect(pinnedDots.map((d) => Number(d.at))).toEqual(upgradesOf(full).map((m) => m.at))
-    expect(pinnedDots.map((d) => d.title)).toEqual(upgradesOf(full).map((m) => `${m.label} (pinned) ${formatMinSec(m.at)}`))
-    for (const dot of pinnedDots) {
-      expect(dot.fill).toBe(WHITE)
-      expect(dot.stroke).toBe(dot.lineStroke)
-      expect(dot.dash).not.toBe('none')
-      expect(dot.r).toBe(5)
-    }
-    await expectOnLine(page, `${DOT}[data-series="${LINE}"]`, LINE, upgradesOf(short).length)
-
-    await page.getByTestId('unpin-run').click()
-    await expect(lineOf(page, PINNED_LINE)).toHaveCount(0)
-    await expect(dotsOf(page, PINNED_DOT)).toHaveCount(0)
-    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(short).length)
-
-    await rerun(page, FULL_DURATION)
-    await page.getByTestId('pin-run').click()
-    await rerun(page, SHORT_DURATION)
-    await expect(dotsOf(page, PINNED_DOT)).toHaveCount(upgradesOf(full).length)
-    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(short).length)
-  })
-
-  test('a pinned run keeps its own upgrade dot while a current run that ends before the upgrade draws none', async ({ page }) => {
-    const { full } = await loadPinned(page)
-    const early = Math.floor(upgradesOf(full).at(0)!.at / 5) * 5 - 5
-    const result = await rerun(page, early)
-    expect(upgradesOf(result)).toHaveLength(0)
-
-    await expect(dotsOf(page, `${DOT}[data-series="${LINE}"]`)).toHaveCount(0)
-    await expect(dotsOf(page, `${PINNED_DOT}[data-series="${PINNED_LINE}"]`)).toHaveCount(upgradesOf(full).length)
-  })
-
-  test('hiding Longbowman in the series legend removes both kinds of dot and both lines, and showing it brings them back', async ({ page }) => {
-    const { full, short } = await loadPinned(page)
-    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(short).length)
-    await expect(dotsOf(page, PINNED_DOT)).toHaveCount(upgradesOf(full).length)
+  test('hiding Longbowman in the series legend removes its line and dots, and showing it brings them back', async ({ page }) => {
+    const result = await load(page)
+    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(result).length)
 
     await legendItem(page, LINE).click()
     await expect(legendItem(page, LINE)).toHaveAttribute('aria-pressed', 'false')
     await expect(lineOf(page, LINE)).toHaveCount(0)
-    await expect(lineOf(page, PINNED_LINE)).toHaveCount(0)
     await expect(dotsOf(page, `${DOT}[data-series="${LINE}"]`)).toHaveCount(0)
-    await expect(dotsOf(page, PINNED_DOT)).toHaveCount(0)
-    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(short).length - upgradesOf(short).length)
+    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(result).length - upgradesOf(result).length)
 
     await legendItem(page, LINE).click()
     await expect(lineOf(page, LINE)).toHaveCount(1)
-    await expect(lineOf(page, PINNED_LINE)).toHaveCount(1)
-    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(short).length)
-    await expect(dotsOf(page, PINNED_DOT)).toHaveCount(upgradesOf(full).length)
+    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(result).length)
   })
 
   test('hiding the unit-tier markers removes their vertical lines and leaves every dot drawn', async ({ page }) => {
-    const { full, short } = await loadPinned(page)
+    const result = await load(page)
     const tierLines = chart(page).locator('[data-testid="chart-marker"][data-kind="unit-tier"]')
-    await expect(tierLines).toHaveCount(upgradesOf(short).length)
+    await expect(tierLines).toHaveCount(upgradesOf(result).length)
 
     await markerItem(page, 'unit-tier').click()
     await expect(tierLines).toHaveCount(0)
-    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(short).length)
-    await expect(dotsOf(page, PINNED_DOT)).toHaveCount(upgradesOf(full).length)
+    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(result).length)
   })
 
   test('the Buildings view and the other charts draw no upgrade dots, and Units brings them back', async ({ page }) => {
-    const { short } = await loadPinned(page)
-    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(short).length)
+    const result = await load(page)
+    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(result).length)
     await expectNoDotsElsewhere(page)
 
     await viewOption(page, 'buildings').click()
@@ -349,11 +288,11 @@ test.describe('AoE4 Units chart unit lines and upgrade dots', () => {
     await expectNoDotsElsewhere(page)
 
     await viewOption(page, 'units').click()
-    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(short).length)
+    await expect(dotsOf(page, DOT)).toHaveCount(dotMarkers(result).length)
   })
 
-  test('a zoom window that excludes the upgrade drops its current and pinned dots, and a window that includes it brings them back', async ({ page }) => {
-    const { full } = await loadPinned(page)
+  test('a zoom window that excludes the upgrade drops its dots, and a window that includes it brings them back', async ({ page }) => {
+    const full = await load(page)
     const at = upgradesOf(full).at(0)!.at
 
     await dragZoom(page, 0.1, 0.4)
@@ -370,30 +309,8 @@ test.describe('AoE4 Units chart unit lines and upgrade dots', () => {
     expect(at, 'the upgrade lies inside the later window').toBeGreaterThanOrEqual(around.from)
     expect(at).toBeLessThanOrEqual(around.to)
     await expect(dotsOf(page, `${DOT}[data-series="${LINE}"]`)).toHaveCount(upgradesOf(full).length)
-    await expect(dotsOf(page, `${PINNED_DOT}[data-series="${PINNED_LINE}"]`)).toHaveCount(upgradesOf(full).length)
   })
 
-  test('with the same build pinned and shown again, a current and a pinned dot share each point with the pinned ring before it and larger', async ({ page }) => {
-    const full = await load(page)
-    await page.getByTestId('pin-run').click()
-    await rerun(page, NEAR_FULL_DURATION)
-    const count = upgradesOf(full).length
-
-    let both: { pinned: DotReading[]; current: DotReading[] } | undefined
-    await expect
-      .poll(async () => {
-        const pinned = await readDots(chart(page), `${PINNED_DOT}[data-series="${PINNED_LINE}"]`, PINNED_LINE)
-        const current = await readDots(chart(page), `${DOT}[data-series="${LINE}"]`, LINE)
-        both = { pinned, current }
-        return pinned.length === count && current.length === count && pinned.every((p, i) => Math.hypot(p.cx - current[i].cx, p.cy - current[i].cy) < 0.5)
-      })
-      .toBe(true)
-    both!.pinned.forEach((pinned, i) => {
-      const current = both!.current[i]
-      expect(pinned.order, 'the pinned dot precedes the current dot in the document').toBeLessThan(current.order)
-      expect(pinned.r).toBeGreaterThan(current.r)
-    })
-  })
 })
 
 interface Rect {
@@ -466,7 +383,7 @@ function tiersMatchDots(snapshot: TierSnapshot, count: number): boolean {
   return texts.every((t) => {
     const dot = dots.find((d) => d.series === t.series && d.label === t.label && d.at === t.at)
     const covers = dot !== undefined && dot.cx >= t.rect.left && dot.cx <= t.rect.right && dot.cy >= t.rect.top && dot.cy <= t.rect.bottom
-    return dot !== undefined && !covers && hasArea(t.rect) && insidePlot(t.rect, plot) && !t.hasLabelClass && t.text === upgradeTierName(t.label ?? '', (t.series ?? '').replace('pinned:', ''))
+    return dot !== undefined && !covers && hasArea(t.rect) && insidePlot(t.rect, plot) && !t.hasLabelClass && t.text === upgradeTierName(t.label ?? '', (t.series ?? ''))
   })
 }
 
@@ -483,7 +400,6 @@ async function expectTiers(page: Page, textSelector: string, dotSelector: string
 
 async function expectNoTiers(page: Page) {
   await expect(tiersOf(page, TIER)).toHaveCount(0)
-  await expect(tiersOf(page, PINNED_TIER)).toHaveCount(0)
 }
 
 test.describe('AoE4 Units chart upgrade dot tier texts', () => {
@@ -519,46 +435,18 @@ test.describe('AoE4 Units chart upgrade dot tier texts', () => {
       .toBe(true)
   })
 
-  test('with a pin, each ring shows a fainter tier text, and a ring and a dot at one point show texts that do not overlap', async ({ page }) => {
-    const { full } = await loadPinned(page)
-    const pinnedSnapshot = await expectTiers(page, PINNED_TIER, PINNED_DOT, upgradesOf(full).length)
-    const current = await readTiers(chart(page), TIER, DOT)
-    expect(current.texts.length).toBeGreaterThan(0)
-    for (const t of pinnedSnapshot.texts) {
-      expect(t.series).toBe(PINNED_LINE)
-      for (const c of current.texts) expect(t.opacity).toBeLessThan(c.opacity)
-    }
-    expect(current.texts.every((t) => t.opacity === 1)).toBe(true)
-
-    await rerun(page, NEAR_FULL_DURATION)
-    const count = upgradesOf(full).length
-    await expect
-      .poll(async () => {
-        const both = await readTiers(chart(page), `${PINNED_TIER}, ${TIER}[data-series="${LINE}"]`, `${PINNED_DOT}, ${DOT}[data-series="${LINE}"]`)
-        const pinnedOf = <T extends { series: string | null }>(list: T[], pinned: boolean) => list.filter((x) => (x.series?.startsWith('pinned:') ?? false) === pinned)
-        const [ringDots, lineDots, ringTexts, lineTexts] = [pinnedOf(both.dots, true), pinnedOf(both.dots, false), pinnedOf(both.texts, true), pinnedOf(both.texts, false)]
-        const sharing = ringDots.length === count && lineDots.length === count && ringDots.every((r, i) => Math.hypot(r.cx - lineDots[i].cx, r.cy - lineDots[i].cy) < BOX_TOLERANCE_PX)
-        return sharing && ringTexts.length === count && lineTexts.length === count && ringTexts.every((t, i) => !overlap(t.rect, lineTexts[i].rect))
-      })
-      .toBe(true)
-  })
-
   test('hiding the line, zooming past the upgrade, and the Buildings view remove the tier texts, and showing them again brings them back', async ({ page }) => {
-    const { full, short } = await loadPinned(page)
-    const current = dotMarkers(short).length
-    const pinned = upgradesOf(full).length
+    const result = await load(page)
+    const current = dotMarkers(result).length
     await expectTiers(page, TIER, DOT, current)
-    await expectTiers(page, PINNED_TIER, PINNED_DOT, pinned)
     await expectNoDotsElsewhere(page)
-    for (const id of CHART_IDS.filter((c) => c !== UNITS)) await expect(chart(page, id).locator(`${TIER}, ${PINNED_TIER}`)).toHaveCount(0)
+    for (const id of CHART_IDS.filter((c) => c !== UNITS)) await expect(chart(page, id).locator(TIER)).toHaveCount(0)
 
     await legendItem(page, LINE).click()
     await expect(tiersOf(page, `${TIER}[data-series="${LINE}"]`)).toHaveCount(0)
-    await expect(tiersOf(page, PINNED_TIER)).toHaveCount(0)
-    await expect(tiersOf(page, TIER)).toHaveCount(current - upgradesOf(short).length)
+    await expect(tiersOf(page, TIER)).toHaveCount(current - upgradesOf(result).length)
     await legendItem(page, LINE).click()
     await expectTiers(page, TIER, DOT, current)
-    await expectTiers(page, PINNED_TIER, PINNED_DOT, pinned)
 
     await dragZoom(page, 0.1, 0.4)
     await expect.poll(() => zoomWindow(page)).not.toBeNull()

@@ -38,6 +38,7 @@ import { loadNamedBuild } from '../../components/apps/aoe4-build-order/named-bui
 import { clearStoredPin, readStoredPin, writeStoredPin } from '../../components/apps/aoe4-build-order/pin-storage'
 import { ComparePanel } from '../../components/apps/aoe4-build-order/compare-panel'
 import { KEY_RESULTS_PANEL_ID } from '../../components/apps/aoe4-build-order/chart-layout'
+import type { ChartRun } from '../../components/apps/aoe4-build-order/chart-rows'
 import { Results } from '../../components/apps/aoe4-build-order/results'
 import { StepTable } from '../../components/apps/aoe4-build-order/step-table'
 import { mergeExternalEdit } from '../../components/apps/aoe4-build-order/step-table-model'
@@ -154,6 +155,8 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const settledRef = useRef(settled)
     const selectedRef = useRef(selected)
     const run: Run | null = shown === null ? null : { text: shown.text, durationSeconds: shown.durationSeconds, name: runName(entries, shown.text, shown.selected) }
+    const runLabel = run?.name ?? ''
+    const chartRuns = useMemo<ChartRun[] | null>(() => (result === null ? null : [{ position: 1, name: runLabel, result }]), [result, runLabel])
     const selectedEntry = entries.find((entry) => entry.key === selected)
     const edited = isEdited(selectedEntry, { text, duration })
     const editSecret = selectedEntry?.kind === 'mine' && selectedEntry.id !== null ? (secrets[selectedEntry.id] ?? null) : null
@@ -434,10 +437,10 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                                 collapsed={chartLayout.layout.collapsed.includes(KEY_RESULTS_PANEL_ID)}
                                 onToggleCollapsed={() => chartLayout.toggle(KEY_RESULTS_PANEL_ID)}
                             />
-                            {result !== null ? (
+                            {chartRuns !== null ? (
                                 <Results
-                                    result={result}
-                                    pinned={pin?.result ?? null}
+                                    runs={chartRuns}
+                                    activePosition={1}
                                     activeStep={activeStep}
                                     dimmed={stale}
                                     describedByStatus={statusDescribesResults(stale, status, true)}

@@ -2,12 +2,23 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ChartMarker } from '../../../lib/aoe4-build-order/model'
-import { SeriesChart, bandIn, timeMarkDrawn } from './line-chart'
+import type { RunPosition } from './chart-rows'
+import { type ChartRunData, SeriesChart, bandIn, timeMarkDrawn, timeMarksToDraw } from './line-chart'
 
-const render = (series: Parameters<typeof SeriesChart>[0]['series'], markers?: ChartMarker[], pinnedMarkers?: ChartMarker[]) =>
-    renderToString(
-        createElement(SeriesChart, { testId: 'chart-x', title: 'Units produced', yLabel: 'Units', times: [0, 5], series, markers, pinnedMarkers }),
-    )
+const runData = (position: RunPosition, series: ChartRunData['series'] = [{ key: 'a', name: 'A', values: [1, 2] }], markers: ChartMarker[] = [], timeMark: ChartRunData['timeMark'] = null): ChartRunData => ({
+    position,
+    name: `Build ${position}`,
+    times: [0, 5],
+    series,
+    markers,
+    upgradeDots: [],
+    timeMark,
+})
+
+const renderRuns = (runs: ChartRunData[], props: Partial<Parameters<typeof SeriesChart>[0]> = {}) =>
+    renderToString(createElement(SeriesChart, { testId: 'chart-x', title: 'Units produced', yLabel: 'Units', runs, activePosition: 1, ...props }))
+
+const render = (series: ChartRunData['series'], markers?: ChartMarker[]) => renderRuns([runData(1, series, markers)])
 
 describe('SeriesChart server render', () => {
     it('renders the wrapper and title with series', () => {
@@ -32,8 +43,8 @@ describe('chart controls', () => {
                 testId: 'chart-x',
                 title: 'Gather rates',
                 yLabel: 'Units',
-                times: [0, 5],
-                series,
+                runs: [runData(1, series)],
+                activePosition: 1,
                 headerControls: createElement('span', { 'data-testid': 'extra-control' }),
                 layout: layout && { ...controls, ...layout },
             }),
@@ -84,80 +95,82 @@ describe('chart controls', () => {
     })
 })
 
-describe('pinned legend with hidden marker kinds', () => {
-    const feudal: ChartMarker = { kind: 'age-up', label: 'Feudal', at: 2 }
-    const wheelbarrow: ChartMarker = { kind: 'economy', label: 'Wheelbarrow', at: 3 }
-    const renderView = (markers: ChartMarker[], hidden: ChartMarker['kind'][]) =>
-        renderToString(
-            createElement(SeriesChart, {
-                testId: 'chart-x',
-                title: 'Units produced',
-                yLabel: 'Units',
-                times: [0, 5],
-                series: [],
-                markers,
-                pinnedMarkers: [feudal],
-                markerView: { hidden: new Set(hidden), labelKind: null },
-            }),
-        )
+describe('run legend', () => {
+    const controls = { collapsed: true, dragging: false, reorderHelpId: 'help', onToggle: () => {}, onMoveKey: () => {}, onHandlePointerDown: () => {} }
+    const legendCount = (html: string) => html.match(/data-testid="chart-run-legend"/g)?.length ?? 0
+    const itemsOf = (html: string) => [...html.matchAll(/<span[^>]*data-testid="chart-run-legend-item"[^>]*>/g)].map((m) => [m[0].match(/data-run="([^"]+)"/)?.[1], m[0].match(/data-line-style="([^"]+)"/)?.[1]])
 
-    it.each([
-        ['nothing hidden', [feudal], [], true],
-        ['another kind hidden', [feudal], ['economy'], true],
-        ['age-up hidden with a current age-up marker', [feudal], ['age-up'], false],
-        ['age-up hidden with no current age-up marker', [wheelbarrow], ['age-up'], true],
-    ] as const)('%s', (_name, markers, hidden, shown) => {
-        expect(renderView([...markers], [...hidden]).includes('data-testid="chart-pinned-legend"')).toBe(shown)
+    it('renders one item per run after the series legend for two and for three runs', () => {
+        const two = renderRuns([runData(1), runData(2)])
+        expect(legendCount(two)).toBe(1)
+        expect(itemsOf(two)).toEqual([['1', 'solid'], ['2', 'dashed']])
+        expect(two.indexOf('data-testid="chart-series-legend"')).toBeLessThan(two.indexOf('data-testid="chart-run-legend"'))
+        expect(itemsOf(renderRuns([runData(1), runData(2), runData(3)]))).toEqual([['1', 'solid'], ['2', 'dashed'], ['3', 'dotted']])
+    })
+
+    it('keys the legend by position, so runs at positions 2 and 3 get dashed and dotted items', () => {
+        expect(itemsOf(renderRuns([runData(2), runData(3)]))).toEqual([['2', 'dashed'], ['3', 'dotted']])
+    })
+
+    it('renders none for one run, whatever its position, and none when the chart is collapsed', () => {
+        expect(legendCount(renderRuns([runData(1)]))).toBe(0)
+        expect(legendCount(renderRuns([runData(2)], { activePosition: 2 }))).toBe(0)
+        expect(legendCount(renderRuns([runData(1), runData(2)], { layout: controls }))).toBe(0)
+    })
+
+    it('renders no pinned legend', () => {
+        expect(renderRuns([runData(1), runData(2)])).not.toContain('chart-pinned-legend')
+    })
+
+    it('lists a key both runs have once in the series legend', () => {
+        expect(renderRuns([runData(1), runData(2)]).match(/data-testid="chart-series-legend-item"/g)).toHaveLength(1)
+    })
+
+    it('counts a run with no series only while its age-up marker is drawn', () => {
+        const feudal: ChartMarker = { kind: 'age-up', label: 'Feudal', at: 2 }
+        expect(legendCount(renderRuns([runData(1), runData(2, [], [feudal])]))).toBe(1)
+        expect(legendCount(renderRuns([runData(1), runData(2, [], [])]))).toBe(0)
+        expect(legendCount(renderRuns([runData(1, undefined, [feudal]), runData(2, [], [feudal])], { markerView: { hidden: new Set(['age-up']), labelKind: null } }))).toBe(0)
+    })
+
+    it('lists only the drawn runs', () => {
+        expect(itemsOf(renderRuns([runData(1), runData(2), runData(3, [], [])]))).toEqual([['1', 'solid'], ['2', 'dashed']])
     })
 
     it('draws no marker legend inside the chart', () => {
-        expect(render([], [feudal], [feudal])).not.toContain('chart-marker-legend')
+        expect(render([], [{ kind: 'age-up', label: 'Feudal', at: 2 }])).not.toContain('chart-marker-legend')
     })
 })
 
-describe('pinned legend', () => {
-    const renderPinned = (props: Partial<Parameters<typeof SeriesChart>[0]> = {}) =>
-        renderToString(
-            createElement(SeriesChart, {
-                testId: 'chart-x',
-                title: 'Units produced',
-                yLabel: 'Units',
-                times: [0, 5],
-                series: [{ key: 'a', name: 'A', values: [1, 2] }],
-                ...props,
-            }),
-        )
-    const pinned = { times: [0, 5], series: [{ key: 'a', name: 'A', values: [3, 4] }] }
-    const pinnedMarkers: ChartMarker[] = [{ kind: 'age-up', label: 'Feudal', at: 2 }]
-    const legendCount = (html: string) => html.match(/data-testid="chart-pinned-legend"/g)?.length ?? 0
+describe('timeMarksToDraw', () => {
+    const shown = { from: 0, to: 100 }
+    const mark = (at: number | null) => (at === null ? null : { at, label: 'Population cap' })
+    const runs = (a: number | null, b: number | null, c: number | null) => [
+        { position: 1 as const, name: 'Boom', timeMark: mark(a) },
+        { position: 2 as const, name: 'Rush', timeMark: mark(b) },
+        { position: 3 as const, name: 'Late', timeMark: mark(c) },
+    ]
 
-    it('renders one dashed entry after the series legend, and not the old pinned key', () => {
-        const html = renderPinned({ pinned, markers: [{ kind: 'age-up', label: 'Feudal', at: 1 }] })
-        expect(legendCount(html)).toBe(1)
-        const entry = html.slice(html.indexOf('data-testid="chart-pinned-legend"'))
-        expect(entry).toMatch(/^[^>]*><span[^>]*data-testid="chart-pinned-legend-swatch"[^>]*data-line-style="dashed"[^>]*><\/span>dashed = pinned build<\/p>/)
-        expect(html.indexOf('data-testid="chart-series-legend"')).toBeLessThan(html.indexOf('data-testid="chart-pinned-legend"'))
-        expect(html).not.toContain('chart-pinned-key')
-        expect(html).not.toMatch(/<button[^>]*chart-pinned-legend/)
+    it('draws run 1 mark at 0 s, none for a run that never reached the cap, and none for a time outside the window', () => {
+        const marks = timeMarksToDraw(runs(0, null, 500), 1, shown, true)
+        expect(marks.map((m) => [m.position, m.mark.at])).toEqual([[1, 0]])
     })
 
-    it('renders when only a pinned age-up marker is drawn', () => {
-        expect(legendCount(renderPinned({ pinnedMarkers }))).toBe(1)
+    it('draws run 3 mark once the window includes its time', () => {
+        expect(timeMarksToDraw(runs(0, null, 500), 1, { from: 400, to: 600 }, true).map((m) => m.position)).toEqual([3])
+        expect(timeMarksToDraw(runs(0, null, 500), 1, shown, false).map((m) => m.position)).toEqual([1, 3])
     })
 
-    it('renders when only a pinned series is given, not when the pinned run has no series and no age-up', () => {
-        expect(legendCount(renderPinned({ pinned }))).toBe(1)
-        expect(legendCount(renderPinned({ pinned: { times: [0], series: [] }, pinnedMarkers: [{ kind: 'economy', label: 'x', at: 1 }] }))).toBe(0)
+    it('labels only the active run mark', () => {
+        expect(timeMarksToDraw(runs(10, 20, 30), 2, shown, false).map((m) => [m.position, m.labelled])).toEqual([[1, false], [2, true], [3, false]])
     })
 
-    it('renders none without a pinned run, and none when the chart is collapsed', () => {
-        expect(legendCount(renderPinned())).toBe(0)
-        const layout = { collapsed: true, dragging: false, reorderHelpId: 'help', onToggle: () => {}, onMoveKey: () => {}, onHandlePointerDown: () => {} }
-        expect(legendCount(renderPinned({ pinned, pinnedMarkers, layout }))).toBe(0)
-    })
-
-    it('lists a shared series once', () => {
-        expect(renderPinned({ pinned }).match(/data-testid="chart-series-legend-item"/g)).toHaveLength(1)
+    it('titles a mark with its label, its time as m:ss, and the run position and name', () => {
+        const [, other] = timeMarksToDraw(runs(10, 75, 30), 1, shown, false)
+        expect(other.title).toContain('Population cap')
+        expect(other.title).toContain('1:15')
+        expect(other.title).toContain('2')
+        expect(other.title).toContain('Rush')
     })
 })
 

@@ -94,17 +94,17 @@ export function PageHelp() {
                     </HelpSection>
                     <HelpSection id="help-charts" title="Charts">
                         <p>
-                            The Series list under each chart switches its lines on and off. A dashed line belongs to the pinned build. The Markers list switches
-                            each kind of marker on and off for every chart at once.
+                            The Series list under each chart switches its lines on and off. A set draws the builds you open from it on the same chart: a dashed line
+                            belongs to the second build and a dotted line to the third. The Markers list switches each kind of marker on and off for every chart at once.
                         </p>
                         <p>
                             The Units chart draws one unit line for each kind of unit. An upgrade dot on a unit line marks when an upgrade lands and names its tier beside
-                            it: a filled upgrade dot belongs to the current run and a dashed ring belongs to the pinned run. It also draws the red vertical line described
+                            it: a filled upgrade dot belongs to the build you are editing, and a dashed or dotted ring belongs to another build of a set. It also draws the red vertical line described
                             below for the population cap.
                         </p>
                         <p>
                             The Population chart draws the population over time. Its red vertical line shows when the population cap was reached, the same line the Units chart draws, and the line is not a
-                            marker, so the Markers list cannot switch it off. A pinned build gets no such line.
+                            marker, so the Markers list cannot switch it off. Every other build of a set that reached the cap gets its own dashed or dotted line, with its time on hover.
                         </p>
                         <p>
                             Drag across a chart to zoom to that stretch of the game, and Shift and drag to pan. While a chart is zoomed, Show earlier and Show later
@@ -117,7 +117,7 @@ export function PageHelp() {
                     </HelpSection>
                     <HelpSection id="help-pin" title="Pin and compare">
                         <p>
-                            Pin the shown run to keep it while you edit. The charts then draw it dashed beside the current run, and the key results table lists
+                            Pin the shown run to keep it while you edit. The key results table then lists
                             both runs with the difference. Unpin removes it. The pinned run is remembered in this browser.
                         </p>
                     </HelpSection>

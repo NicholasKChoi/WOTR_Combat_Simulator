@@ -1,9 +1,9 @@
-import { test, expect, type Locator, type Page, type Request, type Route } from '@playwright/test'
+import { test, expect, type Page, type Request, type Route } from '@playwright/test'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
 import { listBuilds } from '../lib/aoe4-build-order/builds'
 import { formatMinSec } from '../lib/aoe4-build-order/format-time'
 import { formatBuildOrderText } from '../lib/aoe4-build-order/parse-text'
-import { AOE4_PAGE, CHART_IDS, acceptBeforeUnload, INVALID_PASTE, RESOURCE_CHARTS, SIMULATE_PATH, WIDE_VIEWPORT, bodyDuration, expectFlySyntaxIssue, expectInvalidNoRun, expectedCompareKeys, hexToRgb, holdNextSimulate, isSimulatePost, openPage, plotPoint, readLayout, waitForRun } from './helpers'
+import { AOE4_PAGE, CHART_IDS, acceptBeforeUnload, INVALID_PASTE, SIMULATE_PATH, WIDE_VIEWPORT, bodyDuration, expectFlySyntaxIssue, expectInvalidNoRun, expectedCompareKeys, holdNextSimulate, isSimulatePost, openPage, waitForRun } from './helpers'
 
 const DASH = '—'
 const MINUS = '−'
@@ -12,7 +12,6 @@ const DEFAULT_PASTE = formatBuildOrderText(listBuilds()[0])
 const NO_MILITARY_PASTE = 'start -> sheep'
 
 const LOAD_DURATION = 1200
-const FOOD_PATHS = { current: 'path[data-series="food"]', pinned: 'path[data-series="pinned:food"]' }
 const status = (page: Page) => page.getByTestId('auto-run-status')
 const lastGoodOpacity = (page: Page) => page.getByTestId('results-last-good').evaluate((el) => Number(getComputedStyle(el).opacity))
 
@@ -30,7 +29,6 @@ async function runOk(page: Page, opts: { duration?: number; text?: string }) {
 }
 
 const pin = (page: Page) => page.getByTestId('pin-run').click()
-const path = (page: Page, chart: string, key: string): Locator => page.getByTestId(chart).locator(`path[data-series="${key}"]`)
 
 function militaryAt(result: SimulationResult, t: number): number | null {
   const i = result.times.indexOf(t)
@@ -54,166 +52,6 @@ test.describe('AoE4 build order pin and compare', () => {
     await expect(page.getByTestId('unpin-run')).toBeDisabled()
     await pin(page)
     await expect(page.getByTestId('unpin-run')).toBeEnabled()
-  })
-
-  test('pinned lines are dashed in the current series colour while current lines are solid, in every chart', async ({ page }) => {
-    await openPage(page)
-    const first = await runOk(page, { duration: 300 })
-    await pin(page)
-    await runOk(page, { duration: 600 })
-
-    for (const chart of RESOURCE_CHARTS) {
-      const pinned = path(page, chart, 'pinned:food')
-      const current = path(page, chart, 'food')
-      await expect(pinned).toHaveCount(1)
-      await expect(current).toHaveCount(1)
-      expect(((await pinned.getAttribute('stroke-dasharray')) ?? '').trim()).not.toBe('')
-      expect(await current.getAttribute('stroke-dasharray')).toBeNull()
-      expect(await pinned.getAttribute('stroke')).toBe(await current.getAttribute('stroke'))
-    }
-    expect(first.unitsProduced.length).toBeGreaterThan(0)
-    for (const baseId of new Set(first.unitsProduced.map((u) => u.baseId))) {
-      const pinned = path(page, 'chart-units-produced', `pinned:${baseId}`)
-      await expect(pinned).toHaveCount(1)
-      expect(((await pinned.getAttribute('stroke-dasharray')) ?? '').trim()).not.toBe('')
-      expect(await path(page, 'chart-units-produced', baseId).getAttribute('stroke-dasharray')).toBeNull()
-    }
-  })
-
-  test('each chart lists a series once and has one dashed pinned legend entry that goes away on unpin', async ({ page }) => {
-    await openPage(page)
-    await runOk(page, { duration: 300 })
-    for (const id of CHART_IDS) await expect(page.getByTestId(id).getByTestId('chart-pinned-legend')).toHaveCount(0)
-    await pin(page)
-    await runOk(page, { duration: 600 })
-
-    for (const id of CHART_IDS) {
-      const chart = page.getByTestId(id)
-      const entry = chart.getByTestId('chart-pinned-legend')
-      await expect(entry).toHaveCount(1)
-      await expect(entry).toHaveText('dashed = pinned build')
-      await expect(chart.getByTestId('chart-pinned-key')).toHaveCount(0)
-      await expect(chart.locator('[data-kind="pinned-age-up"]')).toHaveCount(0)
-      await expect(entry.getByTestId('chart-pinned-legend-swatch')).toHaveCSS('border-top-style', 'dashed')
-      expect(await entry.evaluate((el) => el.tagName + String(el.tabIndex))).toBe('P-1')
-      expect(await entry.evaluate((el) => el.previousElementSibling?.getAttribute('data-testid') ?? '')).toMatch(/^chart-(series|marker)-legend$/)
-      const keys = await chart.getByTestId('chart-series-legend-item').evaluateAll((els) => els.map((e) => e.getAttribute('data-series')))
-      expect(keys.length).toBeGreaterThan(0)
-      expect(keys.filter((k) => k?.startsWith('pinned:'))).toEqual([])
-      expect(new Set(keys).size).toBe(keys.length)
-    }
-
-    await page.getByTestId('unpin-run').click()
-    for (const id of CHART_IDS) await expect(page.getByTestId(id).getByTestId('chart-pinned-legend')).toHaveCount(0)
-  })
-
-  test('the pinned legend entry follows the series legend: hiding every pinned line removes it, showing one restores it, repeatedly', async ({ page }) => {
-    await openPage(page)
-    await runOk(page, { text: NO_MILITARY_PASTE })
-    await pin(page)
-    await runOk(page, { text: DEFAULT_PASTE })
-
-    const chart = page.getByTestId('chart-gather-rates')
-    const entry = chart.getByTestId('chart-pinned-legend')
-    const items = chart.getByTestId('chart-series-legend-item')
-    await expect(chart.getByTestId('chart-pinned-marker')).toHaveCount(0)
-    await expect(path(page, 'chart-gather-rates', 'pinned:food')).toHaveCount(1)
-    await expect(entry).toHaveCount(1)
-    const count = await items.count()
-    expect(count).toBeGreaterThan(1)
-
-    for (let round = 0; round < 2; round++) {
-      for (let i = 0; i < count; i++) await items.nth(i).click()
-      await expect(chart.locator('path[data-series^="pinned:"]')).toHaveCount(0)
-      await expect(entry).toHaveCount(0)
-      await items.first().click()
-      await expect(chart.locator('path[data-series^="pinned:"]')).toHaveCount(1)
-      await expect(entry).toHaveCount(1)
-      for (let i = 1; i < count; i++) await items.nth(i).click()
-      await expect(entry).toHaveCount(1)
-    }
-  })
-
-  test('hovering a chart with a pinned run lists only current-run series in the tooltip while the pinned lines stay drawn', async ({ page }) => {
-    await openPage(page)
-    await runOk(page, { duration: 300 })
-    await pin(page)
-    await runOk(page, { duration: 600 })
-
-    for (const id of RESOURCE_CHARTS) {
-      const chart = page.getByTestId(id)
-      await expect(path(page, id, 'pinned:food')).toHaveCount(1)
-      await expect(path(page, id, 'food')).toHaveCount(1)
-      let names: string[] = []
-      await expect(async () => {
-        const point = await plotPoint(page, id, 0.15)
-        await page.mouse.move(point.x - 3, point.y)
-        await page.mouse.move(point.x, point.y)
-        const tooltip = chart.locator('.recharts-tooltip-wrapper')
-        await expect(tooltip).toBeVisible()
-        names = await tooltip.locator('.recharts-tooltip-item-name').allTextContents()
-        expect(names).toContain('Food')
-      }).toPass()
-      expect(names.filter((n) => n.endsWith('(pinned)'))).toEqual([])
-      expect(((await path(page, id, 'pinned:food').getAttribute('stroke-dasharray')) ?? '').trim()).not.toBe('')
-    }
-  })
-
-  test('a legend item has a solid swatch in its line colour and hides and restores both lines of its series', async ({ page }) => {
-    await openPage(page)
-    await runOk(page, { duration: 300 })
-    await pin(page)
-    await runOk(page, { duration: 600 })
-    const chart = page.getByTestId('chart-gather-rates')
-    const item = chart.locator('[data-testid="chart-series-legend-item"][data-series="food"]')
-    await expect(item).toHaveCount(1)
-
-    const stroke = (await path(page, 'chart-gather-rates', 'food').getAttribute('stroke'))!
-    const swatch = item.getByTestId('chart-series-legend-swatch')
-    await expect(swatch).toHaveCSS('border-top-style', 'solid')
-    await expect(swatch).toHaveCSS('border-top-color', hexToRgb(stroke))
-    expect(await path(page, 'chart-gather-rates', 'pinned:food').getAttribute('stroke')).toBe(stroke)
-
-    const items = chart.getByTestId('chart-series-legend-item')
-    const total = await items.count()
-    expect(total).toBeGreaterThan(1)
-    await expect(chart.locator('[data-testid="chart-series-legend-item"][aria-pressed="true"]')).toHaveCount(total)
-
-    await item.click()
-    await expect(item).toHaveCSS('opacity', '0.5')
-    await expect(chart.locator('[data-testid="chart-series-legend-item"][aria-pressed="false"]')).toHaveCount(1)
-    await expect(chart.locator('[data-testid="chart-series-legend-item"][aria-pressed="true"]')).toHaveCount(total - 1)
-    await expect(item).toHaveAttribute('aria-pressed', 'false')
-    await expect(path(page, 'chart-gather-rates', 'food')).toHaveCount(0)
-    await expect(path(page, 'chart-gather-rates', 'pinned:food')).toHaveCount(0)
-    await expect(path(page, 'chart-gather-rates', 'wood')).toHaveCount(1)
-    await expect(path(page, 'chart-gather-rates', 'pinned:wood')).toHaveCount(1)
-
-    await item.click()
-    await expect(chart.locator('[data-testid="chart-series-legend-item"][aria-pressed="true"]')).toHaveCount(total)
-    await expect(item).toHaveAttribute('aria-pressed', 'true')
-    await expect(item).toHaveCSS('opacity', '1')
-    await expect(path(page, 'chart-gather-rates', 'food')).toHaveCount(1)
-    await expect(path(page, 'chart-gather-rates', 'pinned:food')).toHaveCount(1)
-  })
-
-  test('a series only the pinned run has gets one dashed legend item that hides its dashed line', async ({ page }) => {
-    await openPage(page)
-    await expect(page.getByTestId('build-order-text')).toHaveValue(DEFAULT_PASTE)
-    await pin(page)
-    await runOk(page, { text: NO_MILITARY_PASTE })
-    const chart = page.getByTestId('chart-units-produced')
-    const keys = await chart.getByTestId('chart-series-legend-item').evaluateAll((els) => els.map((e) => e.getAttribute('data-series')!))
-    const current = new Set(await chart.locator('path[data-series]:not([data-series^="pinned:"])').evaluateAll((els) => els.map((e) => e.getAttribute('data-series'))))
-    const only = keys.filter((k) => !current.has(k))
-    expect(only.length).toBeGreaterThan(0)
-    const item = chart.locator(`[data-testid="chart-series-legend-item"][data-series="${only[0]}"]`)
-    const swatch = item.getByTestId('chart-series-legend-swatch')
-    await expect(swatch).toHaveCSS('border-top-style', 'dashed')
-    const stroke = (await path(page, 'chart-units-produced', `pinned:${only[0]}`).getAttribute('stroke'))!
-    await expect(swatch).toHaveCSS('border-top-color', hexToRgb(stroke))
-    await item.click()
-    await expect(path(page, 'chart-units-produced', `pinned:${only[0]}`)).toHaveCount(0)
   })
 
   test('the compare table appears only with a pin and a result, omits rows blank on both sides and shows delta = current - pinned', async ({ page }) => {
@@ -270,15 +108,6 @@ test.describe('AoE4 build order pin and compare', () => {
       await expect(cells.nth(2)).toHaveText('run ends at 5:00')
       await expect(cells.nth(3)).toHaveText(DASH)
     }
-    // The shared x axis runs out to the pinned run's 1200 s, past the 300 s current run.
-    const chart = page.getByTestId('chart-gather-rates')
-    await expect(chart.locator('.recharts-cartesian-axis-tick-value', { hasText: /^20:00$/ })).toHaveCount(1)
-    await expect
-      .poll(async () => {
-        const { current, pinned } = await readLayout(chart, FOOD_PATHS)
-        return pinned[0].width > current[0].width * 2
-      })
-      .toBe(true)
   })
 
   test('a pinned run that ends earlier shows run ends at on the pinned side of a military row the current run has', async ({ page }) => {
@@ -325,12 +154,10 @@ test.describe('AoE4 build order pin and compare', () => {
     await pin(page)
     await runOk(page, { text: NO_MILITARY_PASTE })
     await expect(page.getByTestId('unpin-run')).toBeEnabled()
-    await expect(path(page, 'chart-gather-rates', 'pinned:food')).toHaveCount(1)
     page.once('dialog', (dialog) => dialog.accept())
     await waitForRun(page, () => page.getByTestId('build-order-select').selectOption({ index: 0 }))
     await expect(page.getByTestId('unpin-run')).toBeEnabled()
     await runOk(page, { duration: 600, text: NO_MILITARY_PASTE })
-    await expect(path(page, 'chart-gather-rates', 'pinned:food')).toHaveCount(1)
     await expect(page.getByTestId('compare-key-numbers')).toBeVisible()
   })
 
@@ -353,14 +180,6 @@ test.describe('AoE4 build order pin and compare', () => {
     await runOk(page, { text: 'start -> sheep' })
     await expect.poll(() => lastGoodOpacity(page)).toBe(1)
     await expect(page.getByTestId('compare-key-numbers')).toBeVisible()
-    await expect(path(page, 'chart-gather-rates', 'pinned:food')).toHaveCount(1)
-    // Same pin: its run was 300 s, so the pinned line still ends at 5:00 while the current one runs to 10:00.
-    await expect
-      .poll(async () => {
-        const { current, pinned } = await readLayout(page.getByTestId('chart-gather-rates'), FOOD_PATHS)
-        return pinned.length === 1 && current.length === 1 && pinned[0].width < current[0].width
-      })
-      .toBe(true)
   })
 
   test('pinning the shown result gives same on every row with a value; unpin removes overlay and table', async ({ page }) => {
@@ -382,14 +201,9 @@ test.describe('AoE4 build order pin and compare', () => {
       expect(direction).toBe('same')
     }
     expect(texts.map((r) => r.key)).not.toContain('military-1200')
-    await expect(path(page, 'chart-gather-rates', 'pinned:food')).toHaveCount(1)
 
     await page.getByTestId('unpin-run').click()
     await expect(page.getByTestId('compare-key-numbers')).toHaveCount(0)
-    for (const chart of CHART_IDS) {
-      await expect(page.getByTestId(chart).locator('path[data-series^="pinned:"]')).toHaveCount(0)
-      await expect(page.getByTestId(chart).locator('path[data-series]').first()).toBeVisible()
-    }
     await expect(page.getByTestId('unpin-run')).toBeDisabled()
   })
 
@@ -420,29 +234,6 @@ test.describe('AoE4 build order pin and compare', () => {
       .toBe(true)
   })
 
-  test('with a pin, axis labels do not overlap the tick labels at 1280 px wide', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await openPage(page)
-    await runOk(page, { duration: 3600, text: NO_MILITARY_PASTE })
-    await pin(page)
-    await runOk(page, { duration: 3000 })
-    await expect(path(page, 'chart-floating-resources', 'pinned:food')).toHaveCount(1)
-
-    for (const chart of CHART_IDS) {
-      const root = page.getByTestId(chart)
-      const { labels, ticks } = await readLayout(root, { labels: '.recharts-label', ticks: '.recharts-cartesian-axis-tick-value' })
-      expect(labels).toHaveLength(1)
-      const [label] = labels
-      const numberTicks = ticks.filter((tick) => /^\d+$/.test(tick.text))
-      expect(numberTicks.length).toBeGreaterThan(1)
-      for (const box of numberTicks) {
-        const disjoint =
-          label.x + label.width <= box.x || box.x + box.width <= label.x ||
-          label.y + label.height <= box.y || box.y + box.height <= label.y
-        expect(disjoint).toBe(true)
-      }
-    }
-  })
 })
 
 const PIN_KEY = 'aoe4-build-order.pinned-run'
