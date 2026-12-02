@@ -7,7 +7,7 @@
 - **Risk**: standard
 - **Invariants**: A1, A2, A3
 - **Unverified assumptions**: none
-- **LOC estimate**: 40 (`lib/aoe4-build-order/builds.test.ts`: the `it.runIf` predicates and the first-gold-deposit test body; tests only, no business logic)
+- **LOC estimate**: 50 (`lib/aoe4-build-order/builds.test.ts`: the shared step predicates, the `it.runIf` gates, the first-gold-deposit test body, the new second-deposit test and the predicate guard; tests only, no business logic)
 - **Depends on**: none
 - **On merge**: none
 - **Source**: BACKLOG.md (standalone chore) "builds.test.ts: 13 `it.runIf` tests skip for the Spear/Longbow build" (owner Q161, 2026-12-01)
@@ -16,26 +16,28 @@
 
 In `lib/aoe4-build-order/builds.test.ts`, five tests in the `describe.each` over `listBuilds()` are gated by `it.runIf(build.name.includes('1TC'))` or `includes('King')`, so 13 cases skip across the four prebuilt builds, including the gold, blacksmith and sheep checks on `ENG Spear/Longbow into MAA/Crossbow`. A skipped test is not a pass, and a name test says which build was meant, not what the check needs. This ticket changes test code only.
 
-Running all five tests on all four builds at the base (predicates removed in a scratch checkout) passes the 1TC-named gold-print test everywhere, and fails seven cases, each because the check states a fact true of one build, not of every build:
+Running all five tests on all four builds at the base (predicates removed in a scratch checkout) passes the 1TC-named gold-print test everywhere, and fails seven cases, each because the check states a fact true of some builds, not of every build:
 
 - "researches its blacksmith techs after the King's Palace starts": `ENG 1TC` and `ENG 1TC Council Hall` have no `kings-palace` step (the test's `palace` index is -1).
 - "runs several gold deposits dry by 3600 s": `ENG 1TC` has one gold reaction, so one deposit runs dry.
-- "runs its first gold deposit dry by 3600 s and moves off it at that instant": passes on every build once its `second?.depletedAt` null assertion is dropped; that assertion is false for `ENG Spear/Longbow into MAA/Crossbow` and `ENG Knight/Longbow (King's Palace)`, which deplete `gold#2` before 3600 s by design. The null check for the second deposit stays covered only for the 1TC builds by this test today; the Spear/Longbow build already pins its own deposits in its own `describe`.
-- "leaves no villager idle through 1800 s and moves the sheep gatherers off at the sheep run-out": the Spear/Longbow build has no `sheep` reaction and no `sheep` depletion; `ENG 1TC` depletes `sheep` with idle villagers (the base run reports 8 at the sheep run-out), a result of the build file, not of this ticket.
+- "runs its first gold deposit dry by 3600 s and moves off it at that instant": passes on every build once its `second?.depletedAt` null assertion is dropped; that assertion is false for `ENG Spear/Longbow into MAA/Crossbow` and `ENG Knight/Longbow (King's Palace)`, which deplete `gold#2` before 3600 s and have a reaction that moves gatherers off `gold#2`. The two 1TC builds have no reaction off `gold#2`, so for them a dry `gold#2` would strand its gatherers; that is what the null assertion guards.
+- "leaves no villager idle through 1800 s and moves the sheep gatherers off at the sheep run-out": neither `ENG Spear/Longbow into MAA/Crossbow` nor `ENG 1TC` has a reaction that moves gatherers `from` `sheep` (only `ENG 1TC Council Hall` and `ENG Knight/Longbow (King's Palace)` do), so the test's sheep-reaction lookup fails on both.
 
 ## Scope
 
-- Replace each name-based predicate with a predicate on what the check needs, computed from the build's own steps, so a check runs on every build that has what it tests. Cases, as rules:
-  - the whenever-line print test runs on every build whose steps have a `move all` reaction from `gold` to `gold#2` (all four prebuilt builds today);
-  - the first-gold-deposit test runs on every build with such a reaction, and no longer asserts that the second deposit is stocked at 3600 s (that fact belongs to the 1TC builds and the Spear/Longbow build's own test); the depletion-at-reaction-instant assertion stays;
-  - the blacksmith-after-palace test runs on every build with a `build kings-palace` step;
+- Replace each name-based predicate with a predicate on what the check needs, computed from the build's own steps, so a check runs on every build that has what it tests. Each predicate is defined once (for example a table keyed by check) and read by both its `it.runIf` and the guard below. Rules, where "gold-to-gold" means `nodeKindOf` of both `from` and `to` is `gold`:
+  - the whenever-line print test runs on every build whose steps have a `move all` reaction from `gold` to `gold#2`;
+  - the first-gold-deposit test runs on every build with such a reaction, and no longer asserts that the second deposit is stocked at 3600 s; its depletion-at-reaction-instant assertion stays;
+  - a new test, split out of the first-gold-deposit test, asserts the second deposit (`gold#2`) is not depleted at 3600 s, and runs on every build that has a `move all` reaction from `gold` to `gold#2` and no reaction that moves gatherers `from` `gold#2`;
+  - the blacksmith-after-palace test runs on every build with a `build` step of `kings-palace`;
   - the several-gold-deposits test runs on every build with more than one `move all` gold-to-gold reaction;
-  - the sheep test runs on every build with a reaction that moves gatherers `from` `sheep`, except `ENG 1TC`, which is excluded by name in the predicate with a one-line comment that its base run leaves villagers idle at the sheep run-out (build tuning, backlog item below). Do not change build JSON or engine code to make it pass.
-- The "second deposit stays stocked at 3600 s" assertion removed from the first-gold-deposit test is kept for the builds it was true for (the 1TC-named builds) as a build-specific check, so no assertion that ran at the base stops running.
+  - the sheep test runs on every build with a reaction that moves gatherers `from` `sheep`.
+  No predicate reads the build's name. Do not change build JSON or engine code to make a check pass.
+- Add a guard test, outside the `describe.each`, that fails when any check's predicate selects none of `listBuilds()`, with a failure message that names the check, so a future build change cannot silently skip a check everywhere.
 - Docs: searched `docs`, the data README and `lib` for statements these predicates make untrue; none do (the doc sentence that builds named `1TC` start with the gold reaction stays true), so no doc is edited. `simulate-triggers.test.ts` selects a build with `name.includes('1TC')` for its own purpose and is not touched.
 - Existing tests: no other test depends on these predicates (searched `lib`, `acceptance`, `docs` for `runIf` and the two name tests). Every other test in the file keeps its assertions.
 
-**Out of scope:** changing any build JSON or engine code; making `ENG 1TC` pass the sheep check (report the idle villagers as a backlog item); `blob-build-store.live.test.ts` skips (accepted in REPO.md); the first-gold-deposit assertions for the 1TC builds beyond what is above.
+**Out of scope:** changing any build JSON or engine code; giving `ENG 1TC` a sheep reaction or fixing the idle villagers its base run shows at the sheep run-out (build tuning, not test gating); `blob-build-store.live.test.ts` skips (accepted in REPO.md).
 
 ## Diagrams
 
@@ -43,13 +45,19 @@ Single-component change outside the core control loop; no diagram required.
 
 ## Acceptance criteria
 
-- [ ] No `it.runIf` in `builds.test.ts` selects a build by a name substring; each decides from the build's steps (or, for the one sheep exclusion, an explicit build name with a comment), and every named check runs, not skips, on every build that has what it tests.
-- [ ] A test run of `builds.test.ts` passes, and it reports no more skipped tests than builds a check legitimately does not apply to; Spear/Longbow runs the print, first-gold-deposit, blacksmith-after-palace and several-gold-deposits checks and skips only the sheep check. A skipped-count assertion is not needed; the implementer records the per-build run/skip table in the report.
-- [ ] A predicate fails loudly when it matches nothing: a test fails if the predicate for a check selects none of the four builds (for example a table or guard in the file asserting each check applies to at least one build), so a future rename cannot silently re-skip a check. A mutation changing the palace predicate to match nothing fails that guard.
-- [ ] The second-deposit-stocked assertion still runs for `ENG 1TC` and `ENG 1TC Council Hall`; a mutation making their second gold deposit deplete before 3600 s (for example lowering `gold#2` amount in the test's inputs) fails it.
+- [ ] No `it.runIf` in `builds.test.ts` selects a build by its name; each decides from the build's steps by the Scope rule for its check, and every check runs, not skips, on every build its rule selects. (respec 1)
+- [ ] A test run of `builds.test.ts` passes. With the build files as they are at the base, `ENG Spear/Longbow into MAA/Crossbow` runs the print, first-gold-deposit, blacksmith-after-palace and several-gold-deposits checks and skips only the sheep and second-deposit checks; the implementer records the per-build run/skip table for every check in the report. (respec 1)
+- [ ] A guard test fails, naming the check, when that check's predicate selects none of the prebuilt builds. The guard reads the same predicate object the `it.runIf` reads, and a mutation making the blacksmith-after-palace predicate, or the second-deposit predicate, match nothing fails the guard. (respec 1)
+- [ ] The second-deposit-not-depleted assertion runs for `ENG 1TC` and `ENG 1TC Council Hall` (shown in the run/skip table), selected by its step rule, not by name; a mutation that writes its predicate as the rejected alternative "every build with a `gold` to `gold#2` reaction" makes the test fail on a build that runs `gold#2` dry before 3600 s. (respec 1)
 - [ ] Pre-existing tests keep their assertions (Chore); the diff touches no file other than `builds.test.ts`.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-01
+
+- Underspecified: the kept second-deposit check was tied to "the 1TC-named builds" while criterion 1 forbade name selection, and the sheep check excluded `ENG 1TC` by name though `ENG 1TC` has no sheep reaction, so the step rule already skips it; the guard did not say which check it names or that it shares the gating predicate.
+- Changed: the second-deposit check is its own test with a step rule (a `gold` to `gold#2` reaction and no reaction off `gold#2`); the name exclusion and its dangling backlog reference are gone; criteria 1-4 now state no name exception, the per-build run/skip expectation, a guard that names the failing check, and a rejected-alternative mutation for the new predicate.
+- Branch work: none exists yet (the ticket never left `needs_spec`).
