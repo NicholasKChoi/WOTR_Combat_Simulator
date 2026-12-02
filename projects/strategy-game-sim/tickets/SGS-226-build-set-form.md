@@ -140,3 +140,16 @@ Source: reports/SGS-226-review-8.md; passed tips: none; bounced tip: e9c6a09c978
 - [ ] acceptance/aoe4-build-sets.spec.ts:879 - Change line 879 to `await openMineSet(page, request, client)` and delete the unused `const sent = ...` at line 979.
 - [ ] docs/aoe4-build-order-ui.md:436 - (text) Replace the first sentence with: "The selects offer named builds only: My builds first, then shared builds, one option per id and labelled as the build select labels them, never a template, a `?b=` link entry or a set."
 - [ ] docs/aoe4-build-order-ui.md:432 - (text) Replace the sentence beginning "The form closes when" with: "The form closes when the selected entry or the open set changes, including a member switch, and on Cancel or Escape, which do nothing while a set save is in flight; Escape, from the name or any control in the form, returns focus to the button that opened it."
+
+
+## Rework 2 - 2026-12-02 (review)
+
+Source: reports/SGS-226-review-10.md; passed tips: none; bounced tip: f403e9f883b31f32486224851ee3ce0daa2c85c2
+
+### Required fixes
+
+- [ ] acceptance/aoe4-build-sets.spec.ts:993 - Start both kinds from `const { builds, set } = await openMineSet(page, request, client)`. For `create`, hold the POST and call `fillNewSet(page, 'Left set', builds.slice(0, 1))`. For `edit`, keep the PUT hold and the rename. After `setSave(page).click()`, assert `select(page)`, `newSetButton(page)`, `editSetButton(page)`, `member(page, 1)` and `member(page, 2)` disabled for both kinds, without the `if (kind === 'edit')`. The create row then fails if `pages/apps/aoe4-build-order.tsx:615` becomes `disabled={initialLoadInFlight || choosing || (setSaving && setForm === 'edit')}`.
+- [ ] acceptance/aoe4-build-sets.spec.ts:764 - Delete the unused `const responded = page.waitForResponse((r) => isSetPut(r.request()))`.
+- [ ] acceptance/aoe4-build-sets.spec.ts:818 - Replace `const put = await putBuildSet(` with `await putBuildSet(`.
+- [ ] pages/apps/aoe4-build-order.tsx:39 - Remove the unused `type MyBuildEntry, ` from the `my-builds-storage` import.
+- [ ] acceptance/aoe4-build-sets.spec.ts:520 - In the implementer report's Mutation checks, add a test row and one claim row per name claim for the tests at `:520` and `:715` (each claim citing the failing assertion that checks it), plus rows for every item the fixes above change.
