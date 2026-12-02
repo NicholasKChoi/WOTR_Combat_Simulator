@@ -761,7 +761,6 @@ test.describe('Edit set', () => {
 
       await editSetButton(page).click()
       for (const [i, pick] of change.picks.entries()) await setSlot(page, i + 1).selectOption(pick === null ? '' : builds[pick].id)
-      const responded = page.waitForResponse((r) => isSetPut(r.request()))
       await setSave(page).click()
 
       const labels = change.names.map((index, i) => `${i + 1}. ${FORM_NAMES[index]}`)
@@ -815,7 +814,7 @@ test.describe('Edit set conflict', () => {
     const other = await createSetAs(request, [builds[2].id], client, 'Second set')
     await seedMySets(page, [stored(set.id, FIXTURE_SET_NAME, set.editSecret), stored(other.id, 'Second set', other.editSecret)])
     await openBuildSetLink(page, set.id)
-    const put = await putBuildSet(
+    await putBuildSet(
       request,
       set.id,
       { name: 'Changed elsewhere', members: [builds[1].id, builds[0].id] },
@@ -992,13 +991,12 @@ test.describe('leaving while a set save is held', () => {
   for (const kind of ['create', 'edit'] as const) {
     test(`a held ${kind} disables new-set, edit-set, the select and the picker, and leaving aborts the request`, async ({ page, request, client }) => {
       const failed = seen(page, 'requestfailed', kind === 'create' ? isSetPost : isSetPut)
+      const { builds, set } = await openMineSet(page, request, client)
       let release: () => void
       if (kind === 'create') {
-        const builds = await openWithMyBuilds(page, request, client)
         release = await holdRequests(page, BUILD_SETS_PATH, 'POST')
         await fillNewSet(page, 'Left set', builds.slice(0, 1))
       } else {
-        const { set } = await openMineSet(page, request, client)
         release = await holdRequests(page, buildSetUrl(set.id), 'PUT')
         await editSetButton(page).click()
         await setName(page).fill('Left rename')
@@ -1007,11 +1005,9 @@ test.describe('leaving while a set save is held', () => {
 
       await expect(select(page)).toBeDisabled()
       await expect(newSetButton(page)).toBeDisabled()
-      if (kind === 'edit') {
-        await expect(editSetButton(page)).toBeDisabled()
-        await expect(member(page, 1)).toBeDisabled()
-        await expect(member(page, 2)).toBeDisabled()
-      }
+      await expect(editSetButton(page)).toBeDisabled()
+      await expect(member(page, 1)).toBeDisabled()
+      await expect(member(page, 2)).toBeDisabled()
 
       await page.locator('a[href="/"]').first().click()
       await page.waitForURL(/\/$/)

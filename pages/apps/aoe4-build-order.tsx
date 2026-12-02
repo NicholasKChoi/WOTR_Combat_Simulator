@@ -36,7 +36,7 @@ import {
     type LibraryEntry,
 } from '../../components/apps/aoe4-build-order/build-library'
 import { type InitialBuildQuery, initialBuildQuery, nextBuildQuery } from '../../components/apps/aoe4-build-order/build-query'
-import { MY_BUILDS_STORAGE_KEY, type MyBuildEntry, myBuildsAvailable, readMyBuilds } from '../../components/apps/aoe4-build-order/my-builds-storage'
+import { MY_BUILDS_STORAGE_KEY, myBuildsAvailable, readMyBuilds } from '../../components/apps/aoe4-build-order/my-builds-storage'
 import { MY_SETS_STORAGE_KEY, type MySetEntry, readMySets, upsertMySet } from '../../components/apps/aoe4-build-order/my-sets-storage'
 import { loadNamedBuild } from '../../components/apps/aoe4-build-order/named-build-client'
 import { createBuildSet, loadBuildSet, updateBuildSet } from '../../components/apps/aoe4-build-order/build-set-client'
