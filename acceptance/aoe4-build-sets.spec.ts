@@ -142,8 +142,8 @@ test.describe('opening a set', () => {
     const cancelled = answerDialog(page, false)
     await select(page).selectOption(`set:${fixture.setId}`)
     await expect.poll(() => cancelled).toEqual([`Discard your edits to "${DEFAULT.name}"?`])
+    await page.waitForTimeout(1000)
     await expect(textarea(page)).toHaveValue(EDITED_COPY_TEXT)
-
     answerDialog(page, true)
     await select(page).selectOption(`set:${fixture.setId}`)
     await expect(member(page, 1)).toHaveAttribute('aria-pressed', 'true')
@@ -246,8 +246,8 @@ test.describe('the open set', () => {
     const responded = page.waitForResponse((r) => isNamedPost(r.request()))
     release()
     await responded
-    await expect(groupOptions(page, 'My builds')).toHaveText(['Held copy'])
     await expect(checkedOption(page)).toHaveText(`${FIXTURE_SET_NAME} (shared) (edited)`)
+    await expect(groupOptions(page, 'My builds')).toHaveText(['Held copy'])
     await expectSetUrl(page, fixture.setId)
   })
 
@@ -311,7 +311,7 @@ test.describe('the open set', () => {
     await expect(groupOptions(page, 'Build sets')).toHaveText([FIXTURE_SET_NAME, 'Second set'])
   })
 
-  test('the run bar with the picker stays within its viewport share at 1200 px wide', async ({ page, request, client }) => {
+  test('the run bar with the picker fits its viewport share at 1200 px wide without scrolling inside', async ({ page, request, client }) => {
     const long = (name: string, seconds: number, villagers: number) => setMemberBody(`${name} ${'with a long descriptive name '.repeat(3).trim()}`, seconds, villagers)
     const fixture = await createSetFixture(request, [long('Alpha', 300, 2), long('Bravo', 360, 3), long('Charlie', 420, 4)], client)
     await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
@@ -320,9 +320,9 @@ test.describe('the open set', () => {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const runBar = document.querySelector('[data-testid="run-bar"]')!.getBoundingClientRect()
+          const bar = document.querySelector('[data-testid="run-bar"]')!
           const editor = document.querySelector('[data-testid="build-order-text"]')!.getBoundingClientRect()
-          return { sideways: document.documentElement.scrollWidth > window.innerWidth, editorUnderBar: editor.top < runBar.bottom, barShare: runBar.height / window.innerHeight <= 0.4 }
+          return { sideways: document.documentElement.scrollWidth > window.innerWidth, editorUnderBar: editor.top < bar.getBoundingClientRect().bottom, barShare: bar.scrollHeight / window.innerHeight <= 0.4 }
         }),
       )
       .toEqual({ sideways: false, editorUnderBar: false, barShare: true })

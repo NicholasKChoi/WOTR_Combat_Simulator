@@ -29,6 +29,7 @@ export function SetMemberPicker({ members, active, disabled, onSwitch }: SetMemb
         <div className="btn-group btn-group-sm" role="group" aria-label="Set member" data-testid="set-member-picker">
             {members.map(({ position, name }) => {
                 const pressed = position === active
+                const label = name === null ? `${position}. unavailable` : `${position}. ${name}`
                 return (
                     <button
                         key={position}
@@ -37,11 +38,12 @@ export function SetMemberPicker({ members, active, disabled, onSwitch }: SetMemb
                         data-position={position}
                         aria-pressed={pressed}
                         disabled={disabled || name === null}
+                        title={label}
                         className={cn('btn btn-outline-secondary', pressed && 'active')}
                         onClick={() => onSwitch(position)}
                     >
                         <Swatch position={position} />
-                        <span className={styles.memberName}>{name === null ? `${position}. unavailable` : `${position}. ${name}`}</span>
+                        <span className={styles.memberName}>{label}</span>
                     </button>
                 )
             })}

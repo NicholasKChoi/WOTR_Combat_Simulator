@@ -137,7 +137,7 @@
 
 .memberName {
     display: inline-block;
-    max-width: 12rem;
+    max-width: 8rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
