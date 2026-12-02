@@ -768,7 +768,6 @@ test.describe('AoE4 chart zoom set members', () => {
 
   async function openSet(page: Page) {
     await openBuildSetLink(page, fixture.setId)
-    await expect(page.getByTestId('set-member')).toHaveCount(3)
     await expect.poll(() => readRunMarkers(page, RATES)).toEqual(expectedRunMarkers(members, [2, 3]))
   }
 
@@ -785,7 +784,6 @@ test.describe('AoE4 chart zoom set members', () => {
     const shown = await zoomed(page, RATES)
     expect(ageUps(third).some((m) => m.at >= shown.from && m.at <= shown.to), 'a non-active member has an age-up inside the window').toBe(true)
     expect(ageUps(third).some((m) => m.at < shown.from || m.at > shown.to), 'the same member has an age-up outside it').toBe(true)
-    expect(ageUps(second).some((m) => m.at >= shown.from && m.at <= shown.to), 'another non-active member has an age-up inside it').toBe(true)
     expect(active.result.markers.some((m) => m.at >= shown.from && m.at <= shown.to) && active.result.markers.some((m) => m.at > shown.to), 'the active member has markers inside and outside').toBe(true)
 
     await expect

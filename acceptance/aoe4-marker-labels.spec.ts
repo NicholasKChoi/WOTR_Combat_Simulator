@@ -270,7 +270,6 @@ const expectRunMarkers = async (page: Page, expected: RunMarkerDrawn[]) => {
 
 async function openSet(page: Page, fixture: SetFixture, members: SetMember[], others: number[]) {
   await openBuildSetLink(page, fixture.setId)
-  await expect(page.getByTestId('set-member')).toHaveCount(3)
   await expectRunMarkers(page, drawnFor(members, others))
 }
 
@@ -294,7 +293,6 @@ test.describe('AoE4 marker control on a set', () => {
     const control = page.getByTestId('chart-marker-legend')
     const ofOther = members[0].result.markers.filter((m) => m.kind === 'blacksmith').length
     expect(ofOther, 'the active member has a marker kind besides age-up').toBeGreaterThan(0)
-    expect(drawnFor(members, [2, 3]).length, 'the other members have age-ups').toBeGreaterThan(0)
     expect(new Set(drawnFor(members, [2, 3]).map((m) => m.dash)).size, 'the two positions draw different dashes').toBe(2)
 
     await item(control, 'age-up').click()

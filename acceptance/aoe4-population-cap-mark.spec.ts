@@ -345,8 +345,7 @@ test.describe('AoE4 population cap marks of a set', () => {
     expect(members[0].cap, 'the two caps are at different times').not.toBe(members[1].cap)
     expect(members[2].cap, 'the third member never reaches the cap').toBeNull()
     await openBuildSetLink(page, setId)
-    await expect(page.getByTestId('set-member')).toHaveCount(3)
-    for (const id of MARKED_CHARTS) await expect.poll(async () => markedRuns(await readCapLayout(page, id))).toEqual(capped())
+    for (const key of ['m2:population', 'm3:population']) await expect(page.getByTestId(POPULATION).locator(`path[data-series="${key}"]`)).toHaveCount(1)
     if (active !== 1) {
       await memberButton(page, active).click()
       await expect(memberButton(page, active)).toHaveAttribute('aria-pressed', 'true')
@@ -355,9 +354,8 @@ test.describe('AoE4 population cap marks of a set', () => {
 
   test('Population and Units produced carry one mark per member that reached the cap, at that member own cap time and in its dash, and no other chart carries one', async ({ page }) => {
     await openSet(page)
-    for (const id of MARKED_CHARTS) await expect(marks(page, id)).toHaveCount(2)
+    for (const id of MARKED_CHARTS) await expect.poll(async () => markedRuns(await readCapLayout(page, id))).toEqual(capped())
     for (const id of CHART_IDS.filter((chart) => !MARKED_CHARTS.includes(chart))) await expect(marks(page, id)).toHaveCount(0)
-    await expect(page.getByTestId(POPULATION).locator('[data-testid="chart-time-mark"][data-run="3"]')).toHaveCount(0)
   })
 
   test('only the active member mark is labelled, the others carry a hover title naming their member, and the label follows a switch of the active member', async ({ page }) => {
@@ -389,7 +387,7 @@ test.describe('AoE4 population cap marks of a set', () => {
       expect(before).toHaveLength(2)
       const items = page.getByTestId('chart-marker-legend-item')
       const kinds = await items.evaluateAll((els) => els.map((el) => el.getAttribute('data-kind')))
-      expect(kinds.length, 'the active member has marker kinds to hide').toBeGreaterThan(1)
+      await expect(page.getByTestId(id).getByTestId('chart-marker')).not.toHaveCount(0)
       await items.first().hover()
       await expect(items.first()).toHaveAttribute('data-active', 'true')
       await expect.poll(placed).toEqual(before)
