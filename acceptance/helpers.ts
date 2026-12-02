@@ -451,6 +451,35 @@ export function putBuildSet(request: APIRequestContext, id: string, data: unknow
   return request.put(buildSetUrl(id), { data, headers: { ...headers, 'Content-Type': 'application/json' }, timeout })
 }
 
+export const FIXTURE_SET_NAME = 'Fixture set'
+
+// A save request body whose duration and villager count set its run apart from another member's.
+export function setMemberBody(name: string, durationSeconds: number, villagers: number) {
+  const body = saveBody(name)
+  return { durationSeconds, buildOrder: { ...body.buildOrder, steps: [{ ...body.buildOrder.steps[0], count: villagers }] } }
+}
+
+export interface SetFixture {
+  setId: string
+  memberIds: string[]
+  editSecret: string
+}
+
+// One named build per element of `builds` (save request bodies, as `saveBody` builds them), then one set over them
+// named FIXTURE_SET_NAME; every save spends `client`'s rate budget.
+export async function createSetFixture(request: APIRequestContext, builds: readonly unknown[], client = uniqueClient('set-fixture')): Promise<SetFixture> {
+  const memberIds: string[] = []
+  for (const body of builds) {
+    const response = await postNamedBuild(request, body, client, WARM_UP_TIMEOUT_MS)
+    expect(response.status(), await response.text()).toBe(201)
+    memberIds.push(((await response.json()) as Created).id)
+  }
+  const response = await request.post(BUILD_SETS_PATH, { data: { name: FIXTURE_SET_NAME, members: memberIds }, headers: { 'x-forwarded-for': client }, timeout: WARM_UP_TIMEOUT_MS })
+  expect(response.status(), await response.text()).toBe(201)
+  const created = (await response.json()) as Created
+  return { setId: created.id, memberIds, editSecret: created.editSecret }
+}
+
 // Playwright JSON-encodes a string `data`, so a raw body (a bare JSON value, an oversized body) goes as a Buffer.
 export function postBuildRaw(request: APIRequestContext, raw: string, client: string, timeout = 10_000) {
   return request.post(BUILDS_PATH, {
