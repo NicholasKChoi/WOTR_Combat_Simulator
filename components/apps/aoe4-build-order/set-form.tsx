@@ -42,8 +42,7 @@ export function disabledOptionIds(picks: readonly string[], slot: number): Set<s
 }
 
 export function memberOptions(entries: readonly LibraryEntry[], current: readonly CurrentMember[]): MemberOption[] {
-    const named = entries.filter((entry): entry is LibraryEntry & { id: string } => (entry.kind === 'mine' || entry.kind === 'shared') && entry.id !== null)
-    const ordered = [...named.filter((entry) => entry.kind === 'mine'), ...named.filter((entry) => entry.kind === 'shared')]
+    const ordered = (['mine', 'shared'] as const).flatMap((kind) => entries.filter((entry): entry is LibraryEntry & { id: string } => entry.kind === kind && entry.id !== null))
     const options = new Map<string, MemberOption>()
     for (const entry of ordered) if (!options.has(entry.id)) options.set(entry.id, { id: entry.id, label: entryLabel(entry, false) })
     for (const member of current) if (!options.has(member.id)) options.set(member.id, { id: member.id, label: member.name ?? UNAVAILABLE_BUILD })

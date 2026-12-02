@@ -76,7 +76,7 @@ describe('memberOptions', () => {
 
     it('adds each current member the list lacks, by its name when known and as an unavailable build otherwise, and none already listed', () => {
         const options = memberOptions(entries, [
-            { id: A, name: 'Mine' },
+            { id: A, name: 'Renamed elsewhere' },
             { id: C, name: 'Gone but named' },
             { id: 'd'.repeat(22), name: null },
         ])
@@ -121,6 +121,7 @@ describe('SetForm', () => {
         expect(order).toEqual([...order].sort((a, b) => a - b))
         expect(order.every((at) => at >= 0)).toBe(true)
         expect(html).toContain('Nope')
+        expect(render({})).not.toContain('data-testid="set-form-error"')
     })
 
     it('starts a new form with Save disabled and no pick in any slot, offering None in slots 2 and 3', () => {
