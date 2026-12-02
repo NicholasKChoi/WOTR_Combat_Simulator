@@ -7,7 +7,7 @@ import { useRouter } from 'next/router'
 import cn from 'classnames'
 
 import Layout from '../../components/layout'
-import { BuildInput, type EditorView } from '../../components/apps/aoe4-build-order/build-input'
+import { BuildInput, type EditorView, type SetControls } from '../../components/apps/aoe4-build-order/build-input'
 import { BuildTextEditor } from '../../components/apps/aoe4-build-order/build-text-editor'
 import { PageHelp } from '../../components/apps/aoe4-build-order/page-help'
 import { IssueList } from '../../components/apps/aoe4-build-order/issue-list'
@@ -26,6 +26,7 @@ import {
     namedEntry,
     runName,
     savedMineEntry,
+    setEntry,
     templateEntries,
     withCreatedEntry,
     withLoadedEntry,
@@ -36,9 +37,9 @@ import {
 } from '../../components/apps/aoe4-build-order/build-library'
 import { type InitialBuildQuery, initialBuildQuery, nextBuildQuery } from '../../components/apps/aoe4-build-order/build-query'
 import { MY_BUILDS_STORAGE_KEY, type MyBuildEntry, myBuildsAvailable, readMyBuilds } from '../../components/apps/aoe4-build-order/my-builds-storage'
-import { MY_SETS_STORAGE_KEY, readMySets } from '../../components/apps/aoe4-build-order/my-sets-storage'
+import { MY_SETS_STORAGE_KEY, type MySetEntry, readMySets, upsertMySet } from '../../components/apps/aoe4-build-order/my-sets-storage'
 import { loadNamedBuild } from '../../components/apps/aoe4-build-order/named-build-client'
-import { loadBuildSet } from '../../components/apps/aoe4-build-order/build-set-client'
+import { createBuildSet, loadBuildSet, updateBuildSet } from '../../components/apps/aoe4-build-order/build-set-client'
 import {
     chartRunList,
     currentMember,
@@ -49,6 +50,7 @@ import {
     type OpenedSet,
     type SetOpenDeps,
 } from '../../components/apps/aoe4-build-order/set-open'
+import { memberOptions, sameMembers, type SetFormKind } from '../../components/apps/aoe4-build-order/set-form'
 import { SetMemberPicker } from '../../components/apps/aoe4-build-order/set-member-picker'
 import { useSetRuns } from '../../components/apps/aoe4-build-order/use-set-runs'
 import { clearStoredPin, readStoredPin, writeStoredPin } from '../../components/apps/aoe4-build-order/pin-storage'
@@ -66,6 +68,7 @@ import workbenchStyles from '../../components/apps/aoe4-build-order/workbench.mo
 import { useDiscardGuard } from '../../components/apps/aoe4-build-order/use-discard-guard'
 import { useChartLayout } from '../../components/apps/aoe4-build-order/use-chart-layout'
 import { WorkbenchColumns } from '../../components/apps/aoe4-build-order/workbench-columns'
+import type { BuildSetRequest } from '../../lib/aoe4-build-order/build-sets'
 import { listBuilds } from '../../lib/aoe4-build-order/builds'
 import { loadGameData } from '../../lib/aoe4-build-order/data'
 import { formatBuildOrderText, parseBuildOrderText } from '../../lib/aoe4-build-order/parse-text'
@@ -122,20 +125,28 @@ const SET_CHOOSE_ERRORS = {
 interface OpenSet {
     key: string
     members: OpenMember[]
+    ids: string[]
+    revision: number
     active: RunPosition
+}
+
+const NO_SETS: ReadonlySet<string> = new Set()
+
+interface SetOpenOptions {
+    preferred?: string
+    mine?: readonly string[]
+    onOpened?: (opened: OpenedSet) => void
 }
 
 type EntryLoad = { status: 'ok'; entry: LibraryEntry } | { status: 'not-found' } | { status: 'failed' }
 
-function setOpenDeps(): SetOpenDeps {
+function setOpenDeps(known: readonly string[] = [], refused: ReadonlySet<string> = NO_SETS): SetOpenDeps {
     const storage = browserStorage()
     const ids = (stored: readonly { id: string }[]) => new Set(stored.map((entry) => entry.id))
-    return {
-        loadSet: loadBuildSet,
-        loadMember: loadNamedBuild,
-        myBuildIds: ids(storage === null ? [] : readMyBuilds(storage)),
-        mySetIds: ids(storage === null ? [] : readMySets(storage)),
-    }
+    const mySetIds = ids(storage === null ? [] : readMySets(storage))
+    known.forEach((id) => mySetIds.add(id))
+    refused.forEach((id) => mySetIds.delete(id))
+    return { loadSet: loadBuildSet, loadMember: loadNamedBuild, myBuildIds: ids(storage === null ? [] : readMyBuilds(storage)), mySetIds }
 }
 
 async function loadNamedEntry(kind: 'mine' | 'shared', id: string, signal: AbortSignal): Promise<EntryLoad> {
@@ -153,7 +164,7 @@ async function loadInitialEntry(query: { kind: 'named' | 'link'; id: string }, s
     return loadNamedEntry(mine.some((build) => build.id === query.id) ? 'mine' : 'shared', query.id, signal)
 }
 
-function secretsOf(stored: readonly MyBuildEntry[]): Record<string, string> {
+function secretsOf(stored: readonly { id: string; editSecret: string }[]): Record<string, string> {
     return Object.fromEntries(stored.map((build) => [build.id, build.editSecret]))
 }
 
@@ -188,13 +199,20 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const [active, setActive] = useState<{ result: SimulateResponse; step: number } | null>(null)
     const [secrets, setSecrets] = useState<Record<string, string>>({})
     const [openSet, setOpenSet] = useState<OpenSet | null>(null)
+    const [mySetSecrets, setMySetSecrets] = useState<Record<string, string>>({})
+    const [refusedSets, setRefusedSets] = useState<ReadonlySet<string>>(NO_SETS)
+    const [setForm, setSetForm] = useState<SetFormKind | null>(null)
+    const [setSaving, setSetSaving] = useState(false)
+    const [setMessage, setSetMessage] = useState<string | null>(null)
+    const [unstoredSetKey, setUnstoredSetKey] = useState<string | null>(null)
+    const setSaveAbort = useRef<AbortController | null>(null)
     const openSetRef = useRef(openSet)
     const pinTouched = useRef(false)
     const runBarRef = useRef<HTMLFormElement>(null)
     useRunBarHeight(runBarRef)
     const chooseAbort = useRef<AbortController | null>(null)
     const initialLoadInFlight = initialQuery !== null && initialQuery.kind !== 'none' && !loadEnded
-    const busy = initialLoadInFlight || choosing
+    const busy = initialLoadInFlight || choosing || setSaving
     const autoRun = useAutoRun({ text, duration, selected, catalog, hold: initialQuery === null || initialLoadInFlight })
     const { status, conversion, result, shown, settled } = autoRun
     const settledRef = useRef(settled)
@@ -210,6 +228,9 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     )
     const selectedEntry = entries.find((entry) => entry.key === selected)
     const edited = isEdited(selectedEntry, { text, duration })
+    const openSetEntry = openSet === null ? undefined : entries.find((entry) => entry.key === openSet.key)
+    const openSetId = openSetEntry?.id ?? null
+    const setSecret = openSetId === null || refusedSets.has(openSetId) ? null : (mySetSecrets[openSetId] ?? null)
     const editSecret = selectedEntry?.kind === 'mine' && selectedEntry.id !== null ? (secrets[selectedEntry.id] ?? null) : null
     useDiscardGuard(edited)
     const chartLayout = useChartLayout()
@@ -260,6 +281,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         const sets = mySetEntries(readMySets(storage))
         setEntries((list) => withMySets(withMyBuilds(list, mineEntries(stored)), sets, null))
         setSecrets(secretsOf(stored))
+        setMySetSecrets(secretsOf(readMySets(storage)))
     }, [])
 
     useEffect(() => {
@@ -274,11 +296,21 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
             if (event.key !== null && event.key !== MY_SETS_STORAGE_KEY) return
             const storage = browserStorage()
             if (storage === null || !myBuildsAvailable(storage)) return
-            const sets = mySetEntries(readMySets(storage))
+            const stored = readMySets(storage)
+            const sets = mySetEntries(stored).map((entry) => (entry.id !== null && refusedSets.has(entry.id) ? { ...entry, shared: true } : entry))
             setEntries((list) => withMySets(list, sets, openSetKey))
+            setMySetSecrets((known) => ({ ...known, ...secretsOf(stored) }))
         }
         window.addEventListener('storage', reread)
         return () => window.removeEventListener('storage', reread)
+    }, [openSetKey, refusedSets])
+
+    useEffect(() => {
+        setSetForm(null)
+    }, [selected, openSetKey])
+
+    useEffect(() => {
+        if (openSetKey === null) setSetMessage(null)
     }, [openSetKey])
 
     useEffect(() => {
@@ -294,7 +326,13 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         return () => window.removeEventListener('storage', reread)
     }, [selected])
 
-    useEffect(() => () => chooseAbort.current?.abort(), [])
+    useEffect(
+        () => () => {
+            chooseAbort.current?.abort()
+            setSaveAbort.current?.abort()
+        },
+        [],
+    )
 
     useEffect(() => {
         if (!router.isReady) return
@@ -350,7 +388,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         const active = loadedMember(opened.members, opened.active)!
         const loaded = opened.members.flatMap((member) => ('entry' in member ? [member.entry] : []))
         setEntries((list) => loaded.reduce(withLoadedEntry, withLoadedEntry(list, opened.entry)))
-        setOpenSet({ key: opened.entry.key, members: opened.members, active: opened.active })
+        setOpenSet({ key: opened.entry.key, members: opened.members, ids: opened.record.members, revision: opened.record.revision, active: opened.active })
         replaceBuildQuery(opened.entry)
         return showMember(active)
     }
@@ -360,6 +398,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         const member = loadedMember(setMembers, position)
         if (member === null) return
         if (selectedEntry !== undefined && edited && !confirmDiscard(entryLabel(selectedEntry, false))) return
+        setSetMessage(null)
         setOpenSet({ ...openSet, active: position })
         autoRun.flush(showMember(member))
     }
@@ -376,7 +415,19 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         })
     }
 
-    function chooseEntry(key: string) {
+    function startOpenSet(id: string, { preferred, mine = [], onOpened }: SetOpenOptions = {}) {
+        startChoose(
+            (signal) => openBuildSet(id, setOpenDeps([...Object.keys(mySetSecrets), ...mine], refusedSets), signal, preferred),
+            (opened) => {
+                if (opened.status === 'ok') {
+                    onOpened?.(opened.set)
+                    autoRun.flush(showSet(opened.set))
+                } else if (opened.status !== 'aborted') setLoadError(SET_CHOOSE_ERRORS[opened.status])
+            },
+        )
+    }
+
+    function chooseEntry(key: string, onSetOpened?: (opened: OpenedSet) => void) {
         const entry = entries.find((candidate) => candidate.key === key)
         if (entry === undefined) return
         if (selectedEntry !== undefined && edited && !confirmDiscard(entryLabel(selectedEntry, false))) {
@@ -384,6 +435,10 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
             return
         }
         setLoadError(null)
+        setSetMessage(null)
+        setSaveAbort.current?.abort()
+        setSaveAbort.current = null
+        setSetSaving(false)
         chooseAbort.current?.abort()
         chooseAbort.current = null
         setChoosing(false)
@@ -393,13 +448,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         }
         const id = entry.id
         if (entry.kind === 'set') {
-            startChoose(
-                (signal) => openBuildSet(id, setOpenDeps(), signal),
-                (opened) => {
-                    if (opened.status === 'ok') autoRun.flush(showSet(opened.set))
-                    else if (opened.status !== 'aborted') setLoadError(SET_CHOOSE_ERRORS[opened.status])
-                },
-            )
+            startOpenSet(id, { onOpened: onSetOpened })
             return
         }
         const kind = entry.kind
@@ -434,6 +483,98 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     function recordRenamed(response: UpdateNamedBuildResponse, name: string) {
         setEntries((list) => withRenamedEntry(list, response.id, name, response.revision))
         if (selectedRef.current === entryKey.named(response.id) && openSetRef.current === null) replaceBuildQuery({ kind: 'mine', id: response.id })
+    }
+
+    const discardDeclined = () => selectedEntry !== undefined && edited && !confirmDiscard(entryLabel(selectedEntry, false))
+
+    async function sendSetWrite<T>(send: (signal: AbortSignal) => Promise<T>): Promise<T | null> {
+        const controller = new AbortController()
+        setSaveAbort.current = controller
+        setSetSaving(true)
+        setSetMessage(null)
+        const outcome = await send(controller.signal)
+        if (controller.signal.aborted) return null
+        setSaveAbort.current = null
+        setSetSaving(false)
+        return outcome
+    }
+
+    function rememberSet(entry: MySetEntry): boolean {
+        const storage = browserStorage()
+        return storage !== null && myBuildsAvailable(storage) && upsertMySet(storage, entry).persisted
+    }
+
+    async function saveNewSet(request: BuildSetRequest) {
+        if (discardDeclined()) return
+        const sent = await sendSetWrite((signal) => createBuildSet(request, signal))
+        if (sent === null) return
+        if (!sent.ok) {
+            setSetMessage(sent.message)
+            return
+        }
+        const { created } = sent
+        const persisted = rememberSet({ id: created.id, name: request.name, editSecret: created.editSecret, revision: created.revision, updatedAt: created.updatedAt })
+        setMySetSecrets((known) => ({ ...known, [created.id]: created.editSecret }))
+        setEntries((list) => withLoadedEntry(list, setEntry({ id: created.id, name: request.name }, true)))
+        setUnstoredSetKey(persisted ? null : entryKey.set(created.id))
+        setSetForm(null)
+        startOpenSet(created.id, { mine: [created.id] })
+    }
+
+    async function saveEditedSet(request: BuildSetRequest) {
+        if (openSet === null || openSetId === null || setSecret === null) return
+        const { key, revision, ids } = openSet
+        const changed = !sameMembers(request.members, ids)
+        if (changed && discardDeclined()) return
+        const activeId = setMembers === null ? null : loadedMember(setMembers, openSet.active)?.id
+        const sent = await sendSetWrite((signal) => updateBuildSet(openSetId, request, setSecret, revision, signal))
+        if (sent === null) return
+        if (sent.ok) {
+            const { updated } = sent
+            rememberSet({ id: openSetId, name: request.name, editSecret: setSecret, revision: updated.revision, updatedAt: updated.updatedAt })
+            setEntries((list) => list.map((entry) => (entry.key === key ? { ...entry, name: request.name } : entry)))
+            setOpenSet((current) => (current?.key === key ? { ...current, revision: updated.revision } : current))
+            setSetForm(null)
+            if (changed) startOpenSet(openSetId, { preferred: activeId ?? undefined })
+        } else if (sent.status === 412) {
+            setSetForm(null)
+            chooseEntry(key, (opened) =>
+                rememberSet({ id: openSetId, name: opened.entry.name, editSecret: setSecret, revision: opened.record.revision, updatedAt: opened.record.updatedAt }),
+            )
+            setSetMessage(sent.message)
+        } else if (sent.status === 401 || sent.status === 403) {
+            setRefusedSets((refused) => new Set(refused).add(openSetId))
+            setEntries((list) => list.map((entry) => (entry.key === key ? { ...entry, shared: true } : entry)))
+            setSetForm(null)
+            setSetMessage(sent.message)
+        } else setSetMessage(sent.message)
+    }
+
+    function closeSetForm() {
+        if (setSaving) return
+        const opener = setForm === 'edit' ? 'edit-set' : 'new-set'
+        setSetForm(null)
+        setSetMessage(null)
+        document.querySelector<HTMLElement>(`[data-testid="${opener}"]`)?.focus()
+    }
+
+    const editingCurrent = setForm === 'edit' && openSet !== null && openSetEntry !== undefined
+    const sets: SetControls = {
+        open: setForm,
+        canEdit: setSecret !== null,
+        message: setMessage,
+        unstored: openSet !== null && openSet.key === unstoredSetKey,
+        options: memberOptions(
+            entries,
+            editingCurrent ? openSet.ids.map((id, i) => ({ id, name: setMembers !== null && 'entry' in setMembers[i] ? setMembers[i].entry.name : null })) : [],
+        ),
+        prefill: editingCurrent ? { name: openSetEntry.name, picks: openSet.ids } : { name: '', picks: [] },
+        onOpen: (kind) => {
+            setSetMessage(null)
+            setSetForm(kind)
+        },
+        onSubmit: (request) => void (setForm === 'edit' ? saveEditedSet(request) : saveNewSet(request)),
+        onCancel: closeSetForm,
     }
 
     const alreadyPinned = result !== null && run !== null && pin !== null && pin.text === run.text && pin.durationSeconds === run.durationSeconds
@@ -476,7 +617,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                         />
                     }
                     edited={edited}
-                    onBuildSelect={chooseEntry}
+                    onBuildSelect={(key) => chooseEntry(key)}
                     duration={duration}
                     onDurationChange={setDuration}
                     durationError={autoRun.durationError}
@@ -489,6 +630,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                     onCreated={recordCreated}
                     onUpdated={recordUpdated}
                     onRenamed={recordRenamed}
+                    sets={sets}
                     hasResult={result !== null}
                     onSubmit={() => autoRun.flush()}
                     view={view}

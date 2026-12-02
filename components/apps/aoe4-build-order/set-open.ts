@@ -17,6 +17,7 @@ export type OpenMember = { position: RunPosition; entry: LibraryEntry & { loaded
 export interface OpenedSet {
     entry: LibraryEntry
     members: OpenMember[]
+    record: BuildSet
     active: RunPosition
 }
 
@@ -29,7 +30,7 @@ export function memberEntry(build: NamedBuild, myBuildIds: ReadonlySet<string>):
     return { ...entry, loaded: entry.loaded! }
 }
 
-export async function openBuildSet(id: string, deps: SetOpenDeps, signal: AbortSignal): Promise<SetOpenResult> {
+export async function openBuildSet(id: string, deps: SetOpenDeps, signal: AbortSignal, preferredActiveId?: string): Promise<SetOpenResult> {
     if (signal.aborted) return ABORTED
     const loaded = await deps.loadSet(id, signal)
     if (signal.aborted) return ABORTED
@@ -40,9 +41,14 @@ export async function openBuildSet(id: string, deps: SetOpenDeps, signal: AbortS
         const position = (i + 1) as RunPosition
         return reply.status === 'ok' ? { position, entry: memberEntry(reply.build, deps.myBuildIds) } : { position, unavailable: true }
     })
-    const active = members.find((member) => 'entry' in member)
-    if (active === undefined) return { status: 'failed' }
-    return { status: 'ok', set: { entry: setEntry(loaded.set, deps.mySetIds.has(loaded.set.id)), members, active: active.position } }
+    const first = members.find((member) => 'entry' in member)
+    if (first === undefined) return { status: 'failed' }
+    const preferred = members.find((member) => 'entry' in member && member.entry.id === preferredActiveId)
+    const { set } = loaded
+    return {
+        status: 'ok',
+        set: { entry: setEntry(set, deps.mySetIds.has(set.id)), members, record: set, active: (preferred ?? first).position },
+    }
 }
 
 export function loadedMember(members: readonly OpenMember[], position: RunPosition): (LibraryEntry & { loaded: LoadedVersion }) | null {

@@ -220,3 +220,39 @@ describe('chartRunList', () => {
         expect(chartRunList(members, shown, { 2: ok('two'), 3: ok('three') }).runs).toEqual([])
     })
 })
+
+describe('openBuildSet with a preferred active member', () => {
+    async function openPreferring(preferred: string | undefined, members: MemberReply[]): Promise<number> {
+        const held = heldDeps()
+        const opening = openBuildSet(SET_ID, held.deps, new AbortController().signal, preferred)
+        held.setCalls[0].resolve({ ok: true, set: buildSet(members.map((_, i) => [ID1, ID2, ID3][i])) })
+        await settle()
+        held.memberCalls.forEach((call, i) => call.resolve(members[i]))
+        return opened(await opening).active
+    }
+
+    const all = [ok(namedBuild(ID1, 'One')), ok(namedBuild(ID2, 'Two')), ok(namedBuild(ID3, 'Three'))]
+
+    it('makes the preferred member active when it loaded', async () => {
+        expect(await openPreferring(ID3, all)).toBe(3)
+    })
+
+    it.each([
+        { label: 'failed to load', preferred: ID2, members: [all[0], { status: 'failed' } as MemberReply, all[2]] },
+        { label: 'is not among the members', preferred: 'z'.repeat(22), members: all },
+        { label: 'is not given', preferred: undefined, members: [{ status: 'not-found' } as MemberReply, all[1], all[2]] },
+    ])('makes the first loaded member active when the preferred one $label', async ({ preferred, members }) => {
+        expect(await openPreferring(preferred, members)).toBe(members[0].status === 'ok' ? 1 : 2)
+    })
+
+    it('returns the record it opened, so the caller holds every member id and the revision', async () => {
+        const held = heldDeps()
+        const opening = openBuildSet(SET_ID, held.deps, new AbortController().signal)
+        held.setCalls[0].resolve({ ok: true, set: { ...buildSet([ID1, ID2]), revision: 4 } })
+        await settle()
+        held.memberCalls[0].resolve(ok(namedBuild(ID1, 'One')))
+        held.memberCalls[1].resolve({ status: 'not-found' })
+        const set = opened(await opening)
+        expect({ members: set.record.members, revision: set.record.revision }).toEqual({ members: [ID1, ID2], revision: 4 })
+    })
+})
