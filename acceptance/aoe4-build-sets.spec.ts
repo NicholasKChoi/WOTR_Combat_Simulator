@@ -222,7 +222,7 @@ test.describe('the open set', () => {
     await expect.poll(() => new URL(page.url()).searchParams.has('s')).toBe(false)
   })
 
-  test('Save copy of a member that is not mine selects the copy and closes the set, leaving the set record as it was', async ({ page, request, client }) => {
+  test('Save copy of a member that is not mine selects the copy and closes the set, and the set still opens with its members', async ({ page, request, client }) => {
     const fixture = await createSetFixture(request, MEMBERS.slice(0, 2), client)
     await openSetLink(page, fixture.setId)
     const { created } = await saveCopy(page, 'Copied member')
