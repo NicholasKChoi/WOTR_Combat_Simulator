@@ -1,5 +1,5 @@
 import cn from 'classnames'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 import type { CreateNamedBuildResponse, UpdateNamedBuildResponse } from '../../../lib/aoe4-build-order/named-builds'
 import type { TextToBuildResult } from '../../../lib/aoe4-build-order/text-to-build'
@@ -33,6 +33,7 @@ interface BuildInputProps {
     view: EditorView
     onViewChange: (view: EditorView) => void
     runBarRef: RefObject<HTMLFormElement | null>
+    memberPicker?: ReactNode
 }
 
 const VIEWS: { view: EditorView; label: string }[] = [
@@ -40,7 +41,7 @@ const VIEWS: { view: EditorView; label: string }[] = [
     { view: 'table', label: 'Table' },
 ]
 
-export function BuildInput({ entries, selected, edited, onBuildSelect, duration, onDurationChange, durationError, status, settled, conversion, hasResult, busy = false, entry, editSecret, onCreated, onUpdated, onRenamed, onSubmit, view, onViewChange, runBarRef }: BuildInputProps) {
+export function BuildInput({ entries, selected, edited, onBuildSelect, duration, onDurationChange, durationError, status, settled, conversion, hasResult, busy = false, entry, editSecret, onCreated, onUpdated, onRenamed, onSubmit, view, onViewChange, runBarRef, memberPicker }: BuildInputProps) {
     return (
         <form
             ref={runBarRef}
@@ -79,6 +80,7 @@ export function BuildInput({ entries, selected, edited, onBuildSelect, duration,
                     })}
                 </select>
             </div>
+            {memberPicker}
             <div className={styles.runField}>
                 <label htmlFor="duration-seconds">Duration (seconds)</label>
                 <input

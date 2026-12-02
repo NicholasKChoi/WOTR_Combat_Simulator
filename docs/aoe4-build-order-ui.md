@@ -9,7 +9,7 @@ behavior against the model doc. This doc is the reference for what the page does
 ## Page
 
 The page is `/apps/aoe4-build-order`, made for a desktop viewport and supported from 1200 px wide. A run bar stays at the top of the viewport while the page scrolls, and it never takes more than 40% of the viewport height: when its content is taller, the bar scrolls inside itself. The page section turns off the browser's scroll anchoring, so a bar that shrinks does not move the page. The page only scrolls above the columns, so the bar stays stuck only as far as the page still scrolls. It
-holds the build select (labelled Build, see below), the `durationSeconds` number input (default 1200), a text/table toggle,
+holds the build select (labelled Build, see below), the member picker right after it while a build set is open (see Build sets), the `durationSeconds` number input (default 1200), a text/table toggle,
 a save panel (`save-panel`) on its own row, with the save buttons, Save a new version, Rename and Save as copy, and the save status (see below), and the run status (`auto-run-status`), which comes last. There is no run button: the page re-runs the simulation on edit. Below the bar, Build and Results sit side by side in two equal columns, always both shown, with no tabs. The two columns fill the viewport below the run bar and each scrolls on its own, so the page does not scroll to reach either column's content. The Tab order follows the DOM order: the `How this page works` button (see Help dialog), the run bar's controls, then the Build column, then the Results column, with no positive `tabindex` anywhere and no arrow-key handling in the workbench; within the save row the order is the buttons (Save a new version, Rename, Save as copy), the status, the link, then Copy link. The Build column and the Results column carry the headings `Build order` and `Results` at the same size; the text editor's textarea takes its accessible name from the `Build order` heading. The Text and Table buttons are never disabled by the Results column. The step table wraps to fit the Build panel's column, a table that still cannot fit scrolls inside its own box (`step-table-scroll`), and the Build panel itself never scrolls sideways. Resizing the viewport across 1200 px changes nothing but the sideways scroll described below: no panel is remounted and no run starts, so editor focus and text, an uncommitted table cell and the chart state carry across it. The server render is the same two-column layout, so the first paint is the layout the page keeps.
 
 Below 1200 px, including a phone or a browser zoom that makes the CSS viewport less than 1200 px wide, the page section is as wide as it is at 1200 px and holds the same two columns, and the document scrolls sideways; vertical behavior is unchanged and no notice is shown. The `Layout` container stays centered at its own max-width, so the section starts inside the viewport and overflows to the right of the container rather than starting at the page edge, and the `Layout` header stays as wide as the viewport.
@@ -18,14 +18,19 @@ The Build panel shows one editor view
 at a time: the text view is a textarea with a line number beside each line that grows to its text (at least 8
 rows) and does not scroll vertically itself (the Build column scrolls vertically; a line longer than the box scrolls sideways; filling the text from the select, a load or the table starts it scrolled to the left, while typing keeps the caret's scroll), and the table view is the
 step table. After a result, the text view also shows an annotation for each step line in a second gutter between the line numbers and the textarea: the step's kind colour as a left border and its started and finished times without labels (the finished time is hidden in the gutter, and the step table and its run cells still show it), dimmed in the same stale state as the step table; hovering the annotation, or putting the caret on its step line, shows a popover at once (not a delayed browser title), except for a completed step that waited for nothing (for a repeated step, one whose copies all completed with no wait in total), which has none, with the time it waited and what blocked it, and for a `waiting` or `not-reached` step it reads `Still waiting. Blocked by: ...` instead of a time; for a repeated step the gutter shows the combined started and finished times (see the run cell below) and the popover adds one line per copy (`Copy <n>: started ..., finished ..., waited ...` or `... still waiting`), each line its own block; the popover is drawn outside the narrow annotation column, opens beside the text (level with its line, to the right of the textarea, so it never covers the build text; when there is no room there it falls back to just below the line, or above it near the viewport bottom, and may overlap the text), stays inside the viewport and ignores the pointer, and the gutter lines stay unfocusable. Blank, comment, `start` and unparseable lines have an empty annotation. The text view is compact at every width: the gutter, annotations and textarea use a 0.875rem font, the annotation column is narrower and the gutter, annotation and textarea padding is tightened, so more of each line shows. Hovering a gutter annotation, or putting the caret on a step line, shades that step's span on the charts as a table row does; the last of the two inputs wins, so leaving a hovered annotation clears the shading and the popover until the next caret move, and blurring the textarea clears both. The step kinds are explained in the help dialog (see below); the page shows no kind legend in the text view or the table view. The view survives runs but not a reload.
-The select groups its entries as My builds (the builds this browser saved, newest first), Opened links (builds opened
-by a `?n=` or `?b=` link, in the order they were opened; a shared build reads `<name> (shared)` and a `?b=` build
-`<name> (<id>)`) and Templates (the shipped builds); an empty group is not shown. Choosing a template replaces the
+The select groups its entries as My builds (the builds this browser saved, newest first), Build sets (the sets in
+this browser's My sets list, read by their name, and a set opened by a `?s=` link, read `<name> (shared)`), Opened
+links (builds opened by a `?n=` or `?b=` link and the members of an opened set that are not in My builds, in the
+order they were opened; a shared build reads `<name> (shared)` and a `?b=` build `<name> (<id>)`) and Templates (the
+shipped builds); an empty group is not shown. Choosing a template replaces the
 text with its paste text and keeps the duration; choosing an opened `?b=` build restores its text and duration;
 choosing one of My builds or a shared build fetches its latest version, and the select, duration, text editor, step
 table and the save buttons are disabled while it loads, with no run until it ends. A failed fetch keeps the text,
 duration and selection and shows `That build was not found. The current build is unchanged.` or `That build could
-not be loaded. The current build is unchanged.`; the next choice clears it.
+not be loaded. The current build is unchanged.`; the next choice clears it. Choosing a set opens it (see Build sets):
+the same controls are disabled while the set and its members load, and a failure keeps the current build and shows
+`That build set was not found. The current build is unchanged.` or `That build set could not be loaded. The current
+build is unchanged.`.
 While the live text, or an opened build's duration, differs from the selected entry's loaded version (a template's
 duration never counts), the selected option reads `<label> (edited)` and the select has `data-edited="true"`
 (otherwise `"false"`); the marker follows typing, not the 500 ms pause. Choosing another entry while edited asks
@@ -34,7 +39,7 @@ closing an edited page asks the browser to confirm; an unedited page leaves with
 
 The input settles 500 ms (`AUTO_RUN_DEBOUNCE_MS`) after the last edit to the text, the step table or the duration,
 and the page then re-runs it; Enter in the duration field and choosing a build in the select settle the input at once.
-On load the default build settles and runs once; with a `?n=` or `?b=` link the opened build runs instead, once its load ends (the default build runs if the load fails). A settled input is converted with `textToBuildOrder` and the
+On load the default build settles and runs once; with a `?n=` or `?b=` link the opened build runs instead, and with a `?s=` link the set's first loaded member, once the load ends (the default build runs if the load fails). A settled input is converted with `textToBuildOrder` and the
 English catalog, and the checked `buildOrder` and `inputs.durationSeconds` are posted to the route only when the
 input is valid and differs from both the shown result's input and the one in flight; a newer request aborts the
 one in flight, and only the newest response is shown. The duration is checked in the browser: an empty field reads
@@ -303,10 +308,11 @@ name of 1 to 100 characters.` (`save-copy-name-error`) and Save copy (`save-copy
 the name or Save copy saves; Escape or Cancel (`save-copy-cancel`) closes the form and returns focus to Save as
 copy. The form closes when the save starts, and choosing another entry closes it. Each copy is a new named build
 with a new id, even for the same content. It becomes the newest of My builds and is selected, and the address gets
-`n=<id>`; when the settled input changed while the save was in flight, the new build is only added to My builds.
+`n=<id>`, which closes a set that is open; when the settled input changed while the save was in flight (an edit or
+a member switch), the new build is only added to My builds and an open set stays open.
 
 Save a new version replaces the selected build with the shown text and duration, keeping its name, and the build
-is no longer edited. A second tab or another browser that saved the build first makes the update fail with `This
+is no longer edited. With a set open it saves the active member and the address keeps `s=<id>`. A second tab or another browser that saved the build first makes the update fail with `This
 build changed somewhere else. Choose it again to get the latest version, or save a copy.`, and Save a new version
 stays disabled until the build is chosen again, which loads the latest version.
 
@@ -364,10 +370,11 @@ still open:
 Opening `/apps/aoe4-build-order?b=<id>` loads that build into the editor and runs it: the select gains an option
 `<name> (<id>)` under Opened links that is selected, the duration is the saved one, and the select, duration, text editor, step
 table and the save buttons are disabled while the build loads, with no run until it ends. A successful `?n=` or `?b=` load selects nothing and scrolls nothing. `?n=<id>` opens a named build the same way: one of My builds takes the name the server returns (so a stale stored name is replaced), any other loads as `<name>
-(shared)` under Opened links. When both are present `n` wins and `b` is not fetched. The first `n` or `b` in the
-address is the only one read, and a later change of either (back or forward) loads nothing. After a load or a
-choice the address follows the selected entry: `n=<id>` for My builds and shared builds, `b=<id>` for an opened
-`?b=` build, and neither for a template; other query keys are kept. A load that fails leaves the address as it was. For either key, an unknown or malformed id shows `That saved build was not found. Showing the
+(shared)` under Opened links. `?s=<id>` opens a build set (see Build sets). When several are present `s` wins over
+`n` and `n` over `b`, and only the winner is fetched; an empty value counts as absent. The first `s`, `n` or `b` in
+the address is the only one read, and a later change of any of them (back or forward) loads nothing. After a load or
+a choice the address follows the selected entry: `s=<id>` for a set, `n=<id>` for My builds and shared builds,
+`b=<id>` for an opened `?b=` build, and none of them for a template; other query keys are kept. A load that fails leaves the address as it was. For `n` or `b`, an unknown or malformed id shows `That saved build was not found. Showing the
 default build.`, and a load that failed shows `That saved build could not be loaded. Showing the default build.`;
 either runs the default build. A saved build whose text no longer converts opens as text with its issues and does
 not run.
@@ -380,6 +387,45 @@ unavailable right now. Try again later.`, or `The build could not be saved. Try 
 When saves are limited it reads `Too many saves. Try again in <n> seconds.` below a minute and `Too many saves. Try
 again in <m> minutes.` from a minute on (rounded up), or `Too many saves. Try again later.` when the wait is
 unknown.
+
+## Build sets
+
+A build set names one to three named builds, its members, in order. Opening `/apps/aoe4-build-order?s=<id>`, or
+choosing a set under Build sets in the select, loads the set and then all of its members at once; the select, the
+member picker, duration, text editor, step table and the save buttons are disabled until the loads end, with no run.
+A set listed in this browser's My sets list (`aoe4-build-order.my-sets`) reads by its name; a set opened by a link
+that is not listed joins Build sets as `<name> (shared)`. Each loaded member joins the select as a named build does
+when opened by `?n=`: one of My builds under My builds, any other as `<name> (shared)` under Opened links.
+
+The first member that loaded, in set order, is the active member: the editor and duration take its saved text and
+duration, and it runs as an opened build does. Every other member runs with its saved text and duration, and the
+charts draw every member's run, each at its position in the set. The select shows the set's entry; its `(edited)`
+marker, `data-edited`, the discard question and the save buttons follow the active member. The member picker
+(`set-member-picker`) sits in the run bar right after the select, so Tab reaches it next. It holds one button per
+member (`set-member`, with `data-position`), labelled `<position>. <name>` after a swatch in that position's line
+style, with `aria-pressed="true"` on the active member; Enter or Space on a button switches to it. A member whose
+build is not found or fails to load is a disabled button reading `<position>. unavailable` and draws nothing; the
+other members keep their positions. A label stays on one line. Each button is at most a third of the picker's width,
+and when a name does not fit its button only the name is cut, ending in an ellipsis; the swatch and `<position>. `
+are never cut, and a name that fits shows in full at any width. The button's hover title and accessible name hold
+the full label `<position>. <name>`.
+
+Switching to another member while the active one is edited asks `Discard your edits to "<label>"?` with the active
+member's label, and cancelling keeps it and its text. Otherwise the editor takes the other member's saved text and
+duration and runs it at once, and the member left runs with its saved text again; a member that stays inactive is
+not run again. Until the new member's run lands, the charts keep the run of the member left, at
+that member's position and dimmed, and draw nothing at the new member's. A shown run that belongs to no member (the
+build open before the set) draws no charts.
+
+While a set is open the address is `?s=<id>` only, and it stays so across member switches and Save a new version of
+the active member. Save as copy of the active member selects the copy (`?n=<id>`), which closes the set; the set
+itself does not change. Choosing an entry that is not a set closes the set: the picker goes, one run is drawn and
+`s` is removed from the address. A set that is not found, or whose members all fail to load, shows `That build set
+was not found. Showing the default build.` or `That build set could not be loaded. Showing the default build.` for a
+link, and runs the default build. Leaving the page while a set or its members load cancels those requests.
+
+The page reads My sets on load, while the browser can store it, and a change to My sets in another tab of the same
+browser re-reads the Build sets group; the open set's entry stays listed even when the new list no longer holds it.
 
 ## Saving a build from a script
 

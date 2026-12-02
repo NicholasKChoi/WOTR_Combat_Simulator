@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest'
+import type { SimulateResponse } from '../../../lib/aoe4-build-order/api'
+import type { BuildSet } from '../../../lib/aoe4-build-order/build-sets'
+import { listBuilds } from '../../../lib/aoe4-build-order/builds'
+import type { NamedBuild } from '../../../lib/aoe4-build-order/named-builds'
+import { formatBuildOrderText } from '../../../lib/aoe4-build-order/parse-text'
+import { entryLabel, namedEntry, type LibraryEntry } from './build-library'
+import { chartRunList, currentMember, openBuildSet, setRunMembers, type OpenMember, type SetOpenDeps, type SetOpenResult } from './set-open'
+import type { SetRuns } from './use-set-runs'
+
+const SET_ID = 'S'.repeat(22)
+const [ID1, ID2, ID3] = ['a', 'b', 'c'].map((c) => c.repeat(22))
+const [order] = listBuilds()
+
+function namedBuild(id: string, name: string, durationSeconds = 600): NamedBuild {
+    return { version: 1, id, buildOrder: { ...order, name }, durationSeconds, revision: 1, createdAt: '2026-12-01T08:00:00.000Z', updatedAt: '2026-12-01T08:00:00.000Z' }
+}
+
+function buildSet(members: string[]): BuildSet {
+    return { version: 1, id: SET_ID, name: 'FC vs rush', members, revision: 1, createdAt: '2026-12-01T08:00:00.000Z', updatedAt: '2026-12-01T08:00:00.000Z' }
+}
+
+type SetReply = Awaited<ReturnType<SetOpenDeps['loadSet']>>
+type MemberReply = Awaited<ReturnType<SetOpenDeps['loadMember']>>
+
+interface Held<T> {
+    id: string
+    signal: AbortSignal
+    resolve(value: T): void
+}
+
+async function settle(): Promise<void> {
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+}
+
+// Loaders that hold every reply until the test answers it.
+function heldDeps(owned: { builds?: string[]; sets?: string[] } = {}) {
+    const setCalls: Held<SetReply>[] = []
+    const memberCalls: Held<MemberReply>[] = []
+    const deps: SetOpenDeps = {
+        loadSet: (id, signal) => new Promise((resolve) => setCalls.push({ id, signal, resolve })),
+        loadMember: (id, signal) => new Promise((resolve) => memberCalls.push({ id, signal, resolve })),
+        myBuildIds: new Set(owned.builds ?? []),
+        mySetIds: new Set(owned.sets ?? []),
+    }
+    return { deps, setCalls, memberCalls }
+}
+
+const ok = (build: NamedBuild): MemberReply => ({ status: 'ok', build })
+
+async function open(members: MemberReply[], owned: { builds?: string[]; sets?: string[] } = {}): Promise<SetOpenResult> {
+    const ids = members.map((_, i) => [ID1, ID2, ID3][i])
+    const held = heldDeps(owned)
+    const opening = openBuildSet(SET_ID, held.deps, new AbortController().signal)
+    held.setCalls[0].resolve({ ok: true, set: buildSet(ids) })
+    await settle()
+    held.memberCalls.forEach((call, i) => call.resolve(members[i]))
+    return opening
+}
+
+function opened(result: SetOpenResult) {
+    if (result.status !== 'ok') throw new Error(`expected an opened set, got ${result.status}`)
+    return result.set
+}
+
+describe('openBuildSet', () => {
+    it('starts every member request before any member reply resolves', async () => {
+        const held = heldDeps()
+        const opening = openBuildSet(SET_ID, held.deps, new AbortController().signal)
+        held.setCalls[0].resolve({ ok: true, set: buildSet([ID1, ID2, ID3]) })
+        await settle()
+        expect(held.memberCalls.map((call) => call.id)).toEqual([ID1, ID2, ID3])
+        held.memberCalls.forEach((call, i) => call.resolve(ok(namedBuild(call.id, `B${i + 1}`))))
+        expect((await opening).status).toBe('ok')
+    })
+
+    it('keeps members in position order, marks a 404 or failed member unavailable, and makes the first loaded member active', async () => {
+        const set = opened(await open([{ status: 'not-found' }, ok(namedBuild(ID2, 'Second')), { status: 'failed' }]))
+        expect(set.members.map((member) => ('entry' in member ? member.entry.name : 'unavailable'))).toEqual(['unavailable', 'Second', 'unavailable'])
+        expect(set.members.map((member) => member.position)).toEqual([1, 2, 3])
+        expect(set.active).toBe(2)
+    })
+
+    it('adds a member in My builds as mine and any other as shared', async () => {
+        const set = opened(await open([ok(namedBuild(ID1, 'Mine')), ok(namedBuild(ID2, 'Theirs'))], { builds: [ID1] }))
+        expect(set.members.map((member) => ('entry' in member ? member.entry : null))).toEqual([
+            namedEntry('mine', namedBuild(ID1, 'Mine')),
+            namedEntry('shared', namedBuild(ID2, 'Theirs')),
+        ])
+    })
+
+    it.each([
+        ['in My sets', [SET_ID], 'FC vs rush'],
+        ['not in My sets', [], 'FC vs rush (shared)'],
+    ])('labels a set %s by its id ownership', async (_label, sets, label) => {
+        const set = opened(await open([ok(namedBuild(ID1, 'One'))], { sets }))
+        expect({ key: set.entry.key, id: set.entry.id, kind: set.entry.kind, label: entryLabel(set.entry, false) }).toEqual({ key: `set:${SET_ID}`, id: SET_ID, kind: 'set', label })
+    })
+
+    it.each([
+        { label: 'a 404', reply: { ok: false, status: 404 } as SetReply, status: 'not-found' },
+        { label: 'a network failure', reply: { ok: false, status: 'network' } as SetReply, status: 'failed' },
+        { label: 'a 500', reply: { ok: false, status: 500 } as SetReply, status: 'failed' },
+        { label: 'a body that did not parse', reply: { ok: false, status: 200 } as SetReply, status: 'failed' },
+    ])('reports $label set load as $status', async ({ reply, status }) => {
+        const held = heldDeps()
+        const opening = openBuildSet(SET_ID, held.deps, new AbortController().signal)
+        held.setCalls[0].resolve(reply)
+        expect(await opening).toEqual({ status })
+    })
+
+    it.each([
+        { label: 'every member fails', members: [{ status: 'not-found' }, { status: 'failed' }] as MemberReply[], status: 'failed' },
+        { label: 'one member loads', members: [{ status: 'failed' }, ok(namedBuild(ID2, 'Only'))] as MemberReply[], status: 'ok' },
+    ])('when $label the open is $status', async ({ members, status }) => {
+        expect((await open(members)).status).toBe(status)
+    })
+
+    it('after an abort before the set reply resolves to the droppable result and requests no member', async () => {
+        const held = heldDeps()
+        const abort = new AbortController()
+        const opening = openBuildSet(SET_ID, held.deps, abort.signal)
+        abort.abort()
+        held.setCalls[0].resolve({ ok: true, set: buildSet([ID1, ID2]) })
+        await settle()
+        expect(held.memberCalls).toEqual([])
+        expect(await opening).toEqual({ status: 'aborted' })
+    })
+
+    it('after an abort while member replies are held resolves to the droppable result and aborts every member signal', async () => {
+        const held = heldDeps()
+        const abort = new AbortController()
+        const opening = openBuildSet(SET_ID, held.deps, abort.signal)
+        held.setCalls[0].resolve({ ok: true, set: buildSet([ID1, ID2]) })
+        await settle()
+        expect(held.memberCalls.map((call) => call.signal.aborted)).toEqual([false, false])
+        abort.abort()
+        held.memberCalls.forEach((call) => call.resolve(ok(namedBuild(call.id, 'Late'))))
+        expect(await opening).toEqual({ status: 'aborted' })
+        expect(held.memberCalls.map((call) => call.signal.aborted)).toEqual([true, true])
+    })
+})
+
+const loaded = (position: 1 | 2 | 3, id: string, name: string, text: string, duration = '600'): OpenMember => ({
+    position,
+    entry: { key: `named:${id}`, kind: 'shared', name, id, loaded: { text, duration, revision: 1 } },
+})
+const unavailable = (position: 1 | 2 | 3): OpenMember => ({ position, unavailable: true })
+const keyOf = (member: OpenMember) => ('entry' in member ? member.entry.key : '')
+
+describe('setRunMembers', () => {
+    it('lists every member but the active one with its loaded text, duration and position, and marks an unavailable one', () => {
+        const members = [unavailable(1), loaded(2, ID2, 'Two', 'text two', '700'), loaded(3, ID3, 'Three', 'text three', '800')]
+        expect(setRunMembers(members, 3)).toEqual([
+            { position: 1, unavailable: true },
+            { position: 2, name: 'Two', text: 'text two', durationSeconds: 700 },
+        ])
+    })
+
+    it('takes a member saved since the open from the list, and never the active member', () => {
+        const member = loaded(2, ID2, 'Two', 'text at open')
+        const saved: LibraryEntry = { key: `named:${ID2}`, kind: 'mine', name: 'Two', id: ID2, loaded: { text: 'saved text', duration: '650', revision: 2 } }
+        const members = [loaded(1, ID1, 'One', 'one'), member].map((m) => currentMember(m, [saved]))
+        expect(setRunMembers(members, 1)).toEqual([{ position: 2, name: 'Two', text: 'saved text', durationSeconds: 650 }])
+    })
+
+    it('keeps the open version of a member whose listed entry holds no loaded version', () => {
+        const member = loaded(2, ID2, 'Two', 'text at open')
+        const reread: LibraryEntry = { key: `named:${ID2}`, kind: 'mine', name: 'Two', id: ID2, loaded: null }
+        expect(currentMember(member, [reread])).toBe(member)
+    })
+})
+
+describe('chartRunList', () => {
+    const result = (name: string) => ({ name }) as unknown as SimulateResponse
+    const members = [loaded(1, ID1, 'One', 'one'), loaded(2, ID2, 'Two', 'two'), loaded(3, ID3, 'Three', 'three')]
+    const shownFrom = (member: OpenMember, name = 'Shown') => ({ selected: keyOf(member), name, result: result('shown') })
+    const ok = (name: string) => ({ status: 'ok' as const, result: result(name) })
+
+    it('with no set draws the shown result alone at position 1', () => {
+        expect(chartRunList(null, { selected: 'template:T', name: 'T', result: result('shown') }, {})).toEqual({
+            runs: [{ position: 1, name: 'T', result: result('shown') }],
+            activePosition: 1,
+        })
+    })
+
+    it('draws the active member shown result at its position with the other members ok runs, in position order', () => {
+        const runs: SetRuns = { 1: ok('one'), 3: { status: 'running', result: null } }
+        expect(chartRunList(members, shownFrom(members[1], 'Two (edited)'), runs)).toEqual({
+            runs: [
+                { position: 1, name: 'One', result: result('one') },
+                { position: 2, name: 'Two (edited)', result: result('shown') },
+            ],
+            activePosition: 2,
+        })
+    })
+
+    it('draws a shown result of the member just left at that member, once, and nothing at the new active member', () => {
+        const runs: SetRuns = { 1: ok('one cached'), 3: ok('three') }
+        const list = chartRunList(members, shownFrom(members[0]), runs)
+        expect(list).toEqual({
+            runs: [
+                { position: 1, name: 'Shown', result: result('shown') },
+                { position: 3, name: 'Three', result: result('three') },
+            ],
+            activePosition: 1,
+        })
+    })
+
+    it('keeps a member position when an earlier member is unavailable', () => {
+        const withGap = [unavailable(1), members[1], members[2]]
+        const list = chartRunList(withGap, shownFrom(members[1]), { 1: { status: 'unavailable', result: null }, 3: ok('three') })
+        expect(list.runs.map((run) => run.position)).toEqual([2, 3])
+    })
+
+    it.each([
+        ['the shown result belongs to no member', { selected: 'template:T', name: 'T', result: result('shown') }],
+        ['there is no shown result', null],
+    ])('draws nothing when %s, even with other members ok', (_label, shown) => {
+        expect(chartRunList(members, shown, { 2: ok('two'), 3: ok('three') }).runs).toEqual([])
+    })
+})

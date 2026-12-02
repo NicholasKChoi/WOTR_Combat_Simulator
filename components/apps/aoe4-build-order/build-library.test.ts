@@ -14,17 +14,21 @@ import {
     isEdited,
     linkEntry,
     mineEntries,
+    mySetEntries,
     namedEntry,
     runName,
     savedMineEntry,
+    setEntry,
     templateEntries,
     withCreatedEntry,
     withLoadedEntry,
     withMyBuilds,
+    withMySets,
     withRenamedEntry,
     type LibraryEntry,
 } from './build-library'
 import { MY_BUILDS_MAX, type MyBuildEntry } from './my-builds-storage'
+import type { MySetEntry } from './my-sets-storage'
 
 const ID = 'a'.repeat(22)
 const B_ID = 'b'.repeat(22)
@@ -58,13 +62,15 @@ describe('entryKey', () => {
         expect(entryKey.template('ENG 1TC')).toBe('template:ENG 1TC')
         expect(entryKey.named(ID)).toBe(`named:${ID}`)
         expect(entryKey.link(ID)).toBe(`link:${ID}`)
+        expect(entryKey.set(ID)).toBe(`set:${ID}`)
     })
 })
 
 describe('LIBRARY_GROUPS', () => {
-    it('lists My builds, Opened links, Templates in order', () => {
+    it('lists My builds, Build sets, Opened links, Templates in order', () => {
         expect(LIBRARY_GROUPS).toEqual([
             { kind: ['mine'], label: 'My builds' },
+            { kind: ['set'], label: 'Build sets' },
             { kind: ['shared', 'link'], label: 'Opened links' },
             { kind: ['template'], label: 'Templates' },
         ])
@@ -87,6 +93,18 @@ describe('builders', () => {
             { key: `named:${ID}`, kind: 'mine', name: 'B', id: ID, loaded: null },
             { key: `named:${B_ID}`, kind: 'mine', name: 'A', id: B_ID, loaded: null },
         ])
+    })
+
+    it.each([true, false])('setEntry(mine=%s) keys a set entry by the set id with no loaded version', (mine) => {
+        expect(setEntry({ id: ID, name: 'FC vs rush' }, mine)).toEqual({ key: `set:${ID}`, kind: 'set', name: 'FC vs rush', id: ID, loaded: null, shared: !mine })
+    })
+
+    it('mySetEntries builds one mine set entry per stored set, in stored order', () => {
+        const sets: MySetEntry[] = [
+            { id: ID, name: 'Second', editSecret: 'S'.repeat(43), revision: 2, updatedAt: '2026-12-01T10:00:00.000Z' },
+            { id: B_ID, name: 'First', editSecret: 'S'.repeat(43), revision: 1, updatedAt: '2026-12-01T09:00:00.000Z' },
+        ]
+        expect(mySetEntries(sets)).toEqual([setEntry({ id: ID, name: 'Second' }, true), setEntry({ id: B_ID, name: 'First' }, true)])
     })
 
     it('linkEntry keys by the link id and keeps the stored name and duration', () => {
@@ -196,6 +214,25 @@ describe('list merges', () => {
         const shared = namedEntry('shared', namedBuild('c'.repeat(22), 'Shared', 1))
         expect(withMyBuilds([...templates, link, shared], mine)).toEqual([...templates, link, shared, ...mine])
     })
+
+    describe('withMySets', () => {
+        const C_ID = 'c'.repeat(22)
+        const kept = setEntry({ id: ID, name: 'Kept' }, true)
+        const gone = setEntry({ id: B_ID, name: 'Gone' }, true)
+        const shared = setEntry({ id: C_ID, name: 'Opened by link' }, false)
+
+        it.each([
+            ['drops a mine set the re-read no longer lists', null, [...templates, shared, kept]],
+            ['keeps the open set even when the re-read no longer lists it', gone.key, [...templates, gone, shared, kept]],
+        ])('%s', (_label, openKey, expected) => {
+            expect(withMySets([...templates, gone, shared], [kept], openKey)).toEqual(expected)
+        })
+
+        it('takes the re-read entry for a set the list had as shared, so it reads as mine', () => {
+            const mine = setEntry({ id: C_ID, name: 'Opened by link' }, true)
+            expect(withMySets([shared], [mine], shared.key).map((entry) => entryLabel(entry, false))).toEqual(['Opened by link'])
+        })
+    })
 })
 
 describe('withRenamedEntry', () => {
@@ -245,6 +282,15 @@ describe('entryLabel', () => {
         ['link', 'Name', true, `Name (${ID}) (edited)`],
     ] as const)('%s %s edited=%s reads %s', (kind, name, edited, expected) => {
         expect(entryLabel(libraryEntry({ key: 'k', kind, name, id: ID }), edited)).toBe(expected)
+    })
+
+    it.each([
+        ['in My sets', true, false, 'FC vs rush'],
+        ['in My sets, edited', true, true, 'FC vs rush (edited)'],
+        ['not in My sets', false, false, 'FC vs rush (shared)'],
+        ['not in My sets, edited', false, true, 'FC vs rush (shared) (edited)'],
+    ] as const)('a set %s reads its name with the shared marker only when not mine', (_label, mine, edited, expected) => {
+        expect(entryLabel(setEntry({ id: ID, name: 'FC vs rush' }, mine), edited)).toBe(expected)
     })
 })
 

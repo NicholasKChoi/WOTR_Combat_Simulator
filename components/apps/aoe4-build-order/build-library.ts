@@ -2,8 +2,9 @@ import type { NamedBuild } from '../../../lib/aoe4-build-order/named-builds'
 import { formatBuildOrderText } from '../../../lib/aoe4-build-order/parse-text'
 import { SAVED_NAME_MAX_CHARS, type SavedBuild } from '../../../lib/aoe4-build-order/saved-builds'
 import { MY_BUILDS_MAX, type MyBuildEntry } from './my-builds-storage'
+import type { MySetEntry } from './my-sets-storage'
 
-export type LibraryEntryKind = 'template' | 'mine' | 'shared' | 'link'
+export type LibraryEntryKind = 'template' | 'mine' | 'shared' | 'link' | 'set'
 
 export interface LoadedVersion {
     text: string
@@ -17,10 +18,13 @@ export interface LibraryEntry {
     name: string
     id: string | null
     loaded: LoadedVersion | null
+    // Set entries only: true for a set this browser did not create.
+    shared?: boolean
 }
 
 export const LIBRARY_GROUPS: readonly { kind: readonly LibraryEntryKind[]; label: string }[] = [
     { kind: ['mine'], label: 'My builds' },
+    { kind: ['set'], label: 'Build sets' },
     { kind: ['shared', 'link'], label: 'Opened links' },
     { kind: ['template'], label: 'Templates' },
 ]
@@ -29,6 +33,7 @@ export const entryKey = {
     template: (name: string): string => `template:${name}`,
     named: (id: string): string => `named:${id}`,
     link: (id: string): string => `link:${id}`,
+    set: (id: string): string => `set:${id}`,
 }
 
 const EDITED_SUFFIX = ' (edited)'
@@ -69,6 +74,14 @@ export function namedEntry(kind: 'mine' | 'shared', build: NamedBuild): LibraryE
     }
 }
 
+export function setEntry(set: { id: string; name: string }, mine: boolean): LibraryEntry {
+    return { key: entryKey.set(set.id), kind: 'set', name: set.name, id: set.id, loaded: null, shared: !mine }
+}
+
+export function mySetEntries(stored: readonly MySetEntry[]): LibraryEntry[] {
+    return stored.map((entry) => setEntry(entry, true))
+}
+
 export function savedMineEntry(id: string, name: string, input: { text: string; duration: string }, revision: number): LibraryEntry {
     return { key: entryKey.named(id), kind: 'mine', name, id, loaded: { text: input.text, duration: input.duration, revision } }
 }
@@ -78,6 +91,13 @@ export function withMyBuilds(list: readonly LibraryEntry[], mine: readonly Libra
     const mineKeys = new Set(mine.map((entry) => entry.key))
     const kept = list.filter((entry) => !mineKeys.has(entry.key))
     return [...kept, ...mine.map((entry) => ({ ...entry, loaded: listed.get(entry.key)?.loaded ?? entry.loaded }))]
+}
+
+// The re-read My sets replace the listed ones; a shared set and the open set (`keepKey`) stay listed.
+export function withMySets(list: readonly LibraryEntry[], mine: readonly LibraryEntry[], keepKey: string | null): LibraryEntry[] {
+    const mineKeys = new Set(mine.map((entry) => entry.key))
+    const kept = list.filter((entry) => entry.kind !== 'set' || (!mineKeys.has(entry.key) && (entry.shared === true || entry.key === keepKey)))
+    return [...kept, ...mine]
 }
 
 export function withCreatedEntry(list: readonly LibraryEntry[], entry: LibraryEntry, selectedKey: string): LibraryEntry[] {
@@ -110,7 +130,8 @@ export function withRenamedEntry(list: readonly LibraryEntry[], id: string, name
 }
 
 export function entryLabel(entry: LibraryEntry, edited: boolean): string {
-    const base = entry.kind === 'shared' ? `${entry.name} (shared)` : entry.kind === 'link' ? `${entry.name} (${entry.id})` : entry.name
+    const shared = entry.kind === 'shared' || (entry.kind === 'set' && entry.shared === true)
+    const base = shared ? `${entry.name} (shared)` : entry.kind === 'link' ? `${entry.name} (${entry.id})` : entry.name
     return edited ? `${base}${EDITED_SUFFIX}` : base
 }
 

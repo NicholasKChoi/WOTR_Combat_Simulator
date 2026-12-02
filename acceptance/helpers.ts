@@ -183,6 +183,11 @@ export async function openSavedBuild(page: Page, id: string) {
   await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
 }
 
+export async function openBuildSetLink(page: Page, setId: string) {
+  await page.goto(`${AOE4_PAGE}?s=${setId}`)
+  await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
+}
+
 // Call just before reloading or leaving an edited page: Playwright dismisses an unhandled dialog, which cancels the unload.
 export function acceptBeforeUnload(page: Page): void {
   page.once('dialog', async (dialog) => {
@@ -443,12 +448,48 @@ export const BUILD_SETS_PATH = '/api/aoe4-build-order/build-sets'
 export const buildSetUrl = (id: string) => `${BUILD_SETS_PATH}/${id}`
 
 // The client comes from the request context, such as gatedTest's x-forwarded-for. `data` may be a Buffer, sent as is.
-export function postBuildSet(request: APIRequestContext, data: unknown, timeout = 10_000) {
-  return request.post(BUILD_SETS_PATH, { data, headers: { 'Content-Type': 'application/json' }, timeout })
+export function postBuildSet(request: APIRequestContext, data: unknown, timeout = 10_000, headers: Record<string, string> = {}) {
+  return request.post(BUILD_SETS_PATH, { data, headers: { ...headers, 'Content-Type': 'application/json' }, timeout })
 }
 
 export function putBuildSet(request: APIRequestContext, id: string, data: unknown, headers: Record<string, string>, timeout = 10_000) {
   return request.put(buildSetUrl(id), { data, headers: { ...headers, 'Content-Type': 'application/json' }, timeout })
+}
+
+export const FIXTURE_SET_NAME = 'Fixture set'
+
+// A save request body whose duration and villager count set its run apart from another member's.
+export function setMemberBody(name: string, durationSeconds: number, villagers: number) {
+  const body = saveBody(name)
+  return { durationSeconds, buildOrder: { ...body.buildOrder, steps: [{ ...body.buildOrder.steps[0], count: villagers }] } }
+}
+
+export interface SetFixture {
+  setId: string
+  memberIds: string[]
+  editSecret: string
+}
+
+// Each fixture write spends `client`'s save rate budget.
+export async function createNamedFixture(request: APIRequestContext, body: unknown, client: string): Promise<Created> {
+  const response = await postNamedBuild(request, body, client, WARM_UP_TIMEOUT_MS)
+  expect(response.status(), await response.text()).toBe(201)
+  return (await response.json()) as Created
+}
+
+export async function createSetAs(request: APIRequestContext, members: readonly string[], client: string, name = FIXTURE_SET_NAME): Promise<Created> {
+  const response = await postBuildSet(request, { name, members }, WARM_UP_TIMEOUT_MS, { 'x-forwarded-for': client })
+  expect(response.status(), await response.text()).toBe(201)
+  return (await response.json()) as Created
+}
+
+// One named build per element of `builds` (save request bodies, as `saveBody` builds them), then one set over them
+// named FIXTURE_SET_NAME.
+export async function createSetFixture(request: APIRequestContext, builds: readonly unknown[], client = uniqueClient('set-fixture')): Promise<SetFixture> {
+  const memberIds: string[] = []
+  for (const body of builds) memberIds.push((await createNamedFixture(request, body, client)).id)
+  const created = await createSetAs(request, memberIds, client)
+  return { setId: created.id, memberIds, editSecret: created.editSecret }
 }
 
 // Playwright JSON-encodes a string `data`, so a raw body (a bare JSON value, an oversized body) goes as a Buffer.

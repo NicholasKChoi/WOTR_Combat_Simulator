@@ -22,6 +22,7 @@ import {
     isEdited,
     linkEntry,
     mineEntries,
+    mySetEntries,
     namedEntry,
     runName,
     savedMineEntry,
@@ -29,16 +30,31 @@ import {
     withCreatedEntry,
     withLoadedEntry,
     withMyBuilds,
+    withMySets,
     withRenamedEntry,
     type LibraryEntry,
 } from '../../components/apps/aoe4-build-order/build-library'
 import { type InitialBuildQuery, initialBuildQuery, nextBuildQuery } from '../../components/apps/aoe4-build-order/build-query'
 import { MY_BUILDS_STORAGE_KEY, type MyBuildEntry, myBuildsAvailable, readMyBuilds } from '../../components/apps/aoe4-build-order/my-builds-storage'
+import { MY_SETS_STORAGE_KEY, readMySets } from '../../components/apps/aoe4-build-order/my-sets-storage'
 import { loadNamedBuild } from '../../components/apps/aoe4-build-order/named-build-client'
+import { loadBuildSet } from '../../components/apps/aoe4-build-order/build-set-client'
+import {
+    chartRunList,
+    currentMember,
+    loadedMember,
+    openBuildSet,
+    setRunMembers,
+    type OpenMember,
+    type OpenedSet,
+    type SetOpenDeps,
+} from '../../components/apps/aoe4-build-order/set-open'
+import { SetMemberPicker } from '../../components/apps/aoe4-build-order/set-member-picker'
+import { useSetRuns } from '../../components/apps/aoe4-build-order/use-set-runs'
 import { clearStoredPin, readStoredPin, writeStoredPin } from '../../components/apps/aoe4-build-order/pin-storage'
 import { ComparePanel } from '../../components/apps/aoe4-build-order/compare-panel'
 import { KEY_RESULTS_PANEL_ID } from '../../components/apps/aoe4-build-order/chart-layout'
-import type { ChartRun } from '../../components/apps/aoe4-build-order/chart-rows'
+import type { RunPosition } from '../../components/apps/aoe4-build-order/chart-rows'
 import { Results } from '../../components/apps/aoe4-build-order/results'
 import { StepTable } from '../../components/apps/aoe4-build-order/step-table'
 import { mergeExternalEdit } from '../../components/apps/aoe4-build-order/step-table-model'
@@ -93,7 +109,34 @@ const CHOOSE_ERRORS = {
     failed: 'That build could not be loaded. The current build is unchanged.',
 }
 
+const SET_LOAD_ERRORS = {
+    'not-found': 'That build set was not found. Showing the default build.',
+    failed: 'That build set could not be loaded. Showing the default build.',
+}
+
+const SET_CHOOSE_ERRORS = {
+    'not-found': 'That build set was not found. The current build is unchanged.',
+    failed: 'That build set could not be loaded. The current build is unchanged.',
+}
+
+interface OpenSet {
+    key: string
+    members: OpenMember[]
+    active: RunPosition
+}
+
 type EntryLoad = { status: 'ok'; entry: LibraryEntry } | { status: 'not-found' } | { status: 'failed' }
+
+function setOpenDeps(): SetOpenDeps {
+    const storage = browserStorage()
+    const ids = (stored: readonly { id: string }[]) => new Set(stored.map((entry) => entry.id))
+    return {
+        loadSet: loadBuildSet,
+        loadMember: loadNamedBuild,
+        myBuildIds: ids(storage === null ? [] : readMyBuilds(storage)),
+        mySetIds: ids(storage === null ? [] : readMySets(storage)),
+    }
+}
 
 async function loadNamedEntry(kind: 'mine' | 'shared', id: string, signal: AbortSignal): Promise<EntryLoad> {
     const loaded = await loadNamedBuild(id, signal)
@@ -144,6 +187,8 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const [loadError, setLoadError] = useState<string | null>(null)
     const [active, setActive] = useState<{ result: SimulateResponse; step: number } | null>(null)
     const [secrets, setSecrets] = useState<Record<string, string>>({})
+    const [openSet, setOpenSet] = useState<OpenSet | null>(null)
+    const openSetRef = useRef(openSet)
     const pinTouched = useRef(false)
     const runBarRef = useRef<HTMLFormElement>(null)
     useRunBarHeight(runBarRef)
@@ -156,7 +201,13 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const selectedRef = useRef(selected)
     const run: Run | null = shown === null ? null : { text: shown.text, durationSeconds: shown.durationSeconds, name: runName(entries, shown.text, shown.selected) }
     const runLabel = run?.name ?? ''
-    const chartRuns = useMemo<ChartRun[] | null>(() => (result === null ? null : [{ position: 1, name: runLabel, result }]), [result, runLabel])
+    const setMembers = useMemo(() => openSet?.members.map((member) => currentMember(member, entries)) ?? null, [openSet, entries])
+    const runMembers = useMemo(() => (openSet === null || setMembers === null ? [] : setRunMembers(setMembers, openSet.active)), [openSet, setMembers])
+    const setRuns = useSetRuns(runMembers, catalog)
+    const runList = useMemo(
+        () => chartRunList(setMembers, result === null || shown === null ? null : { selected: shown.selected, name: runLabel, result }, setRuns),
+        [setMembers, result, shown, runLabel, setRuns],
+    )
     const selectedEntry = entries.find((entry) => entry.key === selected)
     const edited = isEdited(selectedEntry, { text, duration })
     const editSecret = selectedEntry?.kind === 'mine' && selectedEntry.id !== null ? (secrets[selectedEntry.id] ?? null) : null
@@ -206,14 +257,29 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         const storage = browserStorage()
         if (storage === null || !myBuildsAvailable(storage)) return
         const stored = readMyBuilds(storage)
-        setEntries((list) => withMyBuilds(list, mineEntries(stored)))
+        const sets = mySetEntries(readMySets(storage))
+        setEntries((list) => withMySets(withMyBuilds(list, mineEntries(stored)), sets, null))
         setSecrets(secretsOf(stored))
     }, [])
 
     useEffect(() => {
         settledRef.current = settled
         selectedRef.current = selected
-    }, [settled, selected])
+        openSetRef.current = openSet
+    }, [settled, selected, openSet])
+
+    const openSetKey = openSet?.key ?? null
+    useEffect(() => {
+        function reread(event: StorageEvent) {
+            if (event.key !== null && event.key !== MY_SETS_STORAGE_KEY) return
+            const storage = browserStorage()
+            if (storage === null || !myBuildsAvailable(storage)) return
+            const sets = mySetEntries(readMySets(storage))
+            setEntries((list) => withMySets(list, sets, openSetKey))
+        }
+        window.addEventListener('storage', reread)
+        return () => window.removeEventListener('storage', reread)
+    }, [openSetKey])
 
     useEffect(() => {
         function reread(event: StorageEvent) {
@@ -236,12 +302,14 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         setInitialQuery(query)
         if (query.kind === 'none') return
         const controller = new AbortController()
-        void loadInitialEntry(query, controller.signal).then((loaded) => {
-            if (controller.signal.aborted) return
+        const loading = query.kind === 'set' ? openBuildSet(query.id, setOpenDeps(), controller.signal) : loadInitialEntry(query, controller.signal)
+        void loading.then((loaded) => {
+            if (controller.signal.aborted || loaded.status === 'aborted') return
             if (loaded.status === 'ok') {
-                showEntry(loaded.entry)
+                if ('set' in loaded) showSet(loaded.set)
+                else showEntry(loaded.entry)
             } else {
-                setLoadError(LOAD_ERRORS[loaded.status])
+                setLoadError((query.kind === 'set' ? SET_LOAD_ERRORS : LOAD_ERRORS)[loaded.status])
             }
             setLoadEnded(true)
         })
@@ -262,11 +330,50 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         const nextText = entry.loaded?.text ?? text
         const nextDuration = entry.loaded?.duration ?? duration
         setEntries((list) => withLoadedEntry(list, entry))
+        setOpenSet(null)
         setSelected(entry.key)
         editText(nextText)
         setDuration(nextDuration)
         replaceBuildQuery(entry)
         return { text: nextText, duration: nextDuration, selected: entry.key }
+    }
+
+    function showMember(member: LibraryEntry & { loaded: { text: string; duration: string | null } }): LiveInput {
+        const nextDuration = member.loaded.duration ?? duration
+        setSelected(member.key)
+        editText(member.loaded.text)
+        setDuration(nextDuration)
+        return { text: member.loaded.text, duration: nextDuration, selected: member.key }
+    }
+
+    function showSet(opened: OpenedSet): LiveInput {
+        const active = loadedMember(opened.members, opened.active)!
+        const loaded = opened.members.flatMap((member) => ('entry' in member ? [member.entry] : []))
+        setEntries((list) => loaded.reduce(withLoadedEntry, withLoadedEntry(list, opened.entry)))
+        setOpenSet({ key: opened.entry.key, members: opened.members, active: opened.active })
+        replaceBuildQuery(opened.entry)
+        return showMember(active)
+    }
+
+    function switchMember(position: RunPosition) {
+        if (openSet === null || setMembers === null || position === openSet.active) return
+        const member = loadedMember(setMembers, position)
+        if (member === null) return
+        if (selectedEntry !== undefined && edited && !confirmDiscard(entryLabel(selectedEntry, false))) return
+        setOpenSet({ ...openSet, active: position })
+        autoRun.flush(showMember(member))
+    }
+
+    function startChoose<T>(load: (signal: AbortSignal) => Promise<T>, finish: (loaded: T) => void) {
+        const controller = new AbortController()
+        chooseAbort.current = controller
+        setChoosing(true)
+        void load(controller.signal).then((loaded) => {
+            if (controller.signal.aborted) return
+            chooseAbort.current = null
+            setChoosing(false)
+            finish(loaded)
+        })
     }
 
     function chooseEntry(key: string) {
@@ -284,16 +391,25 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
             autoRun.flush(showEntry(entry))
             return
         }
-        const controller = new AbortController()
-        chooseAbort.current = controller
-        setChoosing(true)
-        void loadNamedEntry(entry.kind, entry.id, controller.signal).then((loaded) => {
-            if (controller.signal.aborted) return
-            chooseAbort.current = null
-            setChoosing(false)
-            if (loaded.status === 'ok') autoRun.flush(showEntry(loaded.entry))
-            else setLoadError(CHOOSE_ERRORS[loaded.status])
-        })
+        const id = entry.id
+        if (entry.kind === 'set') {
+            startChoose(
+                (signal) => openBuildSet(id, setOpenDeps(), signal),
+                (opened) => {
+                    if (opened.status === 'ok') autoRun.flush(showSet(opened.set))
+                    else if (opened.status !== 'aborted') setLoadError(SET_CHOOSE_ERRORS[opened.status])
+                },
+            )
+            return
+        }
+        const kind = entry.kind
+        startChoose(
+            (signal) => loadNamedEntry(kind, id, signal),
+            (loaded) => {
+                if (loaded.status === 'ok') autoRun.flush(showEntry(loaded.entry))
+                else setLoadError(CHOOSE_ERRORS[loaded.status])
+            },
+        )
     }
 
     function recordCreated(response: CreateNamedBuildResponse, input: LiveInput, name: string) {
@@ -302,6 +418,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         const selectedBefore = selectedRef.current
         setEntries((list) => withCreatedEntry(list, entry, selectedBefore))
         if (!sameInput(input, settledRef.current)) return
+        setOpenSet(null)
         setSelected(entry.key)
         autoRun.flush({ text: input.text, duration: input.duration, selected: entry.key })
         replaceBuildQuery(entry)
@@ -311,12 +428,12 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         const key = entryKey.named(response.id)
         const loaded = { text: input.text, duration: input.duration, revision: response.revision }
         setEntries((list) => list.map((entry) => (entry.key === key ? { ...entry, loaded } : entry)))
-        if (selectedRef.current === key) replaceBuildQuery({ kind: 'mine', id: response.id })
+        if (selectedRef.current === key && openSetRef.current === null) replaceBuildQuery({ kind: 'mine', id: response.id })
     }
 
     function recordRenamed(response: UpdateNamedBuildResponse, name: string) {
         setEntries((list) => withRenamedEntry(list, response.id, name, response.revision))
-        if (selectedRef.current === entryKey.named(response.id)) replaceBuildQuery({ kind: 'mine', id: response.id })
+        if (selectedRef.current === entryKey.named(response.id) && openSetRef.current === null) replaceBuildQuery({ kind: 'mine', id: response.id })
     }
 
     const alreadyPinned = result !== null && run !== null && pin !== null && pin.text === run.text && pin.durationSeconds === run.durationSeconds
@@ -349,7 +466,15 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                 <BuildInput
                     runBarRef={runBarRef}
                     entries={entries}
-                    selected={selected}
+                    selected={openSet?.key ?? selected}
+                    memberPicker={
+                        <SetMemberPicker
+                            members={setMembers?.map((member) => ({ position: member.position, name: 'entry' in member ? member.entry.name : null })) ?? null}
+                            active={openSet?.active ?? 1}
+                            disabled={busy}
+                            onSwitch={switchMember}
+                        />
+                    }
                     edited={edited}
                     onBuildSelect={chooseEntry}
                     duration={duration}
@@ -437,10 +562,10 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                                 collapsed={chartLayout.layout.collapsed.includes(KEY_RESULTS_PANEL_ID)}
                                 onToggleCollapsed={() => chartLayout.toggle(KEY_RESULTS_PANEL_ID)}
                             />
-                            {chartRuns !== null ? (
+                            {runList.runs.length > 0 ? (
                                 <Results
-                                    runs={chartRuns}
-                                    activePosition={1}
+                                    runs={runList.runs}
+                                    activePosition={runList.activePosition}
                                     activeStep={activeStep}
                                     dimmed={stale}
                                     describedByStatus={statusDescribesResults(stale, status, true)}
