@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MY_BUILDS_BACKUP_KEY, MY_BUILDS_MAX, MY_BUILDS_STORAGE_KEY, myBuildsAvailable, readMyBuilds, upsertMyBuild, type MyBuildEntry } from './my-builds-storage'
-import { fakeStorage, throwingStorage } from './storage-test-helpers'
+import { fakeStorage, recorded, throwingStorage, writesOf } from './storage-test-helpers'
 
 const id = (n: number): string => `${n}`.padStart(22, 'a')
 const SECRET = 'S'.repeat(43)
@@ -11,21 +11,6 @@ function entry(n: number, updatedAt: string, extra: Partial<MyBuildEntry> = {}):
 
 const stored = (builds: unknown[]): string => JSON.stringify({ version: 1, builds })
 const AT = '2026-11-10T10:00:00Z'
-
-function recorded(entries: Record<string, string> = {}, overrides: Partial<Storage> = {}): { storage: ReturnType<typeof fakeStorage>; calls: string[] } {
-    const storage = fakeStorage(entries)
-    const calls: string[] = []
-    const { getItem, setItem, removeItem } = storage
-    Object.assign(storage, {
-        getItem: (key: string) => (calls.push(`get:${key}`), getItem(key)),
-        setItem: (key: string, value: string) => (calls.push(`set:${key}`), setItem(key, value)),
-        removeItem: (key: string) => (calls.push(`remove:${key}`), removeItem(key)),
-        ...overrides,
-    })
-    return { storage, calls }
-}
-
-const writesOf = (calls: readonly string[]): string[] => calls.filter((call) => !call.startsWith('get:'))
 
 const unreadable: [string, string][] = [
     ['non-JSON text', '{nope'],

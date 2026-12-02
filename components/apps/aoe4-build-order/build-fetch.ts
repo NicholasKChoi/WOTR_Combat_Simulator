@@ -8,16 +8,30 @@ export interface JsonReply {
     body: unknown
 }
 
-export async function loadJson<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<LoadJsonResult<T>> {
+export type FetchJsonResult<T> = { ok: true; value: T } | { ok: false; status: number | 'network' }
+
+export async function fetchJson<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<FetchJsonResult<T>> {
+    let response: Response
     try {
-        const response = await fetch(path, { headers: { Accept: 'application/json' }, signal })
-        if (response.status === 404) return { status: 'not-found' }
-        if (response.status !== 200) return { status: 'failed' }
-        const parsed = schema.safeParse(await response.json())
-        return parsed.success ? { status: 'ok', value: parsed.data } : { status: 'failed' }
+        response = await fetch(path, { headers: { Accept: 'application/json' }, signal })
     } catch {
-        return { status: 'failed' }
+        return { ok: false, status: 'network' }
     }
+    if (response.status !== 200) return { ok: false, status: response.status }
+    let body: unknown
+    try {
+        body = await response.json()
+    } catch {
+        return { ok: false, status: 200 }
+    }
+    const parsed = schema.safeParse(body)
+    return parsed.success ? { ok: true, value: parsed.data } : { ok: false, status: 200 }
+}
+
+export async function loadJson<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<LoadJsonResult<T>> {
+    const result = await fetchJson(path, schema, signal)
+    if (result.ok) return { status: 'ok', value: result.value }
+    return result.status === 404 ? { status: 'not-found' } : { status: 'failed' }
 }
 
 export async function sendJson(
