@@ -736,6 +736,7 @@ test.describe('Edit set', () => {
     await page.waitForTimeout(AUTO_RUN_DEBOUNCE_MS + 500)
     expect([memberGets.length, posts.length]).toEqual([gets, runs])
     await expect(checkedOption(page)).toHaveText('Renamed set (edited)')
+    await expect(textarea(page)).toHaveValue(EDITED_COPY_TEXT)
     expect((await storedSets(page)).sets).toEqual([{ id: set.id, name: 'Renamed set', editSecret: set.editSecret, revision: first.revision, updatedAt: first.updatedAt }])
 
     await renameSet(page, 'Renamed twice')
