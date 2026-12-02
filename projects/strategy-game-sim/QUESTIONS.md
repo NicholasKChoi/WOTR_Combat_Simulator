@@ -25,4 +25,19 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q163
+next: Q164
+
+## Q163: Triage: ENG 1TC build idles 8 villagers at sheep run-out
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: A: wrong sim output the owner sees; Priority low (nothing else waits)
+priority: low
+thread: 1577504358952730815
+answered: 2026-12-02T01:59Z discord
+
+Found while reviewing SGS-231 (builds.test.ts checks). The ENG 1TC prebuilt build leaves 8 villagers idle when the sheep run out (~1800 s); the sheep check in lib/aoe4-build-order/builds.test.ts skips that build by name, so nothing catches it.
+- Visible wrong behavior (idle villagers) in a shipped build, cause plain: the build's gather assignments.
+
+### Answer
+A) standalone bug
