@@ -480,7 +480,7 @@ async function freshPage(browser: Browser, baseURL: string | undefined): Promise
 
 async function fillNewSet(page: Page, name: string, builds: { id: string }[]) {
   await newSetButton(page).click()
-    await setFormBox(page).waitFor()
+  await setFormBox(page).waitFor()
   await setName(page).fill(name)
   for (const [i, build] of builds.entries()) await setSlot(page, i + 1).selectOption(build.id)
 }
@@ -769,7 +769,6 @@ test.describe('Edit set', () => {
     await expect(setFormBox(page)).toBeVisible()
 
     answerDialog(page, true)
-    const responded = page.waitForResponse((r) => isSetPut(r.request()))
     await setSave(page).click()
     await expect(page.getByTestId('set-member')).toHaveText([`1. ${FORM_NAMES[0]}`, `2. ${FORM_NAMES[2]}`])
   })
@@ -816,9 +815,9 @@ test.describe('Edit set conflict', () => {
     await expect(checkedOption(page)).toHaveText('Changed elsewhere')
     expect((await storedSets(page)).sets[0]).toMatchObject({ id: set.id, name: 'Changed elsewhere', revision: 2 })
 
-    const puts = seen(page, 'request', isSetPut)
     const responded = page.waitForResponse((r) => isSetPut(r.request()))
     await renameSet(page, 'Local edit again')
+    expect((await responded).status()).toBe(200)
   })
 
   for (const trigger of [
