@@ -69,7 +69,7 @@ export function requestKey(request: SimulateRequest): string {
 
 type SettledFields = Pick<AutoRunState, 'settled' | 'conversion' | 'durationError' | 'request'>
 
-type Outcome =
+export type Outcome =
     | { kind: 'result'; result: SimulateResponse }
     | { kind: 'rejected'; issues: BuildOrderIssue[]; omittedIssues: number }
     | { kind: 'failed'; status: number | null }
@@ -104,7 +104,7 @@ function shownInput(settled: LiveInput): ShownInput {
     return { text: settled.text, durationSeconds: Number(settled.duration), selected: settled.selected }
 }
 
-async function readOutcome(response: Response): Promise<Outcome> {
+export async function readOutcome(response: Response): Promise<Outcome> {
     if (response.ok) return { kind: 'result', result: await response.json() }
     if (response.status === 400) {
         const rejection = await readRejection(response)
