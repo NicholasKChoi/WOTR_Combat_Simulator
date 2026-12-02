@@ -26,14 +26,3 @@ Detail goes in the research report. Each item has this shape:
     <the owner's answer; empty while open>
 
 next: Q163
-
-## Q162: Restart the question bot (code mismatch)?
-kind: handoff
-blocks: none
-options: A) Done | B) Not now
-priority: low
-thread: 1577468959563718818
-
-The question bot running now does not match the current bot code, so the board may not post to Discord until it is restarted. Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service. Nothing waits on it except Discord delivery of Q161.
-
-### Answer

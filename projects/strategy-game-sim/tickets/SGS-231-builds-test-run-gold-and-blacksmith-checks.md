@@ -67,3 +67,15 @@ none
 - Underspecified: criterion 5 said all pre-existing assertions stay, contradicting Scope moving the `second?.depletedAt` null assertion into the second-deposit test.
 - Changed: criterion 5 names that one moved assertion as the exception; nothing else.
 - Branch work: none exists yet.
+
+## Rework 1 - 2026-12-01 (review)
+
+Source: reports/SGS-231-review-8.md; passed tips: none; bounced tip: faaea2bdc0ff808153b5abae254ab3c486c55047
+
+### Findings
+
+- `lib/aoe4-build-order/builds.test.ts:18-23,31`: the file declares its own `Build` alias although `./model` exports `BuildOrder` and `BuildStep`; `movesAll` is not a type guard, so lines 22 and 31 repeat `step.action === 'move'` only to narrow the type.
+
+### Required fixes
+
+- [ ] lib/aoe4-build-order/builds.test.ts:18-23,31 - Import `BuildOrder` and `BuildStep` from `./model` (line 6 becomes `import type { BuildOrder, BuildStep, NodeRef } from './model'`) and delete the `type Build = ReturnType<typeof listBuilds>[number]` alias. Make `movesAll` a type guard `(step: BuildStep): step is Extract<BuildStep, { action: 'move' }>` and drop the repeated `step.action === 'move'` after `movesAll(step)` on lines 22 and 31. Keep the predicate behavior unchanged and re-quote the `mutation-items.sh` `at` hash.
