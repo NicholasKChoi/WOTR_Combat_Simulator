@@ -364,11 +364,11 @@ test.describe('AoE4 population cap marks of a set', () => {
         await expect(async () => {
           const layout = await readCapLayout(page, id)
           const line = layout.marks.find((mark) => mark.run === active)!
-          expect(layout.labels.map((label) => label.text)).toEqual([timeMarkLabel({ at: members[active - 1].cap!, label: 'Population cap' })])
+          expect(layout.labels.map((label) => label.text), 'only the active member mark is labelled').toEqual([timeMarkLabel({ at: members[active - 1].cap!, label: 'Population cap' })])
           const [label] = layout.labels
-          expect(Math.min(Math.abs(label.left - line.left), Math.abs(label.right - line.left))).toBeLessThanOrEqual(LABEL_GAP_PX)
+          expect(Math.min(Math.abs(label.left - line.left), Math.abs(label.right - line.left)), 'the label sits against its own line').toBeLessThanOrEqual(LABEL_GAP_PX)
           expect(line.title, 'the labelled mark has no title').toBeNull()
-          expect(layout.marks.find((mark) => mark.run === other)!.title).toBe(titleOf(other))
+          expect(layout.marks.find((mark) => mark.run === other)!.title, 'the other mark carries its member title').toBe(titleOf(other))
         }).toPass()
       }
     }
@@ -419,9 +419,9 @@ test.describe('AoE4 population cap marks of a set', () => {
     for (const id of MARKED_CHARTS) {
       await expect(async () => {
         const layout = await readCapLayout(page, id)
-        expect(markedRuns(layout)).toEqual(capped())
-        expect(layout.labels).toEqual([])
-        expect(layout.marks.map((mark) => mark.title)).toEqual([titleOf(1), titleOf(2)])
+        expect(markedRuns(layout), 'a mark for each capped member').toEqual(capped())
+        expect(layout.labels, 'no mark is labelled').toEqual([])
+        expect(layout.marks.map((mark) => mark.title), 'each mark carries its member title').toEqual([titleOf(1), titleOf(2)])
       }).toPass()
     }
   })

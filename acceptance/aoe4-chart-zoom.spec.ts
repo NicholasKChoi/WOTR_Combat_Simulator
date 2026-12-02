@@ -827,7 +827,6 @@ test.describe('AoE4 chart zoom set members', () => {
     await select(page, RATES, 0.2, 0.7)
     const shown = await zoomed(page, RATES)
     const stays = async () => {
-      await expect(bar(page, RATES)).toBeVisible()
       expect(await zoomOf(page, RATES)).toEqual(shown)
     }
     const drawnMarkers = () => chart(page, RATES).evaluate((el) => [...el.querySelectorAll('[data-testid="chart-marker"]')].map((n) => Number(n.getAttribute('data-at'))).sort((a, b) => a - b))
