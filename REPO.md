@@ -128,6 +128,7 @@ status `Vercel – wotr-combat-simulator` (project `nicholas-chois-projects/wotr
 ## Tooling gaps
 
 - No `go` toolchain installed; `golang/` (go 1.14, `go test ./...` from `golang/`) cannot be run here.
+- `lib/aoe4-build-order/blob-build-store.live.test.ts` skips 2 tests unless `BLOB_LIVE=1` and `BUILDS_STORE_ID` (a real Vercel Blob store) are set; the factory cannot provide one. Accepted as a pre-existing skip (owner 2026-12-01, Q161).
 - No ESLint config at the root and no `lint`/`test`/`build` scripts in the root `package.json` (only `dev`).
 - `golang/frontend/` is a separate create-react-app with its own package.json (`npm test` via react-scripts);
   it is not deployed and not wired to the Next.js app.

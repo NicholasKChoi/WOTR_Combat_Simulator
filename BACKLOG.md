@@ -27,3 +27,5 @@ pull from here; triage moves an item into a milestone or deletes it.
   the model is off. Recommended: milestone (defer), priority low. (discovery milestone 2026-11-13, discovery/milestone-20261113-1.md)
 
 - (held: owner Q152 2026-11-22, criteria drafted in projects/strategy-game-sim/reports/m13-held.md) AoE4: import a build from, and export one to, the community overlay/guide format (AoE4_Overlay / aoe4guides JSON). Recommended: milestone, priority medium. The sim reads only its own JSON and paste format; first ticket should fetch a real RTS_Overlay export before designing the mapping. (discovery milestone 2026-11-20, standard; discovery/milestone-20261120-1.md)
+
+- (standalone chore) Priority: medium. **builds.test.ts: 13 `it.runIf` tests skip for the Spear/Longbow build.** The predicates in `lib/aoe4-build-order/builds.test.ts` match only build names '1TC' and 'King', so the gold and blacksmith checks never run on other builds. Fix the predicates so the checks run. (owner Q161, 2026-12-01)
