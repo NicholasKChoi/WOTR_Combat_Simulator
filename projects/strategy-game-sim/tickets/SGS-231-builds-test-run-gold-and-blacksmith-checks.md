@@ -49,7 +49,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] A test run of `builds.test.ts` passes. With the build files as they are at the base, `ENG Spear/Longbow into MAA/Crossbow` runs the print, first-gold-deposit, blacksmith-after-palace and several-gold-deposits checks and skips only the sheep and second-deposit checks; the implementer records the per-build run/skip table for every check in the report. (respec 1)
 - [ ] A guard test fails, naming the check, when that check's predicate selects none of the prebuilt builds. The guard reads the same predicate object the `it.runIf` reads, and a mutation making the blacksmith-after-palace predicate, or the second-deposit predicate, match nothing fails the guard. (respec 1)
 - [ ] The second-deposit-not-depleted assertion runs for `ENG 1TC` and `ENG 1TC Council Hall` (shown in the run/skip table), selected by its step rule, not by name; a mutation that writes its predicate as the rejected alternative "every build with a `gold` to `gold#2` reaction" makes the test fail on a build that runs `gold#2` dry before 3600 s. (respec 1)
-- [ ] Pre-existing tests keep their assertions (Chore); the diff touches no file other than `builds.test.ts`.
+- [ ] Pre-existing tests keep their assertions (Chore), except the one moved assertion: the `second?.depletedAt` null assertion leaves the first-gold-deposit test for the new second-deposit test; every other pre-existing assertion is unchanged. The diff touches no file other than `builds.test.ts`. (respec 2)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -61,3 +61,9 @@ none
 - Underspecified: the kept second-deposit check was tied to "the 1TC-named builds" while criterion 1 forbade name selection, and the sheep check excluded `ENG 1TC` by name though `ENG 1TC` has no sheep reaction, so the step rule already skips it; the guard did not say which check it names or that it shares the gating predicate.
 - Changed: the second-deposit check is its own test with a step rule (a `gold` to `gold#2` reaction and no reaction off `gold#2`); the name exclusion and its dangling backlog reference are gone; criteria 1-4 now state no name exception, the per-build run/skip expectation, a guard that names the failing check, and a rejected-alternative mutation for the new predicate.
 - Branch work: none exists yet (the ticket never left `needs_spec`).
+
+## Re-spec 2 - 2026-12-01
+
+- Underspecified: criterion 5 said all pre-existing assertions stay, contradicting Scope moving the `second?.depletedAt` null assertion into the second-deposit test.
+- Changed: criterion 5 names that one moved assertion as the exception; nothing else.
+- Branch work: none exists yet.
