@@ -64,3 +64,15 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-02 (review)
+
+Source: reports/SGS-228-review-4.md; passed tips: none; bounced tip: a4b366d49d8277122bd75ef67c8ebb897e5a8885
+
+### Findings
+
+- acceptance/aoe4-units-chart-upgrade-dots.spec.ts:171-780: the per-item mutation record is incomplete (about 14 of about 70 items, no claim rows for test-name claims).
+
+### Required fixes
+
+- [ ] acceptance/aoe4-units-chart-upgrade-dots.spec.ts:171-780 - Complete the per-item mutation record: for every item `mutation-items.sh <checkout> origin/main` prints, and one claim row per claim of each added test's name, give a row (item `file:line`, claim words, a failing `file:line` that is an assertion checking that item or claim). Make each break in a `mutate-sgs-228` scratch, reset between breaks, and delete any assertion that no break can fail. Put the table in the new implementer report with the `at` hash of the tip.
