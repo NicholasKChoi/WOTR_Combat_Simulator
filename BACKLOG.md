@@ -28,5 +28,5 @@ pull from here; triage moves an item into a milestone or deletes it.
 
 - (held: owner Q152 2026-11-22, criteria drafted in projects/strategy-game-sim/reports/m13-held.md) AoE4: import a build from, and export one to, the community overlay/guide format (AoE4_Overlay / aoe4guides JSON). Recommended: milestone, priority medium. The sim reads only its own JSON and paste format; first ticket should fetch a real RTS_Overlay export before designing the mapping. (discovery milestone 2026-11-20, standard; discovery/milestone-20261120-1.md)
 
-- `components/apps/aoe4-build-order/set-open.test.ts:6` has an unused `formatBuildOrderText` import (already on main; found by SGS-226 review-12).
-- **AoE4 results column overflows by 6 px at 1200 and 1280 px.** `components/apps/aoe4-build-order/results.module.css:6` `min-width: 30rem` (540 px) against a 534 px column gives a horizontal scroll on the default page now the Key results table shows without a pin; fits at 1800 px. [follow-up SGS-227]
+- (standalone chore) Priority: low. `components/apps/aoe4-build-order/set-open.test.ts:6` has an unused `formatBuildOrderText` import (already on main; found by SGS-226 review-12).
+- (standalone bug) Priority: medium. **AoE4 results column overflows by 6 px at 1200 and 1280 px.** `components/apps/aoe4-build-order/results.module.css:6` `min-width: 30rem` (540 px) against a 534 px column gives a horizontal scroll on the default page now the Key results table shows without a pin; fits at 1800 px. [follow-up SGS-227]
