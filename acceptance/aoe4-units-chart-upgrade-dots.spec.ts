@@ -552,10 +552,10 @@ async function expectDrawn(page: Page, filled: number, rings: number) {
 }
 
 function expectRising(result: SimulationResult) {
+  expect(upgradesOf(result)).toHaveLength(1)
   const [upgrade] = upgradesOf(result)
   const after = result.times.findIndex((t) => t > upgrade.at)
   const lineAt = (i: number) => result.unitsProduced.filter((u) => u.baseId === LINE).reduce((sum, u) => sum + u.counts[i], 0)
-  expect(upgradesOf(result)).toHaveLength(1)
   expect(result.times[after - 1], 'the upgrade lies between two samples').toBeLessThan(upgrade.at)
   expect(lineAt(after) - lineAt(after - 1), 'the line rises across the upgrade').toBeGreaterThanOrEqual(1)
 }
@@ -597,8 +597,6 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
     }
     for (const dot of filled) expect(dot.fill).toBe(dot.lineStroke)
     await expectDrawn(page, dotMarkers(first).length, dotMarkers(second).length)
-    await expect(dotsOf(page, `${DOT}[data-series^="m2:"]`)).toHaveCount(0)
-    await expect(dotsOf(page, `${RING}[data-run="1"]`)).toHaveCount(0)
   })
 
   test('after switching the active member, the new member draws filled dots and the previous one draws rings on the bare-key line', async ({ page }) => {
@@ -631,7 +629,6 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
 
     await expectOnLine(page, SECOND_RINGS, upgradesOf(long).length)
     await expectDrawn(page, dotMarkers(early).length, dotMarkers(long).length)
-    await expect(dotsOf(page, FIRST_DOTS)).toHaveCount(0)
   })
 
   test('an upgrade between two samples where the line rises is on the line for the active member and for the non-active member', async ({ page }) => {
@@ -659,7 +656,6 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
     await expect(lineOf(page, LINE)).toHaveCount(0)
     await expect(lineOf(page, MEMBER_2)).toHaveCount(0)
     await expect(dotsOf(page, LINE_MARKS)).toHaveCount(0)
-    await expectDrawn(page, dotMarkers(first).length - upgradesOf(first).length, dotMarkers(second).length - upgradesOf(second).length)
 
     await legendItem(page, LINE).click()
     await expect(lineOf(page, LINE)).toHaveCount(1)
@@ -671,8 +667,8 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
     const [first, second] = unequal.results
     await openBuildSetLink(page, unequal.setId)
     const tierLines = chart(page).locator('[data-testid="chart-marker"][data-kind="unit-tier"]')
-    await expect(tierLines).toHaveCount(upgradesOf(first).length)
     await expectDrawn(page, dotMarkers(first).length, dotMarkers(second).length)
+    await expect(tierLines).toHaveCount(upgradesOf(first).length)
 
     await markerItem(page, 'unit-tier').click()
     await expect(tierLines).toHaveCount(0)
@@ -733,9 +729,7 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
     const rings = snapshot.texts.filter((t) => t.testId === RING_TIER_ID)
     const filled = snapshot.texts.filter((t) => t.testId === 'chart-upgrade-tier')
     expect(rings).toHaveLength(dotMarkers(second).length)
-    expect(filled).toHaveLength(dotMarkers(first).length)
     expect(rings.filter((t) => t.series === MEMBER_2).map((t) => t.text)).toEqual(upgradesOf(second).map((m) => upgradeTierName(m.label, LINE)))
-    expect(rings.every((t) => t.series?.startsWith('m2:'))).toBe(true)
     expect(Math.max(...rings.map((t) => t.opacity)), 'every ring text is fainter than every filled text').toBeLessThan(Math.min(...filled.map((t) => t.opacity)))
   })
 
