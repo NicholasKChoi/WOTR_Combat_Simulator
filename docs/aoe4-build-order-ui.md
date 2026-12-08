@@ -387,14 +387,14 @@ The first member that loaded, in set order, is the active member: the editor and
 duration, and it runs as an opened build does. Every other member runs with its saved text and duration, and the
 charts draw every member's run, each at its position in the set. The select shows the set's entry; its `(edited)`
 marker, `data-edited`, the discard question and the save buttons follow the active member. The member picker
-(`set-member-picker`) sits in the run bar right after the select, so Tab reaches it next. It holds one button per
-member (`set-member`, with `data-position`), labelled `<position>. <name>` after a swatch in that position's line
-style, with `aria-pressed="true"` on the active member; Enter or Space on a button switches to it. A member whose
-build is not found or fails to load is a disabled button reading `<position>. unavailable` and draws nothing; the
-other members keep their positions. A label stays on one line. Each button is at most a third of the picker's width,
-and when a name does not fit its button only the name is cut, ending in an ellipsis; the swatch and `<position>. `
-are never cut, and a name that fits shows in full at any width. The button's hover title and accessible name hold
-the full label `<position>. <name>`.
+is a dropdown (`set-member-picker`, a select labelled Set member) in the run bar right after the Build select, so Tab
+reaches it next. It holds one option per member (`set-member`, with `data-position`), in position order, with the
+active member's option selected; choosing another option switches to that member. Each option reads
+`<position>. <cue> <name>`, where the cue is text for the position's chart line style: `───` solid (1),
+`┄┄┄` dashed (2), `┈┈┈` dotted (3). A member whose build is not found or fails to load is a
+disabled option reading `<position>. <cue> unavailable` and draws nothing; the other members keep their positions.
+The select has a fixed width, so a long name does not widen the run bar: the closed select clips a long label, the
+open list shows every option's full label, and the select's hover title holds the active member's full label.
 
 Switching to another member while the active one is edited asks `Discard your edits to "<label>"?` with the active
 member's label, and cancelling keeps it and its text. Otherwise the editor takes the other member's saved text and

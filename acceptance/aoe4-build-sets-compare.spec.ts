@@ -28,6 +28,8 @@ import {
   uniqueClient,
   waitForRun,
   type SetFixture,
+  activeMemberPosition,
+  switchToMember,
 } from './helpers'
 
 const test = gatedTest('aoe4-build-sets-compare')
@@ -65,7 +67,6 @@ test.beforeAll(async ({ request }) => {
 })
 
 const lines = (page: Page, key: string) => page.getByTestId(POPULATION).locator(`path[data-series="${key}"]`)
-const member = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
 
 async function expectBothDrawn(page: Page) {
   await expect(lines(page, 'population')).toHaveCount(1)
@@ -88,8 +89,8 @@ test('a one-member set draws bare keys and no run legend', async ({ page }) => {
 test('switching the active member keeps both members drawn', async ({ page }) => {
   await openBuildSetLink(page, twoMembers.setId)
   await expectBothDrawn(page)
-  await member(page, 2).click()
-  await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
+  await switchToMember(page, 2)
+  await expect.poll(() => activeMemberPosition(page)).toBe(2)
   await expectBothDrawn(page)
 })
 
@@ -98,8 +99,8 @@ test('switching to a member whose run is held draws nothing for it until its run
   await openBuildSetLink(page, twoMembers.setId)
   await expect(lines(page, 'population')).toHaveCount(1)
 
-  await member(page, 2).click()
-  await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
+  await switchToMember(page, 2)
+  await expect.poll(() => activeMemberPosition(page)).toBe(2)
   await page.waitForTimeout(500)
   await expect(lines(page, 'm2:population')).toHaveCount(0)
   release()
@@ -189,8 +190,8 @@ test.describe('the key results table for a set', () => {
   test('moves (editing) with a member switch and keeps each column its own member run', async ({ page }) => {
     await openBuildSetLink(page, tableSet.setId)
     await expectTable(page, [longResult, shortResult], 1)
-    await page.locator('[data-testid="set-member"][data-position="2"]').click()
-    await expect(page.locator('[data-testid="set-member"][data-position="2"]')).toHaveAttribute('aria-pressed', 'true')
+    await switchToMember(page, 2)
+    await expect.poll(() => activeMemberPosition(page)).toBe(2)
     await expectTable(page, [longResult, shortResult], 2)
   })
 

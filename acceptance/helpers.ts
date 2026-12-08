@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { test as base, expect, type APIRequestContext, type Locator, type Page, type Request, type Response, type Route } from '@playwright/test'
 import { RESULT_CHART_IDS } from '../components/apps/aoe4-build-order/chart-layout'
+import { memberLabel, type RunPosition } from '../components/apps/aoe4-build-order/chart-rows'
 import { AUTO_RUN_DEBOUNCE_MS, type AutoRunStatus } from '../components/apps/aoe4-build-order/auto-run'
 import { FINITE_GATHER_NODES, type BreakdownReason, type BuildOrder, type SimulationResult, type StepWaitDetail, type StepWaitEntry } from '../lib/aoe4-build-order/model'
 import { buildOrderCatalog, type BuildOrderCatalog } from '../lib/aoe4-build-order/schema'
@@ -187,6 +188,17 @@ export async function openBuildSetLink(page: Page, setId: string) {
   await page.goto(`${AOE4_PAGE}?s=${setId}`)
   await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
 }
+
+export const memberPicker = (page: Page) => page.getByTestId('set-member-picker')
+
+export const memberOption = (page: Page, position: number) => memberPicker(page).locator(`option[data-position="${position}"]`)
+
+export const switchToMember = (page: Page, position: number) => memberPicker(page).selectOption(String(position))
+
+export const activeMemberPosition = async (page: Page): Promise<number> => Number(await memberPicker(page).inputValue())
+
+// The labels the picker's options read for members named in position order; null is a member that did not load.
+export const memberLabels = (names: readonly (string | null)[]): string[] => names.map((name, i) => memberLabel((i + 1) as RunPosition, name))
 
 // Call just before reloading or leaving an edited page: Playwright dismisses an unhandled dialog, which cancels the unload.
 export function acceptBeforeUnload(page: Page): void {

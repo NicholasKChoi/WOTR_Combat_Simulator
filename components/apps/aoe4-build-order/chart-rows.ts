@@ -20,6 +20,10 @@ export const RUN_STROKE_DASH: Readonly<Record<RunPosition, string | undefined>> 
 
 export const RUN_LINE_STYLE: Readonly<Record<RunPosition, LineStyle>> = { 1: 'solid', 2: 'dashed', 3: 'dotted' }
 
+const RUN_LINE_CUE: Readonly<Record<LineStyle, string>> = { solid: '\u2500\u2500\u2500', dashed: '\u2504\u2504\u2504', dotted: '\u2508\u2508\u2508' }
+
+export const memberLabel = (position: RunPosition, name: string | null): string => `${position}. ${RUN_LINE_CUE[RUN_LINE_STYLE[position]]} ${name ?? 'unavailable'}`
+
 export const runKey = (position: RunPosition, key: string): string => (position === 1 ? key : `m${position}:${key}`)
 
 export const activeRun = <T extends { position: RunPosition }>(runs: readonly T[], activePosition: RunPosition): T => runs.find((run) => run.position === activePosition) ?? runs[0]

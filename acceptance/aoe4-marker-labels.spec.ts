@@ -4,7 +4,7 @@ import type { ChartMarkerKind, SimulationResult } from '../lib/aoe4-build-order/
 import { CHART_MARKER_KINDS } from '../lib/aoe4-build-order/model'
 import { RUN_STROKE_DASH } from '../components/apps/aoe4-build-order/chart-rows'
 import { MARKER_KIND_LABELS, markerLabel } from '../components/apps/aoe4-build-order/chart-markers'
-import { CHART_IDS, createSetFixture, openBuildSetLink, openPage, setDurationInPlace, setMemberBody, simulateOk, uniqueClient, waitForRun, type SetFixture } from './helpers'
+import { CHART_IDS, createSetFixture, openBuildSetLink, openPage, setDurationInPlace, setMemberBody, simulateOk, uniqueClient, waitForRun, type SetFixture, activeMemberPosition, switchToMember } from './helpers'
 
 const BUILD_LABEL = "ENG Knight/Longbow (King's Palace)"
 
@@ -243,7 +243,6 @@ const councilHall = 'ENG 1TC Council Hall'
 const shipped = (name: string) => ({ buildOrder: listBuilds().find((build) => build.name === name)!, durationSeconds: 1200 })
 
 const ageUpsOf = (member: SetMember) => member.result.markers.filter((m) => m.kind === 'age-up')
-const memberButton = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
 
 interface RunMarkerDrawn {
   run: number
@@ -315,8 +314,8 @@ test.describe('AoE4 marker control on a set', () => {
     await item(control, 'age-up').click()
     await expectRunMarkers(page, [])
 
-    await memberButton(page, 3).click()
-    await expect(memberButton(page, 3)).toHaveAttribute('aria-pressed', 'true')
+    await switchToMember(page, 3)
+    await expect.poll(() => activeMemberPosition(page)).toBe(3)
     await expectRunMarkers(page, drawnFor(members, [1, 2]))
     await expect(item(control, 'age-up')).toHaveCount(0)
   })
@@ -330,8 +329,8 @@ test.describe('AoE4 marker control on a set', () => {
     expect(ofKind(members[1]), 'the second member has the kind').toBeGreaterThan(0)
 
     await item(control, 'blacksmith').click()
-    await memberButton(page, 2).click()
-    await expect(memberButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await switchToMember(page, 2)
+    await expect.poll(() => activeMemberPosition(page)).toBe(2)
     await expect(item(control, 'blacksmith')).toHaveAttribute('aria-pressed', 'false')
     await expectLines(page, members[1].result.markers.length - ofKind(members[1]))
   })
