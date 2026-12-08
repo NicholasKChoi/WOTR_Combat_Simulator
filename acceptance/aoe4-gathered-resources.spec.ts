@@ -3,7 +3,7 @@ import { join } from 'path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import Ajv2020 from 'ajv/dist/2020'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
-import { CHART_IDS, INFINITE_NODES, buildOrderFrom, openPage, postSimulate } from './helpers'
+import { CHART_IDS, INFINITE_NODES, buildOrderFrom, createSetFixture, openBuildSetLink, openPage, postSimulate, readLayout } from './helpers'
 
 // next dev compiles the route on its first request, which can take longer than a simulation.
 const WARM_UP_TIMEOUT_MS = 60_000
@@ -101,5 +101,21 @@ test.describe('Gathered resources chart', () => {
     const chart = page.getByTestId('chart-gathered-resources')
     await expect(chart.locator('text.recharts-label[transform^="rotate(-90"]')).toHaveText('Resources')
     await expect(chart.getByText('Gathered resources')).toBeVisible()
+  })
+
+  test('draws a later set member line from that member run, dashed, while the bare line has no dash', async ({ page, request }) => {
+    const member = (name: string, text: string) => ({ durationSeconds: 300, buildOrder: { ...buildOrderFrom(text), name } })
+    const { setId } = await createSetFixture(request, [member('Gathered first', 'start 4 sheep 2 wood -> sheep'), member('Gathered second', 'start 6 sheep -> sheep')])
+    await openBuildSetLink(page, setId)
+
+    const chart = page.getByTestId('chart-gathered-resources')
+    const food = chart.locator('path[data-series="food"]')
+    const secondFood = chart.locator('path[data-series="m2:food"]')
+    await expect(food).toHaveCount(1)
+    await expect(secondFood).toHaveCount(1)
+    const drawn = await readLayout(chart, { food: 'path[data-series="food"]', second: 'path[data-series="m2:food"]' })
+    expect(drawn.second[0].d).not.toBe(drawn.food[0].d)
+    expect(await secondFood.getAttribute('stroke-dasharray')).toBe('6 4')
+    expect(await food.getAttribute('stroke-dasharray')).toBeNull()
   })
 })

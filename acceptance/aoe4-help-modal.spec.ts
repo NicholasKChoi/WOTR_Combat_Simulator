@@ -1,24 +1,30 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
+import { listBuilds } from '../lib/aoe4-build-order/builds'
+import { formatBuildOrderText } from '../lib/aoe4-build-order/parse-text'
 import { STEP_KINDS } from '../components/apps/aoe4-build-order/step-annotations'
 import {
   AOE4_PAGE,
   INVALID_PASTE,
   MIN_SUPPORTED_VIEWPORT,
   REFUSED_CLIPBOARDS,
+  WARM_UP_TIMEOUT_MS,
   WIDE_VIEWPORT,
   buildOrderFrom,
+  createSetFixture,
   expectInvalidNoRun,
   gatedTest,
   holdNextSimulate,
   isSimulatePost,
   legendOutsideHelp,
+  openBuildSetLink,
   openHelp,
   openPage,
   plotPoint,
   saveCopy,
   showView,
   simulateOk,
+  uniqueClient,
   waitForRun,
 } from './helpers'
 
@@ -74,7 +80,21 @@ async function expectClosedWithFocusOnOpen(page: Page) {
   expect(await helpOpen(page).evaluate((el) => el === document.activeElement)).toBe(true)
 }
 
+const UPGRADE_SECONDS = 900
+const RUN_LEGEND = 'chart-run-legend'
+const RING = 'chart-run-upgrade-dot'
+let upgradeSetId: string
+
 test.describe('AoE4 page help modal', () => {
+  test.beforeAll(async ({ request }) => {
+    const text = formatBuildOrderText(listBuilds().find((build) => build.name === BUILD_LABEL)!)
+    const members = ['Help first', 'Help second'].map((name) => ({ durationSeconds: UPGRADE_SECONDS, buildOrder: { ...buildOrderFrom(text), name } }))
+    const second = await simulateOk<SimulationResult>(request, members[1].buildOrder, UPGRADE_SECONDS, WARM_UP_TIMEOUT_MS)
+    const lines = new Set(second.unitsProduced.map((unit) => unit.baseId))
+    expect(second.markers.filter((marker) => marker.unit !== undefined && lines.has(marker.unit)).length, 'the second member upgrades a unit line').toBeGreaterThan(0)
+    upgradeSetId = (await createSetFixture(request, members, uniqueClient('aoe4-help-modal-set'))).setId
+  })
+
   test('click, Enter and Space open it, the page behind is inert, focus is on Close and the content scrolls inside a short dialog from the top each time', async ({ page }) => {
     await page.setViewportSize(SHORT_VIEWPORT)
     await openPage(page)
@@ -319,9 +339,7 @@ test.describe('AoE4 page help modal', () => {
   })
 
   test('the charts section names each live chart feature, and the modal carries no caveat', async ({ page }) => {
-    await openPage(page)
-    await waitForRun(page, () => page.getByTestId('build-order-select').selectOption({ label: BUILD_LABEL }))
-    await waitForRun(page, () => page.getByTestId('duration-seconds').fill('900'))
+    await openBuildSetLink(page, upgradeSetId)
     const rates = page.getByTestId(RATES)
     const press = await plotPoint(page, RATES, 0.15)
     await page.mouse.move(press.x, press.y)
@@ -344,6 +362,8 @@ test.describe('AoE4 page help modal', () => {
     const withoutTitle = (name: string) => name.replace(`${title} `, '')
 
     await expect(page.getByTestId(UNITS).getByTestId('chart-upgrade-dot').first()).toBeAttached()
+    await expect(page.getByTestId(UNITS).getByTestId(RING).first()).toBeAttached()
+    await expect(page.getByTestId(UNITS).getByTestId(RUN_LEGEND)).toBeVisible()
     const terms: [string, string][] = [
       ['series legend heading', (await rates.getByTestId('chart-series-legend').locator('h4').first().textContent())!],
       ['marker control heading', (await page.getByTestId('chart-marker-legend').locator('h3').first().textContent())!],
@@ -352,6 +372,9 @@ test.describe('AoE4 page help modal', () => {
       ['pan later', later.replace(` in ${title} chart`, '')],
       ['drag handle', withoutTitle(handle)],
       ['caret', withoutTitle(caret)],
+      ['second build line style', 'dashed line belongs to the second build'],
+      ['third build line style', 'dotted line to the third'],
+      ['ring', 'dashed or dotted ring'],
       ['upgrade dot', 'upgrade dot'],
       ['unit line', 'unit line'],
     ]
@@ -372,7 +395,7 @@ test.describe('AoE4 page help modal', () => {
 
     const release = await holdNextSimulate(page)
     try {
-      await page.goto(AOE4_PAGE)
+      await page.goto(`${AOE4_PAGE}?s=${upgradeSetId}`)
       await expect(page.getByTestId('build-order-text')).toBeVisible()
       await expectOnlyInModal()
     } finally {
@@ -380,6 +403,8 @@ test.describe('AoE4 page help modal', () => {
     }
     await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
     await expect(page.getByTestId('chart-table')).toBeVisible()
+    await expect(page.getByTestId(UNITS).getByTestId(RUN_LEGEND)).toBeVisible()
+    await expect(page.getByTestId(UNITS).getByTestId(RING).first()).toBeAttached()
     await expectOnlyInModal()
     await showView(page, 'table')
     await expect(page.getByTestId('step-run').first()).toBeVisible()
