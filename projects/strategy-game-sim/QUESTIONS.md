@@ -25,4 +25,17 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q170
+next: Q171
+
+## Q170: M14.5: check build sets on production, then mark M14 done
+kind: handoff
+blocks: M14 (AoE4 build sets: save 1-3 builds together, open them by lin…)
+options: A) Checked, passes | B) Found a problem | C) Skip: waive the check
+recommendation: A: all code merged and gated
+thread: 1579958211493105774
+
+All M14 code tickets (SGS-221 to SGS-236) are merged; M14.1-M14.4 are marked done. M14.5 is the owner's check. Nothing else is waiting; M14 closes once you answer.
+- On production: save a set of 2-3 builds, open its link in another browser, confirm the side-by-side compare table and charts, rename the set, change its members.
+- Confirm the old pin-vs-current compare is gone.
+
+### Answer

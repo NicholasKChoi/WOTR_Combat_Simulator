@@ -330,10 +330,10 @@ Drafted 2026-11-30 from the BACKLOG item "save a named combination (set) of 1-3 
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M14.1 | A set of 1-3 builds can be saved with a name, server-backed like named builds: it gets a link that opens it in any browser, the creator can rename it and change its members, and it is listed in the build select; set size and request size are bounded (S3/H1) | code | SGS-221, 224, 225, 226 | open |
-| M14.2 | Opening a set (by link or from the list) runs every member and shows them compared side by side: the compare table and the results charts show up to 3 runs, each with its own series styling and legend entry | code | SGS-222, 223, 225, 227, 228, 229, 230 | open |
-| M14.3 | The single pin-vs-current compare is removed (pin control, pinned chart series, pin storage), with no migration of an existing pin | code | SGS-223, 227 | open |
-| M14.4 | `docs/aoe4-build-order*.md`, `ARCHITECTURE.md` and `docs/api/openapi.json` describe the changes; unit tests cover set storage, the set API and the N-run compare; Playwright covers saving a set, opening its link, and the side-by-side compare | code | SGS-221, 223, 225, 226, 227, 228, 229, 230 | open |
+| M14.1 | A set of 1-3 builds can be saved with a name, server-backed like named builds: it gets a link that opens it in any browser, the creator can rename it and change its members, and it is listed in the build select; set size and request size are bounded (S3/H1) | code | SGS-221, 224, 225, 226 | done |
+| M14.2 | Opening a set (by link or from the list) runs every member and shows them compared side by side: the compare table and the results charts show up to 3 runs, each with its own series styling and legend entry | code | SGS-222, 223, 225, 227, 228, 229, 230 | done |
+| M14.3 | The single pin-vs-current compare is removed (pin control, pinned chart series, pin storage), with no migration of an existing pin | code | SGS-223, 227 | done |
+| M14.4 | `docs/aoe4-build-order*.md`, `ARCHITECTURE.md` and `docs/api/openapi.json` describe the changes; unit tests cover set storage, the set API and the N-run compare; Playwright covers saving a set, opening its link, and the side-by-side compare | code | SGS-221, 223, 225, 226, 227, 228, 229, 230 | done |
 | M14.5 | Owner checks the changes on the PR previews and then production | evidence | | open |
 
 ### Delivery sequence
