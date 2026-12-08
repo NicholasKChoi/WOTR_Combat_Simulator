@@ -95,3 +95,13 @@ Source: reports/SGS-227-review-4.md; passed tips: none; bounced tip: b7678d6bf1a
 - [ ] docs/aoe4-build-order-ui.md:248 - (text) replace "With no earlier result, Results shows its heading and the compare panel (no compare table without a shown result)." with exactly: "With no earlier result, Results shows its heading and the compare panel, which shows no compare table until a run has a result (with a set open, another member's result is enough)."
 - [ ] components/apps/aoe4-build-order/page-help.tsx:120 - (text) replace the help-compare paragraph text with exactly: "The key results table lists the builds of a set side by side, one column each, and marks the best value in each row where two or more builds have one. Without a set it lists the one build you are editing."
 - [ ] acceptance/aoe4-build-sets-compare.spec.ts:184 - in a mutate scratch, run break (a) `pages/apps/aoe4-build-order.tsx:642` `activePosition={openSet === null ? null : 1}` and break (b) `pages/apps/aoe4-build-order.tsx:213` `compareRunList(setMembers, 1, ...)`. Record claim rows: "(editing) moves with a member switch" failing at `:151` reached from the `:189` call (header 1 keeps `(editing)`), and "keeps each column its own member run" failing at `:163` reached from `:189` (columns read `…` after the switch). Re-point the `:192` "reads … while held" claim row to `:197` (P6 variant).
+
+## Rework 2 - 2026-12-07 (acceptance-test)
+
+Source: reports/SGS-227-acceptance-test-7.md; passed tips: review=bf0a44f44b9f814a70983f02b7ce70c9fe31c45c; bounced tip: bf0a44f44b9f814a70983f02b7ce70c9fe31c45c
+
+### Required fixes
+
+- [ ] acceptance/aoe4-split-layout.spec.ts:48 - with the compare table now visible by default, `results-last-good` falls below the 1280 viewport fold, so `lastGoodTopInside` fails. Make the spec pass (adjust it, or the layout so the last-good block's top stays inside) without weakening what it pins.
+- [ ] acceptance/aoe4-split-scroll.spec.ts:254 - the results column is taller with the table shown, so the scroll position drifts by 12 px after the duration error clears. Fix the spec or layout so that the scroll position holds within 1 px.
+- [ ] acceptance/aoe4-split-scroll.spec.ts:282 - `splitEndsAtViewport` is false in the capped-bar state with the table shown. Fix the spec or layout so the split ends at the viewport.

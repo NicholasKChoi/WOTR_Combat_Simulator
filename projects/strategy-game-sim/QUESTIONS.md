@@ -35,6 +35,7 @@ recommendation: A: the refresh changes user-visible numbers and needs a design f
 research: reports/chore-aoe4-data-refresh-ticket-1.md
 priority: low
 thread: 1579673945567658005
+answered: 2026-12-08T01:55Z discord
 
 The ticket author found refreshing the AoE4 data snapshot is not a chore: upstream moved from patch 17.0 to 17.1.12388, and the refresh changes numbers users see.
 - longbowman-2 goes from 40 food + 50 wood, 15 s build to 105 oliveoil, 75 s build (a new cost key, likely the Raiders of the North DLC); monk-3 gains an oliveoil key
@@ -42,3 +43,4 @@ The ticket author found refreshing the AoE4 data snapshot is not a chore: upstre
 - Report: reports/chore-aoe4-data-refresh-ticket-1.md
 
 ### Answer
+I think these changes apply to other civs. Let’s include this information in the backlog task to improve civ data freshness as a signal that new data exists and the complexities that we need to solve for
