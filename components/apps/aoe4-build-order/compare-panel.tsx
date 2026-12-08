@@ -43,7 +43,7 @@ function CompareTable({ runs, activePosition }: { runs: readonly CompareRun[]; a
     if (rows.length === 0) return <p data-testid="compare-empty" className="mt-3">Nothing to compare yet</p>
     return (
         <div data-testid="compare-scroll" className={cn(results.scrollBox, 'mt-3')}>
-            <table data-testid="compare-key-numbers" className={cn(results.scrolledTable, 'table table-sm')}>
+            <table data-testid="compare-key-numbers" className="table table-sm">
                 <thead>
                     <tr>
                         <th>Key number</th>

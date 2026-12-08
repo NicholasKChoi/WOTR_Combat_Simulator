@@ -2,10 +2,6 @@
     overflow-x: auto;
 }
 
-.scrolledTable {
-    min-width: 30rem;
-}
-
 .chartTable {
     width: 100%;
     table-layout: fixed;
