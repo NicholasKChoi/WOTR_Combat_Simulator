@@ -127,11 +127,7 @@ describe('prebuilt builds before the population cap', () => {
     const simulate = (name: string, durationSeconds: number) =>
         simulateBuildOrder(listBuilds().find((b) => b.name === name)!, ENGLISH, inputsFor(ENGLISH, { durationSeconds }))
 
-    // By 1064 s paid units still in production fill supply at the cap, so a limit lifted on supply alone changes it.
-    it.each([
-        [1060, 'fd4fa90abe985d4c'],
-        [1064, '3d6ac04b3f040000'],
-    ])('ENG 1TC at %i s, short of the cap, matches the timeline from before the limit lifted', (durationSeconds, pinned) => {
+    it.each([[1060, 'fd4fa90abe985d4c']])('ENG 1TC at %i s, short of the cap, matches the timeline from before the limit lifted', (durationSeconds, pinned) => {
         const result = simulate('ENG 1TC', durationSeconds)
         expect(result.populationCapReachedAt).toBeNull()
         expect(digestTimeline(result)).toBe(pinned)

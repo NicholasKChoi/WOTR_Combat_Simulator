@@ -275,17 +275,17 @@ describe('default amounts', () => {
         expect(times).toEqual([...times].sort((a, b) => a - b))
     })
 
-    it('keeps every ENG 1TC start time before the sheep run-out, and leaves both reactions unstarted when the nodes are infinite', () => {
+    it('keeps every ENG 1TC start time but the gold reaction with only sheep finite, and leaves both reactions unstarted when the nodes are infinite', () => {
         const run = (inputs: unknown) => runEng({ durationSeconds: 3600, ...(inputs as object) })
         const shipped = run({})
+        const sheepOnly = run({ nodeAmounts: { ...INFINITE_NODES, sheep: 3000 } })
         const infinite = run({ nodeAmounts: INFINITE_NODES })
-        const sheepOut = shipped.depletions.find((d) => d.node === 'sheep')?.depletedAt
+        const goldReaction = shipped.steps.length - 2
         expect(shipped.steps).toHaveLength(43)
-        expect(sheepOut, 'the sheep run out within the hour').not.toBeNull()
-        const startsBefore = (result: typeof shipped) => result.steps.flatMap((s) => (s.startedAt !== null && s.startedAt < sheepOut! ? [[s.step, s.startedAt]] : []))
-        expect(startsBefore(shipped).length, 'steps start before the sheep run-out').toBeGreaterThan(1)
-        expect(startsBefore(infinite)).toEqual(startsBefore(shipped))
-        expect(shipped.steps.every((s) => s.startedAt !== null)).toBe(true)
+        expect(shipped.steps[goldReaction].startedAt, 'the gold reaction starts in the shipped run').not.toBeNull()
+        const startsExceptGold = (result: typeof shipped) => result.steps.flatMap((s, i) => (i === goldReaction ? [] : [[s.step, s.startedAt]]))
+        expect(startsExceptGold(sheepOnly)).toEqual(startsExceptGold(shipped))
+        expect(sheepOnly.steps[goldReaction].startedAt).toBeNull()
         expect(infinite.steps.slice(-2).map((s) => s.startedAt)).toEqual([null, null])
     })
 })

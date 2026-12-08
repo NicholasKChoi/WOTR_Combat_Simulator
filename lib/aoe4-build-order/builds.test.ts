@@ -154,7 +154,7 @@ describe.each(listBuilds().map((build) => [build.name, build] as const))('prebui
         expect(result.steps[reactionIndex].startedAt).toBe(result.depletions.find((d) => d.node === 'sheep')?.depletedAt)
     })
 
-    it('leaves no villager idle at any node run-out', () => {
+    it('leaves no villager idle at any node run-out through 1800 s', () => {
         const depleted = simulateTo(1800).warnings.filter((w) => w.code === 'node-depleted')
         for (const warning of depleted) {
             expect(warning.idleVillagers, `${warning.node} at ${warning.at}`).toBe(0)
