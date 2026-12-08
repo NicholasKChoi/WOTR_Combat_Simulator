@@ -287,6 +287,10 @@ describe('compareRunList', () => {
         expect(runs[1]).toMatchObject({ position: 2, status: expected, numbers: null })
     })
 
+    it('reads a non-active member whose set run is ok but holds no result as running', () => {
+        expect(compareRunList(members, 1, shownFrom(members[0]), 'current', { 2: { status: 'ok', result: null } })[1]).toMatchObject({ status: 'running', numbers: null })
+    })
+
     it('reads a non-active member with no set run yet as running', () => {
         expect(compareRunList(members, 1, shownFrom(members[0]), 'current', {})[2].status).toBe('running')
     })

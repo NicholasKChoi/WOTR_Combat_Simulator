@@ -42,6 +42,7 @@ test.describe('AoE4 key results panel collapse', () => {
     expect((await storedLayout(page))?.collapsed.sort()).toEqual([RATES, 'key-results'].sort())
 
     await page.reload()
+    await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
     await expect(page.getByTestId('compare-key-numbers')).toBeHidden()
     await expect(caret(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByTestId(RATES).getByTestId('chart-collapse')).toHaveAttribute('aria-expanded', 'false')

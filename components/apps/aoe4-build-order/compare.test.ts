@@ -120,7 +120,7 @@ describe('compareTable', () => {
     })
 
     it('gives a null cell for a run with no numbers', () => {
-        expect(row([run(1), run(2, { numbers: null, status: 'running' })], 'age-2')?.cells[1]).toEqual({ position: 2, value: null })
+        expect(row([run(1), run(2, { numbers: null })], 'age-2')?.cells[1]).toEqual({ position: 2, value: null })
     })
 
     it.each([
@@ -158,7 +158,7 @@ describe('compareTable', () => {
     })
 
     it('never marks a run whose value is missing', () => {
-        const runs = [run(1, { numbers: numbers({ militarySpent: { 600: v(4), 900: RUN_ENDED, 1200: RUN_ENDED } }) }), run(2), run(3)]
-        expect(row(runs, 'military-900')?.best).toEqual([2, 3])
+        const runs = [run(1, { numbers: numbers({ ageReachedAt: { 2: NOT_REACHED, 3: v(20), 4: v(30) } }) }), run(2), run(3)]
+        expect(row(runs, 'age-2')?.best).toEqual([2, 3])
     })
 })

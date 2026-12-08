@@ -80,12 +80,13 @@ describe('ComparePanel', () => {
         expect(cellOf('age-2').map((c) => /data-position="(\d)"/.exec(c)?.[1])).toEqual(['1', '2', '3'])
     })
 
-    it('shows the formatted value and each run own end time for a missing value, and drops a row nobody reached', () => {
+    it('shows the formatted value, each run own end time for a missing value, not reached for an age never reached, and drops a row nobody reached', () => {
         const markup = panel(TWO, 1)
         expect(cells(markup, 'military-600').map(text)).toEqual(['500', '400'])
         expect(cells(markup, 'age-2').map(text)).toEqual(['5:00', '7:30'])
         expect(cells(markup, 'military-900').map(text)).toEqual(['run ends at 12:30', '80'])
         expect(cells(markup, 'military-1200').map(text)).toEqual(['70', 'run ends at 15:00'])
+        expect(cells(panel([TWO[0], okRun(2, 'Slow', [400, ENDED, ENDED], null)], 1), 'age-2').map(text)).toEqual(['5:00', 'not reached'])
         expect(markup).not.toContain('data-key="age-3"')
         expect(markup).not.toContain('data-key="pop-cap"')
     })

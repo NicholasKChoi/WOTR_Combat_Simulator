@@ -170,17 +170,15 @@ async function expectTable(page: Page, results: SimulationResult[], editing: num
 
 test.describe('the key results table for a set', () => {
   test('lists a column per member with (editing) on the active one, each cell that run\'s number, and best marks the rule picks', async ({ page }) => {
-    await openBuildSetLink(page, tableSet.setId)
     const results = [longResult, shortResult]
-    await expectTable(page, results, 1)
-
     const keys = expectedCompareKeys(results)
-    expect(keys.filter((key) => key.startsWith('military-')), 'the short run still has a military row in common').toContain('military-600')
+    expect(keys, 'the short run still has a military row in common').toContain('military-600')
     expect(keys.some((key) => bestPositions(results, key).length === 1), 'a row has a single best member').toBe(true)
-    expect(keys.some((key) => !bestPositions(results, key).includes('1') || !bestPositions(results, key).includes('2')), 'a row has a member that is not best').toBe(true)
     expect(valueOf(shortResult, 'military-1200'), 'the short run ends before 20 min').toBeNull()
     expect(valueOf(longResult, 'military-1200'), 'the long run reaches 20 min').not.toBeNull()
-    await expect(page.locator('[data-testid="compare-row"][data-key="military-1200"] [data-position="2"]')).toHaveText(`run ends at ${formatMinSec(SHORT_SECONDS)}`)
+
+    await openBuildSetLink(page, tableSet.setId)
+    await expectTable(page, results, 1)
   })
 
   test('moves (editing) with a member switch and keeps each column its own member run', async ({ page }) => {
@@ -231,6 +229,7 @@ test.describe('the key results table without a set', () => {
     await page.goto('/apps/aoe4-build-order')
     await expect(page.getByTestId('compare-heading')).toBeVisible()
     await expect(page.getByTestId(TABLE)).toHaveCount(0)
+    await expect(page.getByTestId('compare-empty')).toHaveCount(0)
     release()
     await expect(page.getByTestId(TABLE)).toBeVisible()
     await expect(headers(page)).toHaveCount(2)
@@ -263,7 +262,6 @@ test.describe('the key results table without a set', () => {
       await page.getByTestId('duration-seconds').fill('300')
     })
     await expect(page.getByTestId('compare-empty')).toHaveText('Nothing to compare yet')
-    await expect(page.getByTestId('compare-row')).toHaveCount(0)
     await expect(page.getByTestId('compare-scroll')).toHaveCount(0)
   })
 
