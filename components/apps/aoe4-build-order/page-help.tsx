@@ -117,8 +117,8 @@ export function PageHelp() {
                     </HelpSection>
                     <HelpSection id="help-compare" title="Compare builds">
                         <p>
-                            The key results table lists the builds of a set side by side, one column each, and marks the best value in every row. Without a set it
-                            lists the one build you are editing.
+                            The key results table lists the builds of a set side by side, one column each, and marks the best value in each row where two or more
+                            builds have one. Without a set it lists the one build you are editing.
                         </p>
                     </HelpSection>
                     <HelpSection id="help-save" title="Save and links">

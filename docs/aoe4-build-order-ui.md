@@ -214,7 +214,7 @@ zoom (the range text takes no focus), then the plot's own stops, then the series
 Key results panel: under the "Results" heading, a "Key results" title row (`compare-heading`) holds a collapse caret
 (`compare-collapse`). Collapsing the panel hides the compare table; the title row stays. Its collapsed state is part of the chart
 layout above, so it survives a reload. The page has no pin: nothing keeps a run for later, and a value an older version of the page stored in `localStorage` under
-`aoe4-build-order.pinned-run` is never read, run, shown or cleared. A reload restores nothing but the build named by `?s=`, `?n=` or `?b=`.
+`aoe4-build-order.pinned-run` is never read, run, shown or cleared. A reload runs only the build or set the address names with `?s=`, `?n=` or `?b=` (the first build when it names none), and restores no run from storage.
 
 The step table, and the text view's gutter annotations, double as the annotated build order for the charts. Pointing at a row, or focusing a control in it, highlights the row and shades that step's span, from Started to Finished, on every chart (a repeated step shades one span from the first copy's Started to the last started copy's Finished, covering the gaps between copies; a copy that has not started adds nothing, and the span shows once any copy has started, even while the row reads waiting or not reached); an in-progress step's span runs to the end of the run, a step that starts and finishes in the same second shows as one vertical line, and a waiting or not-reached step none of whose copies has started, or a row with no run times, shows no band. Pointing at or focusing the start row shades nothing. Moving off the row, or running again, clears the shading. Moving focus between controls of one row keeps it. While the result is stale, a row that still has its times still shades its span.
 
@@ -245,7 +245,7 @@ When two or more runs have a value in a row, the cells holding the best value ca
 is replaced by `compare-empty` reading "Nothing to compare yet". The table sits in a horizontally scrolling wrapper
 (`compare-scroll`).
 
-A 400 shows every returned issue's `message` (each starts with the step or field it applies to, such as `steps[2]` or `inputs.durationSeconds`, or with `build order:` or `request:` for whole-body problems; the route never names a line) under the editor view and keeps any earlier result on Results, dimmed; that rejected request is not sent again. With no earlier result, Results shows its heading and the compare panel (no compare table without a shown result).
+A 400 shows every returned issue's `message` (each starts with the step or field it applies to, such as `steps[2]` or `inputs.durationSeconds`, or with `build order:` or `request:` for whole-body problems; the route never names a line) under the editor view and keeps any earlier result on Results, dimmed; that rejected request is not sent again. With no earlier result, Results shows its heading and the compare panel, which shows no compare table until a run has a result (with a set open, another member's result is enough).
 When the body has `omittedIssues`, the list ends with one more item, "N more issues not shown." Any
 other HTTP failure shows "The simulation could not be run (HTTP <status>)."; a request or response-body
 error shows "The simulation could not be run. Please try again."
