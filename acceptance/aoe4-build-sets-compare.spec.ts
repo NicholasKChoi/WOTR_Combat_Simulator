@@ -172,7 +172,7 @@ test.describe('the key results table for a set', () => {
   test('lists a column per member with (editing) on the active one, each cell that run\'s number, and best marks the rule picks', async ({ page }) => {
     const results = [longResult, shortResult]
     const keys = expectedCompareKeys(results)
-    expect(keys, 'the short run still has a military row in common').toContain('military-600')
+    expect(valueOf(shortResult, 'military-600'), 'the short run has a 10 min military value').not.toBeNull()
     expect(keys.some((key) => bestPositions(results, key).length === 1), 'a row has a single best member').toBe(true)
     expect(valueOf(shortResult, 'military-1200'), 'the short run ends before 20 min').toBeNull()
     expect(valueOf(longResult, 'military-1200'), 'the long run reaches 20 min').not.toBeNull()
@@ -205,7 +205,7 @@ test.describe('the key results table for a set', () => {
     await expect(headers(page).nth(2)).toHaveText('2. unavailable')
     const second = page.locator('[data-testid="compare-cell"][data-position="2"]')
     await expect(second.first()).toHaveText('unavailable')
-    await expect(page.locator('[data-testid="compare-cell"][data-position="1"]').first()).not.toHaveText('unavailable')
+    await expect(page.locator('[data-testid="compare-cell"][data-position="1"]').first()).toHaveText(/^\d+$/)
     await expect(page.locator('[data-testid="compare-cell"][data-best]')).toHaveCount(0)
   })
 
@@ -218,7 +218,7 @@ test.describe('the key results table for a set', () => {
     await openBuildSetLink(page, tableSet.setId)
     const second = page.locator('[data-testid="compare-cell"][data-position="2"]')
     await expect(second.first()).toHaveText('could not run')
-    await expect(page.locator('[data-testid="compare-cell"][data-position="1"]').first()).not.toHaveText('could not run')
+    await expect(page.locator('[data-testid="compare-cell"][data-position="1"]').first()).toHaveText(/^\d+$/)
     await expect(page.locator('[data-testid="compare-cell"][data-best]')).toHaveCount(0)
   })
 })

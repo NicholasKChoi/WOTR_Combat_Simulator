@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CHART_LAYOUT_STORAGE_KEY } from '../components/apps/aoe4-build-order/chart-layout'
-import { CHART_IDS, SPLIT_VIEWPORT, openPage } from './helpers'
+import { CHART_IDS, SPLIT_VIEWPORT, openPage, waitForRun } from './helpers'
 
 const [, RATES] = CHART_IDS
 
@@ -41,8 +41,7 @@ test.describe('AoE4 key results panel collapse', () => {
     await expect(caret(page)).toHaveAttribute('aria-expanded', 'false')
     expect((await storedLayout(page))?.collapsed.sort()).toEqual([RATES, 'key-results'].sort())
 
-    await page.reload()
-    await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
+    await waitForRun(page, () => page.reload())
     await expect(page.getByTestId('compare-key-numbers')).toBeHidden()
     await expect(caret(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByTestId(RATES).getByTestId('chart-collapse')).toHaveAttribute('aria-expanded', 'false')
