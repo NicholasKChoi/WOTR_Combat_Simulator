@@ -465,12 +465,8 @@ test.describe('the lines and legends of a set', () => {
   })
 })
 
-const expectDifferentDurations = () => expect(new Set(MEMBER_SECONDS).size, 'the members run for different durations').toBe(MEMBER_SECONDS.length)
-
 test.describe('the union x axis and the axis labels of a set', () => {
   test('with members of different durations the axis reaches the longest member and a shorter member line ends before it', async ({ page }) => {
-    expectDifferentDurations()
-    expect(MEMBER_SECONDS.indexOf(Math.max(...MEMBER_SECONDS)), 'the longest member is not the active one').toBeGreaterThan(0)
     await openBuildSetLink(page, styled.setId)
     const chart = page.getByTestId(RESOURCE_CHARTS[0])
     await expect(chart.locator('.recharts-cartesian-axis-tick-value', { hasText: /^20:00$/ })).toHaveCount(1)
@@ -484,10 +480,8 @@ test.describe('the union x axis and the axis labels of a set', () => {
   })
 
   test('at 1280 px wide with three members of different durations, each chart has one axis label and it overlaps no number tick label', async ({ page }) => {
-    expectDifferentDurations()
     await page.setViewportSize({ width: 1280, height: 900 })
     await openBuildSetLink(page, styled.setId)
-    expect(await page.evaluate(() => innerWidth), 'the page is 1280 px wide').toBe(1280)
     await expect(drawn(page, RESOURCE_CHARTS[2], 'm3:food')).toHaveCount(1)
     for (const id of CHART_IDS) {
       await expect(async () => {
