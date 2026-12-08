@@ -3,7 +3,9 @@ import knightLongbow from '../data/aoe4-build-order/builds/english-knight-longbo
 import { formatMinSec } from '../lib/aoe4-build-order/format-time'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
 import {
+  CHART_IDS,
   INVALID_PASTE,
+  RESOURCE_CHARTS,
   SIMULATE_PATH,
   WARM_UP_TIMEOUT_MS,
   WIDE_VIEWPORT,
@@ -15,9 +17,12 @@ import {
   expectInvalidNoRun,
   expectedCompareKeys,
   gatedTest,
+  hexToRgb,
   holdNextSimulate,
   openBuildSetLink,
   openPage,
+  plotPoint,
+  readLayout,
   setMemberBody,
   simulateOk,
   uniqueClient,
@@ -285,4 +290,217 @@ test.describe('the pin is gone', () => {
       for (const id of ['pin-run', 'unpin-run', 'pinned-label']) await expect(page.getByTestId(id)).toHaveCount(0)
     })
   }
+})
+
+const UNITS = 'chart-units-produced'
+const MEMBER_NAMES = ['Lines first', 'Lines second', 'Lines third']
+const MEMBER_SECONDS = [600, 1200, 900]
+const VILLAGERS = [2, 5, 8]
+const KEY_COLUMNS = [
+  { chart: RESOURCE_CHARTS[0], key: 'food' },
+  { chart: RESOURCE_CHARTS[1], key: 'food' },
+  { chart: RESOURCE_CHARTS[2], key: 'food' },
+  { chart: UNITS, key: 'villager' },
+]
+
+const plainMember = (name: string) => setMemberBody(name, 600, 2)
+const knightMember = (name: string) => ({ durationSeconds: 600, buildOrder: { ...knightLongbow, name } })
+const runKeysOf = (key: string) => [key, `m2:${key}`, `m3:${key}`]
+const drawn = (page: Page, id: string, key: string) => page.getByTestId(id).locator(`path[data-series="${key}"]`)
+const seriesItems = (page: Page, id: string) => page.getByTestId(id).getByTestId('chart-series-legend-item')
+const collapse = (page: Page, id: string) => page.getByTestId(id).getByTestId('chart-collapse')
+
+let styled: SetFixture
+let laterOnly: Record<2 | 3, SetFixture>
+
+test.beforeAll(async ({ request }) => {
+  const client = uniqueClient('aoe4-build-sets-lines-fixture')
+  styled = await createSetFixture(request, MEMBER_NAMES.map((name, i) => setMemberBody(name, MEMBER_SECONDS[i], VILLAGERS[i])), client)
+  laterOnly = {
+    2: await createSetFixture(request, [plainMember('Only first'), knightMember('Only second'), plainMember('Only third')], client),
+    3: await createSetFixture(request, [plainMember('Only first'), plainMember('Only second'), knightMember('Only third')], client),
+  }
+})
+
+async function hoveredNames(page: Page, id: string): Promise<string[]> {
+  let names: string[] = []
+  await expect(async () => {
+    const point = await plotPoint(page, id, 0.15)
+    await page.mouse.move(point.x - 3, point.y)
+    await page.mouse.move(point.x, point.y)
+    const tooltip = page.getByTestId(id).locator('.recharts-tooltip-wrapper')
+    await expect(tooltip).toBeVisible()
+    names = await tooltip.locator('.recharts-tooltip-item-name').allTextContents()
+    expect(names.length).toBeGreaterThan(0)
+  }).toPass()
+  return names
+}
+
+test.describe('the lines and legends of a set', () => {
+  test('a key every member has is solid for the bare line, 6 4 for m2: and 2 3 for m3:, in one stroke, in every resource chart and the Units chart', async ({ page }) => {
+    await openBuildSetLink(page, styled.setId)
+    for (const { chart, key } of KEY_COLUMNS) {
+      const [first, second, third] = runKeysOf(key).map((dataKey) => drawn(page, chart, dataKey))
+      for (const line of [first, second, third]) await expect(line, `${chart} ${key}`).toHaveCount(1)
+      expect(await first.getAttribute('stroke-dasharray'), `${chart} bare line`).toBeNull()
+      await expect(second).toHaveAttribute('stroke-dasharray', '6 4')
+      await expect(third).toHaveAttribute('stroke-dasharray', '2 3')
+      const stroke = await first.getAttribute('stroke')
+      expect(stroke, `${chart} stroke`).toMatch(/^#[0-9a-f]{6}$/i)
+      expect(await second.getAttribute('stroke')).toBe(stroke)
+      expect(await third.getAttribute('stroke')).toBe(stroke)
+    }
+  })
+
+  test('every chart lists a key once with a bare key, and an item hides and restores that key in all three members and no other key', async ({ page }) => {
+    await openBuildSetLink(page, styled.setId)
+    for (const id of CHART_IDS) {
+      const keys = await seriesItems(page, id).evaluateAll((els) => els.map((el) => el.getAttribute('data-series') ?? ''))
+      expect(keys.length, id).toBeGreaterThan(0)
+      expect(new Set(keys).size, `${id} lists each key once`).toBe(keys.length)
+      expect(keys.filter((key) => /^m[23]:/.test(key)), `${id} has no run-keyed item`).toEqual([])
+    }
+    for (const id of RESOURCE_CHARTS) {
+      const keys = await seriesItems(page, id).evaluateAll((els) => els.map((el) => el.getAttribute('data-series') ?? ''))
+      const other = keys.find((key) => key !== 'food')!
+      expect(other, `${id} has a second key`).toBeDefined()
+      const expectCounts = async (food: number) => {
+        for (const key of runKeysOf('food')) await expect(drawn(page, id, key), `${id} ${key}`).toHaveCount(food)
+        for (const key of runKeysOf(other)) await expect(drawn(page, id, key), `${id} ${key}`).toHaveCount(1)
+      }
+      await expectCounts(1)
+      const item = page.getByTestId(id).locator('[data-testid="chart-series-legend-item"][data-series="food"]')
+      await item.click()
+      await expect(item).toHaveAttribute('aria-pressed', 'false')
+      await expectCounts(0)
+      await item.click()
+      await expect(item).toHaveAttribute('aria-pressed', 'true')
+      await expectCounts(1)
+    }
+  })
+
+  for (const [position, style] of [[2, 'dashed'], [3, 'dotted']] as const) {
+    test(`a key only member ${position} has gets one series item with a ${style} swatch in the line's colour, and clicking it removes that line`, async ({ page }) => {
+      await openBuildSetLink(page, laterOnly[position].setId)
+      const keys = await seriesItems(page, UNITS).evaluateAll((els) => els.map((el) => el.getAttribute('data-series') ?? ''))
+      const present = await page.getByTestId(UNITS).locator('path[data-series]').evaluateAll((els) => els.map((el) => el.getAttribute('data-series') ?? ''))
+      const otherPosition = 5 - position
+      const owned = keys.filter((key) => present.includes(`m${position}:${key}`) && !present.includes(key) && !present.includes(`m${otherPosition}:${key}`))
+      expect(owned.length, `a key only member ${position} has`).toBeGreaterThan(0)
+      const [key] = owned
+      const item = page.getByTestId(UNITS).locator(`[data-testid="chart-series-legend-item"][data-series="${key}"]`)
+      await expect(item).toHaveCount(1)
+      const swatch = item.getByTestId('chart-series-legend-swatch')
+      await expect(swatch).toHaveCSS('border-top-style', style)
+      const stroke = (await drawn(page, UNITS, `m${position}:${key}`).getAttribute('stroke'))!
+      await expect(swatch).toHaveCSS('border-top-color', hexToRgb(stroke))
+
+      await item.click()
+      await expect(drawn(page, UNITS, `m${position}:${key}`)).toHaveCount(0)
+      await expect(item).toHaveAttribute('aria-pressed', 'false')
+    })
+  }
+
+  test('the run legend follows the series legend with an item per member carrying its position, line style and a swatch in that dash', async ({ page }) => {
+    await openBuildSetLink(page, styled.setId)
+    for (const id of CHART_IDS) {
+      const legend = page.getByTestId(id).getByTestId('chart-run-legend')
+      await expect(legend).toHaveCount(1)
+      const read = await page.getByTestId(id).evaluate((el) => {
+        const series = el.querySelector('[data-testid="chart-series-legend"]')!
+        const run = el.querySelector('[data-testid="chart-run-legend"]')!
+        return {
+          follows: (series.compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+          items: [...run.querySelectorAll('[data-testid="chart-run-legend-item"]')].map((item) => ({
+            text: item.textContent,
+            run: item.getAttribute('data-run'),
+            style: item.getAttribute('data-line-style'),
+            swatch: getComputedStyle(item.firstElementChild!).borderTopStyle,
+          })),
+        }
+      })
+      expect(read.follows, `${id} run legend follows the series legend`).toBe(true)
+      expect(read.items, id).toEqual([
+        { text: '1. Lines first', run: '1', style: 'solid', swatch: 'solid' },
+        { text: '2. Lines second', run: '2', style: 'dashed', swatch: 'dashed' },
+        { text: '3. Lines third', run: '3', style: 'dotted', swatch: 'dotted' },
+      ])
+    }
+  })
+
+  test('a two-member set gives two run legend items and a one-member set none, in every chart', async ({ page }) => {
+    await openBuildSetLink(page, twoMembers.setId)
+    for (const id of CHART_IDS) await expect(page.getByTestId(id).getByTestId('chart-run-legend-item'), id).toHaveCount(2)
+    await openBuildSetLink(page, oneMember.setId)
+    for (const id of CHART_IDS) {
+      await expect(page.getByTestId(id).getByTestId('chart-series-legend'), `${id} is drawn`).toHaveCount(1)
+      await expect(page.getByTestId(id).getByTestId('chart-run-legend'), id).toHaveCount(0)
+    }
+  })
+
+  test('a collapsed chart shows no run legend and gets it back on expand', async ({ page }) => {
+    await openBuildSetLink(page, styled.setId)
+    await expect(page.getByTestId('chart-run-legend')).toHaveCount(CHART_IDS.length)
+    await collapse(page, UNITS).click()
+    await expect(page.getByTestId(UNITS).getByTestId('chart-body')).toBeHidden()
+    await expect(page.getByTestId(UNITS).getByTestId('chart-run-legend')).toHaveCount(0)
+    await collapse(page, UNITS).click()
+    await expect(page.getByTestId(UNITS).getByTestId('chart-run-legend')).toHaveCount(1)
+  })
+
+  test('the tooltip of each resource chart lists a food entry per member by its line name and no bare food entry', async ({ page }) => {
+    await openBuildSetLink(page, styled.setId)
+    for (const id of RESOURCE_CHARTS) {
+      const names = await hoveredNames(page, id)
+      expect(names.filter((name) => name.startsWith('Food')), id).toEqual(MEMBER_NAMES.map((name, i) => `Food (${i + 1}. ${name})`))
+    }
+  })
+
+  test('the tooltip of a one-member set lists the bare food entry', async ({ page }) => {
+    await openBuildSetLink(page, oneMember.setId)
+    for (const id of RESOURCE_CHARTS) {
+      const names = await hoveredNames(page, id)
+      expect(names.filter((name) => name.startsWith('Food')), id).toEqual(['Food'])
+    }
+  })
+})
+
+const expectDifferentDurations = () => expect(new Set(MEMBER_SECONDS).size, 'the members run for different durations').toBe(MEMBER_SECONDS.length)
+
+test.describe('the union x axis and the axis labels of a set', () => {
+  test('with members of different durations the axis reaches the longest member and a shorter member line ends before it', async ({ page }) => {
+    expectDifferentDurations()
+    expect(MEMBER_SECONDS.indexOf(Math.max(...MEMBER_SECONDS)), 'the longest member is not the active one').toBeGreaterThan(0)
+    await openBuildSetLink(page, styled.setId)
+    const chart = page.getByTestId(RESOURCE_CHARTS[0])
+    await expect(chart.locator('.recharts-cartesian-axis-tick-value', { hasText: /^20:00$/ })).toHaveCount(1)
+    await expect
+      .poll(async () => {
+        const found = await readLayout(chart, { first: 'path[data-series="food"]', second: 'path[data-series="m2:food"]', third: 'path[data-series="m3:food"]' })
+        if (found.first.length !== 1 || found.second.length !== 1 || found.third.length !== 1) return false
+        return found.first[0].width < found.third[0].width && found.third[0].width < found.second[0].width
+      })
+      .toBe(true)
+  })
+
+  test('at 1280 px wide with three members of different durations, each chart has one axis label and it overlaps no number tick label', async ({ page }) => {
+    expectDifferentDurations()
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openBuildSetLink(page, styled.setId)
+    expect(await page.evaluate(() => innerWidth), 'the page is 1280 px wide').toBe(1280)
+    await expect(drawn(page, RESOURCE_CHARTS[2], 'm3:food')).toHaveCount(1)
+    for (const id of CHART_IDS) {
+      await expect(async () => {
+        const { labels, ticks } = await readLayout(page.getByTestId(id), { labels: '.recharts-label', ticks: '.recharts-cartesian-axis-tick-value' })
+        expect(labels, `${id} axis labels`).toHaveLength(1)
+        const [label] = labels
+        const numberTicks = ticks.filter((tick) => /^\d+$/.test(tick.text))
+        expect(numberTicks.length, `${id} number ticks`).toBeGreaterThan(1)
+        for (const box of numberTicks) {
+          const disjoint = label.x + label.width <= box.x || box.x + box.width <= label.x || label.y + label.height <= box.y || box.y + box.height <= label.y
+          expect(disjoint, `${id} label overlaps tick "${box.text}"`).toBe(true)
+        }
+      }).toPass()
+    }
+  })
 })

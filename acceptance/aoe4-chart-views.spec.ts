@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
 import { formatMinSec } from '../lib/aoe4-build-order/format-time'
-import { CHART_IDS, MIN_SUPPORTED_VIEWPORT, WIDE_VIEWPORT, acceptBeforeUnload, lineEndYs, openPage, plotPoint, readLayout, waitForRun } from './helpers'
+import { CHART_IDS, MIN_SUPPORTED_VIEWPORT, WARM_UP_TIMEOUT_MS, WIDE_VIEWPORT, acceptBeforeUnload, buildOrderFrom, createSetFixture, lineEndYs, openBuildSetLink, openPage, plotPoint, readLayout, simulateOk, uniqueClient, waitForRun, type SetFixture } from './helpers'
 
 const RATES = 'chart-gather-rates'
 const UNITS = 'chart-units-produced'
@@ -9,6 +9,7 @@ const HOVER_FRACTION = 0.15
 // The tooltip rounds to one decimal.
 const TOLERANCE = 0.05
 const PLAIN_PASTE = 'start 4 sheep 2 wood -> sheep'
+const SHEEP_ONLY_PASTE = 'start 6 sheep -> sheep'
 const BARRACKS_PASTE = ['start 6 sheep -> sheep', '@1:00 build barracks with 1 from sheep'].join('\n')
 const THREE_BUILDINGS_PASTE = ['start 6 sheep -> sheep', 'move 4 sheep to wood', '@2:00 build dock with 1 from sheep', '@2:00 build barracks with 1 from sheep'].join('\n')
 const DEFAULT_Y_LABELS: Record<string, string> = {
@@ -82,6 +83,19 @@ function expectOneOf(value: number, expected: number[]) {
 }
 
 const foodPathData = async (page: Page) => (await readLayout(chart(page, RATES), { food: 'path[data-series="food"]' })).food[0]?.d
+
+// Each prefix names one run's lines: '' the bare line, 'm2:' and 'm3:' the later members'.
+async function expectWoodHiddenAcrossViews(page: Page, woodItem: Locator, prefixes: string[]) {
+  for (const view of ['rate', 'villagers', 'rate']) {
+    await option(page, RATES, view).click()
+    await expectPressed(page, RATES, view, view === 'rate' ? 'villagers' : 'rate')
+    await expect(woodItem).toHaveAttribute('aria-pressed', 'false')
+    for (const prefix of prefixes) {
+      await expect(line(page, RATES, `${prefix}wood`)).toHaveCount(0)
+      await expect(line(page, RATES, `${prefix}food`)).toHaveCount(1)
+    }
+  }
+}
 
 test.describe('AoE4 chart view toggles', () => {
   test('Gather rates starts as Rate; Villagers shows the gatherers at the hovered sample and Rate restores the rates', async ({ page }) => {
@@ -259,13 +273,7 @@ test.describe('AoE4 chart view toggles', () => {
     const woodItem = chart(page, RATES).locator('[data-testid="chart-series-legend-item"][data-series="wood"]')
     await woodItem.click()
     await expect(woodItem).toHaveAttribute('aria-pressed', 'false')
-    for (const view of ['rate', 'villagers', 'rate']) {
-      await option(page, RATES, view).click()
-      await expectPressed(page, RATES, view, view === 'rate' ? 'villagers' : 'rate')
-      await expect(woodItem).toHaveAttribute('aria-pressed', 'false')
-      await expect(line(page, RATES, 'wood')).toHaveCount(0)
-      await expect(line(page, RATES, 'food')).toHaveCount(1)
-    }
+    await expectWoodHiddenAcrossViews(page, woodItem, [''])
   })
 
   for (const viewport of [MIN_SUPPORTED_VIEWPORT, WIDE_VIEWPORT]) {
@@ -301,4 +309,94 @@ test.describe('AoE4 chart view toggles', () => {
       }
     })
   }
+})
+
+const LATER_BARRACKS_PASTE = ['start 6 sheep -> sheep', '@1:10 build barracks with 1 from sheep'].join('\n')
+const THIRD_PASTE = 'start 2 sheep 4 wood -> sheep'
+const MEMBER_SECONDS = 300
+const memberOf = (name: string, text: string) => ({ durationSeconds: MEMBER_SECONDS, buildOrder: { ...buildOrderFrom(text), name } })
+const runOf = (request: APIRequestContext, text: string) => simulateOk<SimulationResult>(request, buildOrderFrom(text), MEMBER_SECONDS, WARM_UP_TIMEOUT_MS)
+const buildingIds = (result: SimulationResult) => result.productionBuildings.map((b) => b.baseId)
+const lastCount = (result: SimulationResult, id: string) => result.productionBuildings.find((b) => b.baseId === id)?.counts.at(-1)
+const RATE_FOODS = { first: 'path[data-series="food"]', second: 'path[data-series="m2:food"]', third: 'path[data-series="m3:food"]' }
+
+// Resolves with the three food paths of Gather rates once two reads in a row agree.
+async function settledFoodPaths(page: Page): Promise<(string | null)[]> {
+  let previous = ''
+  await expect
+    .poll(async () => {
+      const { first, second, third } = await readLayout(chart(page, RATES), RATE_FOODS)
+      const current = JSON.stringify([first[0]?.d, second[0]?.d, third[0]?.d])
+      const same = current === previous
+      previous = current
+      return same
+    })
+    .toBe(true)
+  return JSON.parse(previous)
+}
+
+test.describe('AoE4 chart views for a set', () => {
+  let sharedBarracks: SetFixture
+  let laterBarracks: SetFixture
+  let gatherers: SetFixture
+
+  test.beforeAll(async ({ request }) => {
+    const first = await runOf(request, BARRACKS_PASTE)
+    const second = await runOf(request, LATER_BARRACKS_PASTE)
+    const plain = await runOf(request, SHEEP_ONLY_PASTE)
+    const thirdRun = await runOf(request, THIRD_PASTE)
+    const firstRun = await runOf(request, PLAIN_PASTE)
+    for (const run of [first, second]) expect(lastCount(run, 'barracks')).toBe(1)
+    expect(buildingIds(plain), 'the sheep-only run builds no barracks').not.toContain('barracks')
+    const foods = [firstRun, plain, thirdRun].map((run) => run.gatherers.food.join())
+    expect(new Set(foods).size, 'the three members gather food with different villager counts').toBe(3)
+
+    const client = uniqueClient('aoe4-chart-views-set')
+    sharedBarracks = await createSetFixture(request, [memberOf('Barracks early', BARRACKS_PASTE), memberOf('Barracks late', LATER_BARRACKS_PASTE)], client)
+    laterBarracks = await createSetFixture(request, [memberOf('No barracks', SHEEP_ONLY_PASTE), memberOf('Has barracks', BARRACKS_PASTE)], client)
+    gatherers = await createSetFixture(request, [memberOf('Gather first', PLAIN_PASTE), memberOf('Gather second', SHEEP_ONLY_PASTE), memberOf('Gather third', THIRD_PASTE)], client)
+  })
+
+  test('Buildings ends a later member line at the height of the bare line for a shared building, and distinct buildings stay at distinct heights', async ({ page }) => {
+    await openBuildSetLink(page, sharedBarracks.setId)
+    await option(page, UNITS, 'buildings').click()
+    for (const key of ['barracks', 'm2:barracks', 'capital-town-center', 'm2:capital-town-center']) await expect(line(page, UNITS, key)).toHaveCount(1)
+    await expect(async () => {
+      const [barracks, laterBarracksEnd, townCenter, laterTownCenter] = await lineEndYs(page, UNITS, ['barracks', 'm2:barracks', 'capital-town-center', 'm2:capital-town-center'])
+      expect(laterBarracksEnd).toBe(barracks)
+      expect(laterTownCenter).toBe(townCenter)
+      expect(barracks).not.toBe(townCenter)
+    }).toPass()
+  })
+
+  test('Buildings draws only the later member line for a building only that member has and one line per member for a shared building', async ({ page }) => {
+    await openBuildSetLink(page, laterBarracks.setId)
+    await option(page, UNITS, 'buildings').click()
+    await expect(yLabel(page, UNITS)).toHaveText('Buildings')
+    await expect(line(page, UNITS, 'm2:barracks')).toHaveCount(1)
+    await expect(line(page, UNITS, 'barracks')).toHaveCount(0)
+    await expect(line(page, UNITS, 'capital-town-center')).toHaveCount(1)
+    await expect(line(page, UNITS, 'm2:capital-town-center')).toHaveCount(1)
+  })
+
+  test('Villagers draws each member line from that member gatherers and a hidden series stays hidden in every member line across the switch', async ({ page }) => {
+    await openBuildSetLink(page, gatherers.setId)
+    const ratePaths = await settledFoodPaths(page)
+    expect(new Set(ratePaths).size, 'the three Rate paths differ').toBe(3)
+    for (const key of ['wood', 'm2:wood', 'm3:wood']) await expect(line(page, RATES, key)).toHaveCount(1)
+
+    await option(page, RATES, 'villagers').click()
+    await expect(yLabel(page, RATES)).toHaveText('Villagers')
+    await expect
+      .poll(async () => {
+        const paths = await settledFoodPaths(page)
+        return paths.every((d, i) => d !== null && d !== ratePaths[i]) && new Set(paths).size === 3
+      })
+      .toBe(true)
+
+    const woodItem = chart(page, RATES).locator('[data-testid="chart-series-legend-item"][data-series="wood"]')
+    await woodItem.click()
+    await expect(woodItem).toHaveAttribute('aria-pressed', 'false')
+    await expectWoodHiddenAcrossViews(page, woodItem, ['', 'm2:', 'm3:'])
+  })
 })

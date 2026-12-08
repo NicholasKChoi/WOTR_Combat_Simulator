@@ -2,10 +2,11 @@ import { test, expect, type Page } from '@playwright/test'
 import { CHART_LAYOUT_STORAGE_KEY, type ChartId } from '../components/apps/aoe4-build-order/chart-layout'
 import { markerLabel } from '../components/apps/aoe4-build-order/chart-markers'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
-import { CHART_IDS, MIN_SUPPORTED_VIEWPORT, SPLIT_VIEWPORT, WIDE_VIEWPORT, openPage, showView, waitForRun } from './helpers'
+import { CHART_IDS, MIN_SUPPORTED_VIEWPORT, SPLIT_VIEWPORT, WIDE_VIEWPORT, buildOrderFrom, createSetFixture, openBuildSetLink, openPage, showView, waitForRun } from './helpers'
 
 const [UNITS, RATES, GATHERED, FLOATING, POPULATION] = CHART_IDS
 const DEFAULT_ORDER: readonly string[] = CHART_IDS
+const STEPPED_PASTE = ['start 6 sheep -> sheep', 'produce villager from capital-town-center x2', '@1:00 build barracks with 1 from sheep'].join('\n')
 
 const chart = (page: Page, id: string) => page.getByTestId(id)
 const control = (page: Page, id: string, name: 'chart-collapse' | 'chart-drag-handle') => chart(page, id).getByTestId(name)
@@ -515,6 +516,15 @@ test.describe('AoE4 chart marker labels after collapse', () => {
   })
 })
 
+async function collapseGatheredAndReorder(page: Page) {
+  await control(page, GATHERED, 'chart-collapse').click()
+  await control(page, UNITS, 'chart-drag-handle').press('ArrowDown')
+  await control(page, FLOATING, 'chart-drag-handle').press('ArrowUp')
+  await expectLayout(page, [RATES, UNITS, FLOATING, GATHERED, POPULATION], [GATHERED])
+  await expect(chart(page, GATHERED).getByTestId('chart-body')).toBeHidden()
+  await expect(page.getByTestId('step-row').first()).toBeVisible()
+}
+
 test.describe('AoE4 chart layout with the build view', () => {
   test.use({ viewport: SPLIT_VIEWPORT })
 
@@ -523,15 +533,29 @@ test.describe('AoE4 chart layout with the build view', () => {
     await showView(page, 'table')
     const expanded: ChartId[] = [UNITS, RATES, FLOATING]
 
-    await control(page, GATHERED, 'chart-collapse').click()
-    await control(page, UNITS, 'chart-drag-handle').press('ArrowDown')
-    await control(page, FLOATING, 'chart-drag-handle').press('ArrowUp')
-    await expectLayout(page, [RATES, UNITS, FLOATING, GATHERED, POPULATION], [GATHERED])
-    await expect(chart(page, GATHERED).getByTestId('chart-body')).toBeHidden()
-    await expect(page.getByTestId('step-row').first()).toBeVisible()
+    await collapseGatheredAndReorder(page)
 
     await page.getByTestId('step-row').nth(1).hover()
     for (const id of expanded) await expect(chart(page, id).getByTestId('chart-step-band').first()).toBeVisible()
+    await expect(chart(page, GATHERED).getByTestId('chart-step-band')).toHaveCount(0)
+  })
+
+  test('after a reorder on a set the member lines and the step band show on expanded charts and not on a collapsed one', async ({ page, request }) => {
+    const member = (name: string, durationSeconds: number) => ({ durationSeconds, buildOrder: { ...buildOrderFrom(STEPPED_PASTE), name } })
+    const { setId } = await createSetFixture(request, [member('Layout first', 600), member('Layout second', 400)])
+    await openBuildSetLink(page, setId)
+    await showView(page, 'table')
+    const expanded: ChartId[] = [UNITS, RATES, FLOATING]
+    const memberLines = (id: string) => chart(page, id).locator('path[data-series^="m2:"]').first()
+    for (const id of expanded) await expect(memberLines(id)).toBeAttached()
+
+    await collapseGatheredAndReorder(page)
+
+    await page.getByTestId('step-row').nth(1).hover()
+    for (const id of expanded) {
+      await expect(chart(page, id).getByTestId('chart-step-band').first()).toBeVisible()
+      await expect(memberLines(id)).toBeAttached()
+    }
     await expect(chart(page, GATHERED).getByTestId('chart-step-band')).toHaveCount(0)
   })
 })
