@@ -83,7 +83,9 @@ engine or the build is tuned, and the page shows them for any run.
   a farmer (a farm is paid from wood, and a farm holds one villager), and the extra buildings spend the farmed
   food and part of the wood on spearmen and longbowmen. A `produce` step orders only the
   buildings that exist when it starts, so the second pair of `produce` steps sits after the buildings and
-  covers them. The gold reaction stays the first reaction step.
+  covers them. The gold reaction stays the first reaction step, followed by one for the starting sheep:
+  `whenever sheep runs out move all sheep to wood` moves the sheep gatherers to wood, so no villager is idle
+  at the sheep run-out and none waits for a farm.
 
 - `english-spear-longbow-maa-crossbow` "ENG Spear/Longbow into MAA/Crossbow", hand-authored for this
   simulator (no guide). Feudal through the Council Hall, spearmen and longbowmen from barracks and archery

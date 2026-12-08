@@ -25,7 +25,7 @@ async function setup(page: Page): Promise<SimulationResult> {
   expect(response.status()).toBe(200)
   const result = (await response.json()) as SimulationResult
   expect(result.durationSeconds).toBe(1200)
-  expect(result.populationCapReachedAt, 'the default build reaches the population cap at 18:15').toBeCloseTo(1095, 0)
+  expect(result.populationCapReachedAt, 'the default build reaches the population cap at 17:46').toBeCloseTo(1066, 0)
   return result
 }
 
@@ -78,7 +78,7 @@ test.describe('AoE4 population cap mark', () => {
       await expect(marks(page, id)).toHaveCount(1)
       await expect(marks(page, id)).toHaveAttribute('data-at', String(result.populationCapReachedAt))
       await expect(marks(page, id)).toHaveAttribute('data-label', 'Population cap')
-      await expect(markLabel(page, id)).toHaveText('Population cap 18:15')
+      await expect(markLabel(page, id)).toHaveText('Population cap 17:46')
       await expect(marks(page, id)).toHaveAttribute('stroke', '#a52a2a')
       await expect(marks(page, id)).toHaveAttribute('stroke-width', '2')
     }
@@ -102,7 +102,7 @@ test.describe('AoE4 population cap mark', () => {
       await expect(page.getByTestId(UNITS).locator(`[data-testid="chart-view-option"][data-view="${view}"]`)).toHaveAttribute('aria-pressed', 'true')
       await expect(marks(page, UNITS)).toHaveCount(1)
       await expect(marks(page, UNITS)).toHaveAttribute('data-at', String(result.populationCapReachedAt))
-      await expect(markLabel(page, UNITS)).toHaveText('Population cap 18:15')
+      await expect(markLabel(page, UNITS)).toHaveText('Population cap 17:46')
     }
   })
 
@@ -120,7 +120,7 @@ test.describe('AoE4 population cap mark', () => {
       for (const kind of kinds) await page.locator(`[data-testid="chart-marker-legend-item"][data-kind="${kind}"]`).click()
       await expect(page.getByTestId(id).getByTestId('chart-marker')).toHaveCount(0)
       await expect(mark).toHaveCount(1)
-      await expect(markLabel(page, id)).toHaveText('Population cap 18:15')
+      await expect(markLabel(page, id)).toHaveText('Population cap 17:46')
       await expect.poll(() => mark.evaluate((el) => el.getBoundingClientRect().left)).toBe(before)
     })
   }

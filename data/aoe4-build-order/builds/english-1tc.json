@@ -361,6 +361,17 @@
       "count": "all",
       "from": "gold",
       "to": "gold#2"
+    },
+    {
+      "trigger": {
+        "kind": "depleted",
+        "node": "sheep"
+      },
+      "reaction": true,
+      "action": "move",
+      "count": "all",
+      "from": "sheep",
+      "to": "wood"
     }
   ]
 }

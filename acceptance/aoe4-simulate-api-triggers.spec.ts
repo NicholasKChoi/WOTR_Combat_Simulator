@@ -450,7 +450,9 @@ test.describe('the default English 1TC build with default amounts', () => {
     expect(depletionOf(result, 'gold')).toMatchObject({ amount: 4000 })
     expect(depletionOf(result, 'gold')!.depletedAt).toBeCloseTo(3305.17, 2)
     expect(depletionOf(result, 'gold#2')).toEqual({ node: 'gold#2', amount: 4000, depletedAt: null })
-    expect(result.steps[result.steps.length - 1].startedAt).toBe(depletionOf(result, 'gold')!.depletedAt)
+    const goldReaction = english1tc.steps.findIndex((s) => 'reaction' in s && 'from' in s && s.from === 'gold' && 'to' in s && s.to === 'gold#2')
+    expect(goldReaction).toBeGreaterThanOrEqual(0)
+    expect(result.steps[goldReaction].startedAt).toBe(depletionOf(result, 'gold')!.depletedAt)
     expect(result.warnings.filter((w) => w.code === 'node-depleted' && w.node === 'gold')).toEqual([
       expect.objectContaining({ severity: 'info', idleVillagers: 0 }),
     ])

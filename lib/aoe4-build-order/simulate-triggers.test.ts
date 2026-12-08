@@ -275,13 +275,17 @@ describe('default amounts', () => {
         expect(times).toEqual([...times].sort((a, b) => a - b))
     })
 
-    it('keeps every ENG 1TC start time', () => {
-        const starts = (inputs: unknown) => runEng({ durationSeconds: 3600, ...(inputs as object) }).steps.map((s) => s.startedAt)
-        const shipped = starts({})
-        expect(shipped).toHaveLength(42)
-        expect(shipped.every((t) => t !== null)).toBe(true)
-        const infinite = starts({ nodeAmounts: INFINITE_NODES })
-        expect(infinite.slice(0, -1)).toEqual(shipped.slice(0, -1))
-        expect(infinite.at(-1)).toBeNull()
+    it('keeps every ENG 1TC start time before the sheep run-out, and leaves both reactions unstarted when the nodes are infinite', () => {
+        const run = (inputs: unknown) => runEng({ durationSeconds: 3600, ...(inputs as object) })
+        const shipped = run({})
+        const infinite = run({ nodeAmounts: INFINITE_NODES })
+        const sheepOut = shipped.depletions.find((d) => d.node === 'sheep')?.depletedAt
+        expect(shipped.steps).toHaveLength(43)
+        expect(sheepOut, 'the sheep run out within the hour').not.toBeNull()
+        const startsBefore = (result: typeof shipped) => result.steps.flatMap((s) => (s.startedAt !== null && s.startedAt < sheepOut! ? [[s.step, s.startedAt]] : []))
+        expect(startsBefore(shipped).length, 'steps start before the sheep run-out').toBeGreaterThan(1)
+        expect(startsBefore(infinite)).toEqual(startsBefore(shipped))
+        expect(shipped.steps.every((s) => s.startedAt !== null)).toBe(true)
+        expect(infinite.steps.slice(-2).map((s) => s.startedAt)).toEqual([null, null])
     })
 })
