@@ -55,3 +55,17 @@ none
 - Underspecified: an acceptance criterion closed the affected acceptance specs to a list of seven names, which goes stale when another spec uses the toggle markup.
 - Changed: the criterion now states the rule (every spec that used the toggle-button markup or its testids is edited and passes run alone, each edit listed); the seven names in Scope are marked as examples.
 - Existing branch work: none yet.
+
+## Rework 1 - 2026-12-08 (review)
+
+Source: reports/SGS-237-review-6.md; passed tips: none; bounced tip: a34318b78ca56484b0a25d61efbd86fedc6af31d
+
+### Findings
+
+The code passes review; the implementer's mutation record lacks rows for four claims in test names.
+
+### Required fixes
+
+- [ ] components/apps/aoe4-build-order/set-member-picker.test.ts:49 - In a new implementer report, add claim rows for "one option per member" (break: `set-member-picker.tsx:33` maps `members.slice(0, 2)`, expected to fail test.ts:53) and "in position order" (break: maps `[...members].reverse()`, expected to fail test.ts:53).
+- [ ] acceptance/aoe4-build-sets.spec.ts:342 - Add a claim row for "keeps the run bar within its share". Break: `workbench.module.css:139` `.memberSelect` gets `height: 20rem`, expected to fail spec.ts:351 (share 0.343 before, above 0.4 after).
+- [ ] acceptance/aoe4-build-sets.spec.ts:329 - Add a claim row for "every option the full label". Break: `set-member-picker.tsx:35` option text `memberLabel(position, name?.slice(0, 50) ?? null)`, expected to fail spec.ts:337 (option texts 107 characters before, 57 after).
