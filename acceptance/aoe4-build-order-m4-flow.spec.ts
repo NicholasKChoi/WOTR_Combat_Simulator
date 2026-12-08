@@ -15,8 +15,10 @@ const textOf = (name: string) => {
   return formatBuildOrderText(build)
 }
 
+const OLD_PIN = JSON.stringify({ version: 1, name: OTHER_BUILD, text: textOf(OTHER_BUILD), durationSeconds: 900 })
+
 test.describe('AoE4 build order M4 flow', () => {
-  test('both panels, info list, inline error with suggestion, and a pin that survives a reload', async ({ page }) => {
+  test('both panels, info list, and inline error with suggestion', async ({ page }) => {
     await openPage(page)
     await expect(page.getByTestId('panel-build')).toBeVisible()
     await expect(page.getByTestId('panel-results')).toBeVisible()
@@ -68,16 +70,21 @@ test.describe('AoE4 build order M4 flow', () => {
     await page.getByTestId('build-order-select').selectOption({ label: KNIGHT_LONGBOW })
     await expect(page.getByTestId('build-order-text')).toHaveValue(textOf(KNIGHT_LONGBOW))
     await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
-    await page.getByTestId('pin-run').click()
-    await page.reload()
-    await expect(page.getByTestId('unpin-run')).toBeEnabled()
-    await expect(page.getByTestId('pinned-label')).toHaveText(`Pinned: ${KNIGHT_LONGBOW}, 30:00`)
+  })
 
-    await page.getByTestId('unpin-run').click()
-    expect(await page.evaluate((key) => window.localStorage.getItem(key), PIN_KEY)).toBeNull()
-    await page.reload()
-    await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
-    await expect(page.getByTestId('unpin-run')).toBeDisabled()
+  test('a value stored under the old pin key is neither run nor shown, and stays in storage', async ({ page }) => {
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [PIN_KEY, OLD_PIN])
+    const posted: Request[] = []
+    page.on('request', (r) => {
+      if (r.url().endsWith(SIMULATE_PATH) && r.method() === 'POST') posted.push(r)
+    })
+    await openPage(page)
+    await page.waitForTimeout(1000)
+    expect(posted).toHaveLength(1)
+    expect(posted[0].postDataJSON()?.inputs?.durationSeconds).toBe(1200)
+    await expect(page.getByTestId('compare-key-numbers')).toBeVisible()
+    await expect(page.getByTestId('compare-key-numbers').locator('th')).toHaveCount(2)
     await expect(page.getByTestId('pinned-label')).toHaveCount(0)
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), PIN_KEY)).toBe(OLD_PIN)
   })
 })

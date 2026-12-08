@@ -272,8 +272,7 @@ test.describe('AoE4 chart header row highlight', () => {
 
   test("the compare panel's caret keeps the transparent background of btn-outline-secondary", async ({ page }) => {
     await openResults(page)
-    await page.getByTestId('pin-run').click()
-    await expect(page.getByTestId('pinned-label')).toBeVisible()
+    await expect(page.getByTestId('compare-key-numbers')).toBeVisible()
     await page.mouse.move(OFF_TABLE.x, OFF_TABLE.y)
     const compareCaret = page.getByTestId('compare-collapse')
     await expect(compareCaret).not.toBeFocused()

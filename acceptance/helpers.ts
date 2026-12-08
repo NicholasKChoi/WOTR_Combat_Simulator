@@ -306,14 +306,14 @@ export async function expectFlySyntaxIssue(page: Page): Promise<void> {
 
 const COMPARE_ROW_KEYS = ['military-600', 'military-900', 'military-1200', 'age-2', 'age-3', 'age-4', 'pop-cap']
 
-// Compare rows with a number on at least one side, in table order.
-export function expectedCompareKeys(current: SimulationResult, pinned: SimulationResult): string[] {
+// Compare rows with a number in at least one of the runs, in table order.
+export function expectedCompareKeys(runs: readonly SimulationResult[]): string[] {
   const present = (result: SimulationResult, key: string): boolean => {
     if (key === 'pop-cap') return result.populationCapReachedAt !== null
     if (key.startsWith('age-')) return result.ages.some((a) => `age-${a.age}` === key)
     return result.times.includes(Number(key.slice('military-'.length)))
   }
-  return COMPARE_ROW_KEYS.filter((key) => present(current, key) || present(pinned, key))
+  return COMPARE_ROW_KEYS.filter((key) => runs.some((run) => present(run, key)))
 }
 
 export const hexToRgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`

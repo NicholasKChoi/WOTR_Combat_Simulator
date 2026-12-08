@@ -70,12 +70,11 @@ test.describe('AoE4 build order auto-run page contract', () => {
     await expect(page.getByTestId('build-order-issues-omitted')).toHaveCount(0)
   })
 
-  test('pinning while the charts are dimmed names the pin after the shown result, not the invalid text', async ({ page }) => {
+  test('the table column while the charts are dimmed is named after the shown result, not the invalid text', async ({ page }) => {
     await openPage(page)
     await waitForRun(page, () => duration(page).fill('900'))
     await expectNoRun(page, () => textarea(page).fill(UNKNOWN_ID))
     await expect(status(page)).toHaveAttribute('data-status', 'invalid')
-    await page.getByTestId('pin-run').click()
-    await expect(page.getByTestId('pinned-label')).toHaveText(`Pinned: ${FIRST_BUILD}, 15:00`)
+    await expect(page.locator('[data-testid="compare-key-numbers"] th[data-position="1"]')).toHaveText(`1. ${FIRST_BUILD}`)
   })
 })

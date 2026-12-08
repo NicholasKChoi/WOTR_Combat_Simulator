@@ -9,18 +9,16 @@ const FLOW_PASTE = [
 ].join('\n')
 
 test.describe('AoE4 build order M3 flow', () => {
-  test('edit a step in the table, run, see the depletion warning and step rows, pin and compare', async ({ page }) => {
+  test('edit a step in the table, run, see the depletion warning and step rows and the key results table', async ({ page }) => {
     await openPage(page)
     const text = page.getByTestId('build-order-text')
-    const pinnedResult = (await (await waitForRun(page, () => text.fill(FLOW_PASTE))).json()) as SimulationResult
+    await waitForRun(page, () => text.fill(FLOW_PASTE))
     await showView(page, 'table')
 
     await expect(page.getByTestId('step-table')).toBeVisible()
     await expect(page.getByTestId('step-row')).toHaveCount(2)
     const count = page.getByTestId('step-row').nth(0).getByTestId('step-field-count')
     await expect(count).toHaveValue('3')
-
-    await page.getByTestId('pin-run').click()
 
     const response = await waitForRun(page, () => count.fill('5'))
     await showView(page, 'text')
@@ -53,10 +51,7 @@ test.describe('AoE4 build order M3 flow', () => {
 
     await expect(page.getByTestId('compare-key-numbers')).toBeVisible()
     const keys = await page.getByTestId('compare-row').evaluateAll((els) => els.map((el) => el.getAttribute('data-key')))
-    expect(keys).toEqual(expectedCompareKeys(result, pinnedResult))
-
-    await page.getByTestId('unpin-run').click()
-    await expect(page.getByTestId('compare-key-numbers')).toHaveCount(0)
+    expect(keys).toEqual(expectedCompareKeys([result]))
   })
 
   test('the ENG 1TC gold reaction shows in the step table, and its depletion is not a warning', async ({ page }) => {

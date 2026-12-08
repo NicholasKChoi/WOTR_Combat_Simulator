@@ -57,4 +57,12 @@ describe('PageHelp markup', () => {
         expect(text).not.toMatch(/pinned/i)
         expect(text).toMatch(/Units chart draws one unit line[^]*also draws the red vertical line/)
     })
+
+    it('describes the side-by-side compare table without naming a pin', () => {
+        const compare = sections.find((section) => section.includes('id="help-compare"')) ?? ''
+        const text = compare.replace(/<[^>]*>/g, '')
+        expect(text).toMatch(/table lists the builds of a set side by side/)
+        expect(text).toMatch(/marks the best value/)
+        expect(dialog).not.toMatch(/\bpin(ned)?\b|unpin/i)
+    })
 })

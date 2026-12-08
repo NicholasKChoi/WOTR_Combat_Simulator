@@ -1,6 +1,6 @@
 # AoE4 Build Order Simulator: page behavior
 
-How the build order page behaves: its layout, the editor and step table, the charts, the help dialog, pinning and comparing
+How the build order page behaves: its layout, the editor and step table, the charts, the help dialog, comparing
 runs, and saving and opening builds, including the script and smoke-test routes to the same save. The
 simulation rules are in the [model doc](aoe4-build-order.md), the build order input, the routes and the
 result the page draws are in the [format doc](aoe4-build-order-format.md), and reviews judge simulation
@@ -51,7 +51,7 @@ run is in flight, nothing while the shown result matches the input, `The simulat
 for an invalid or rejected input `The charts show the last valid build.` when there is a result and
 `No valid build to simulate yet.` when there is none. An invalid, rejected (400) or failed input keeps the last
 good result on Results, dimmed (see the dimming rule below), with the issues or the error beside the editor; a failure adds a `Try again`
-button (`simulation-retry`) that sends the same request again. The pin name is that of the shown result's input.
+button (`simulation-retry`) that sends the same request again. The name of the shown run is that of the shown result's input (see Key results below).
 
 The issues list under the open editor view tracks the settled input at all times: parse issues (and the length
 cap) and check issues show for every settled text. While any line fails to parse, the field and per-step issues of the lines that did
@@ -212,25 +212,13 @@ Reset work while the charts are dimmed. In a zoomed chart the Tab order is the h
 zoom (the range text takes no focus), then the plot's own stops, then the series legend. There is no keyboard way to select a range, and Escape outside a drag does nothing.
 
 Key results panel: under the "Results" heading, a "Key results" title row (`compare-heading`) holds a collapse caret
-(`compare-collapse`), then "Pin this run" and "Unpin". Collapsing the panel hides the pinned label and the compare table; the title
-row and both pin buttons stay. Its collapsed state is part of the chart layout above, so it survives a reload.
+(`compare-collapse`). Collapsing the panel hides the compare table; the title row stays. Its collapsed state is part of the chart
+layout above, so it survives a reload. The page has no pin: nothing keeps a run for later, and a value an older version of the page stored in `localStorage` under
+`aoe4-build-order.pinned-run` is never read, run, shown or cleared. A reload runs only the build or set the address names with `?s=`, `?n=` or `?b=` (the first build when it names none), and restores no run from storage.
 
 The step table, and the text view's gutter annotations, double as the annotated build order for the charts. Pointing at a row, or focusing a control in it, highlights the row and shades that step's span, from Started to Finished, on every chart (a repeated step shades one span from the first copy's Started to the last started copy's Finished, covering the gaps between copies; a copy that has not started adds nothing, and the span shows once any copy has started, even while the row reads waiting or not reached); an in-progress step's span runs to the end of the run, a step that starts and finishes in the same second shows as one vertical line, and a waiting or not-reached step none of whose copies has started, or a row with no run times, shows no band. Pointing at or focusing the start row shades nothing. Moving off the row, or running again, clears the shading. Moving focus between controls of one row keeps it. While the result is stale, a row that still has its times still shades its span.
 
-In the key results title row, "Pin this run" (`pin-run`, enabled while a result is shown, unless its text and
-duration both equal the pinned run's) keeps the shown result as the pinned run, and "Unpin" (`unpin-run`, enabled while a run is
-pinned) drops it. The pin stays through later runs, text and build edits, invalid, rejected and failed inputs, and a reload: the pin is kept in `localStorage` under
-`aoe4-build-order.pinned-run` as the build text, duration and name (not the result), and the page re-runs it on
-load. On that load:
-
-- A stored value that is not valid is ignored and left in `localStorage` (the next Pin overwrites it).
-- A text that no longer converts drops the pin.
-- A response that is not ok (400 or 5xx) from the re-run drops the pin.
-- Only a failed request (the network) keeps the stored pin, and no pin is shown.
-- A Pin or Unpin made before the re-run finishes wins.
-
-The label
-`pinned-label` reads `Pinned: <name>, <m:ss>`. The name comes from the shown result's input: the name of the entry selected when that input was sent if its text equals the input exactly, else the name of the first entry whose text does (an opened build by its stored name, without the ` (<id>)` of its select label), else `<name> (edited)` for the selected entry,
+A run's name in a column header comes from the shown result's input: the name of the entry selected when that input was sent if its text equals the input exactly, else the name of the first entry whose text does (an opened build by its stored name, without the ` (<id>)` of its select label), else `<name> (edited)` for the selected entry,
 and `Custom build` when no entry is selected.
 
 The charts (`results-last-good`) and the step table's run cells dim together whenever the shown result no longer
@@ -244,22 +232,20 @@ describes the live input:
 `results-last-good` carries `aria-describedby="auto-run-status"` only while it is dimmed and the status text is not
 empty, so it is absent while an edit to a current result waits the 500 ms to settle.
 
-When a chart draws more than one run, its x axis covers the union of the runs' sample times; a run's line has a gap at times outside its own run. The page draws only the shown result, so the pinned run is not drawn on the charts and pinning changes no chart.
+When a chart draws more than one run, its x axis covers the union of the runs' sample times; a run's line has a gap at times outside its own run.
 
-With both a shown result and a pinned run, a compare table lists up to seven rows (`data-key`): military spent at
+Once a run has a result, the key results table (`compare-key-numbers`) lists the runs side by side: one column per run, 1 to 3. With a set open there is one run per member, in position order, and an unavailable member keeps its position. With no set there is one run, the shown result, at position 1. No table shows until a run has a result. The first column is the key number; each other column header (`th`, with `data-position`) reads `<position>. <name>`, and while a set is open the active member's header also reads `(editing)` (with no set no header is marked). The table lists up to seven rows (`data-key`): military spent at
 10, 15 and 20 minutes (`military-600`, `military-900`, `military-1200`; the cumulative `spent.military` at the
 sample at that time), the Feudal, Castle and Imperial times (`age-2`, `age-3`, `age-4`; the `reachedAt` of that
-age) and the time the population cap was reached (`pop-cap`). A row is omitted when both runs have no value for
-it. A missing value reads `run ends at <m:ss>` (that run's duration) for a military time past the end of the run and
-`not reached` for an age or the population cap that never happened. Each row shows the pinned value, the current
-value and the delta (current minus pinned). Military deltas read `+120 resources` or `−120 resources`, time deltas
-`0:35 earlier` or `0:35 later`, an equal pair `same`, and a delta with a missing value a dash. Each row carries
-`data-direction` (`better`, `worse` or `same`; absent when a value is missing): more military is better and an
-earlier time is better. A `better` delta is green and a `worse` delta red. When every row is omitted the table
-is replaced by `compare-empty` reading "Nothing to compare yet". The table sits in a horizontally scrolling wrapper
-(`compare-scroll`) and is hidden unless both runs exist.
+age) and the time the population cap was reached (`pop-cap`). A row is omitted when no run has a value for
+it. Each value cell (`compare-cell`, with `data-position`) reads the formatted number: whole resources for military, `m:ss` for a time. A missing value reads `run ends at <m:ss>` (that run's own duration) for a military time past the end of the run and
+`not reached` for an age or the population cap that never happened. A run whose result is still coming reads `…`, an unavailable member `unavailable`, and a member whose run was refused or failed `could not run`. A member other than the active one is run on its own build and duration; the active member shows the shown result only while it was produced for that member, so just after a member switch its column reads `…` until its run lands.
 
-A 400 shows every returned issue's `message` (each starts with the step or field it applies to, such as `steps[2]` or `inputs.durationSeconds`, or with `build order:` or `request:` for whole-body problems; the route never names a line) under the editor view and keeps any earlier result on Results, dimmed; that rejected request is not sent again. With no earlier result, Results shows its heading and the compare panel (the pin label and Unpin while a run is pinned, no compare table without a shown result).
+When two or more runs have a value in a row, the cells holding the best value carry `data-best="true"` and read green (`text-success`): the most military spent, the earliest time. Every run tied for the best is marked, a run without a value is never marked, and a row with one value (or one run) marks nothing. The table shows no delta. The table keeps the last numbers while the input is invalid, rejected or failed, and is not dimmed. When every row is omitted the table
+is replaced by `compare-empty` reading "Nothing to compare yet". The table sits in a horizontally scrolling wrapper
+(`compare-scroll`).
+
+A 400 shows every returned issue's `message` (each starts with the step or field it applies to, such as `steps[2]` or `inputs.durationSeconds`, or with `build order:` or `request:` for whole-body problems; the route never names a line) under the editor view and keeps any earlier result on Results, dimmed; that rejected request is not sent again. With no earlier result, Results shows its heading and the compare panel, which shows no compare table until a run has a result (with a set open, another member's result is enough).
 When the body has `omittedIssues`, the list ends with one more item, "N more issues not shown." Any
 other HTTP failure shows "The simulation could not be run (HTTP <status>)."; a request or response-body
 error shows "The simulation could not be run. Please try again."
@@ -285,7 +271,7 @@ bar's controls in the DOM and Tab order. It is always enabled, with no result, i
 and changes no page state.
 
 The button opens a modal dialog (`help-modal`, a native `<dialog>` titled `How this page works`) that explains the page: the editor views, the step kinds with their legend
-(`step-kind-legend`, which is shown only in the dialog), the yellow tint and what `Blocked by` lists, the charts, pin and compare, and saving. This doc does not repeat the dialog's
+(`step-kind-legend`, which is shown only in the dialog), the yellow tint and what `Blocked by` lists, the charts, comparing the builds of a set, and saving. This doc does not repeat the dialog's
 text. While the dialog is open the page behind it is inert, focus is on its Close button (`help-close`, the first control in the dialog), and Tab and Shift+Tab move among the
 dialog's own controls only. Its content scrolls inside the dialog and starts at the top on every open. The Close button, Escape, or a click on the backdrop outside the dialog's box
 closes it, and focus returns to the `How this page works` button; a click inside the dialog does not close it. The content is the same on every open, and the dialog keeps nothing
@@ -328,13 +314,13 @@ convert and an edited build do not disable it, and a rename leaves an edited bui
 under the same conditions, for a valid changed name.
 
 The form closes when the rename starts. The rename changes only the name: the id, the address and the stored edit
-key stay, and `?n=<id>` opens the build under its new name. On success the option, the run name, the compare
-labels and the stored My builds list show the new name, the status reads `Renamed` and the link shows; a later
+key stay, and `?n=<id>` opens the build under its new name. On success the option, the run name, the key results column
+headers and the stored My builds list show the new name, the status reads `Renamed` and the link shows; a later
 rename or Save a new version uses the revision the rename returned. A rename answered after the settled input
 changed still renames the list and the stored entry but shows no link, status or error. When another tab or
 browser changed the build first, the rename fails with the same conflict message as Save a new version and both
 stay disabled until the build is chosen again. Other failures show their message, change no name and leave Rename
-enabled. A pin keeps the name it was pinned with.
+enabled.
 
 The create response carries the build's edit secret once. The page keeps it only in this browser's My builds list,
 which holds the newest 50 builds: the 51st save evicts the oldest, which then opens read-only here, and its link

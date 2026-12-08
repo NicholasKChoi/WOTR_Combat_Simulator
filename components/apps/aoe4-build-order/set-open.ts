@@ -3,6 +3,8 @@ import type { BuildSet } from '../../../lib/aoe4-build-order/build-sets'
 import type { NamedBuild } from '../../../lib/aoe4-build-order/named-builds'
 import { namedEntry, setEntry, type LibraryEntry, type LoadedVersion } from './build-library'
 import type { ChartRun, RunPosition } from './chart-rows'
+import type { AutoRunStatus } from './auto-run'
+import { keyNumbers, type CompareRun } from './compare'
 import type { SetMember, SetRuns } from './use-set-runs'
 
 export interface SetOpenDeps {
@@ -102,4 +104,31 @@ export function chartRunList(members: readonly OpenMember[] | null, shown: Shown
         if ('entry' in member && run?.status === 'ok' && run.result !== null) runs.push({ position: member.position, name: member.entry.name, result: run.result })
     }
     return { runs, activePosition: owner.position }
+}
+
+const FAILED_STATUSES: readonly AutoRunStatus[] = ['invalid', 'rejected', 'failed']
+
+function okCompareRun(position: RunPosition, name: string, result: SimulateResponse): CompareRun {
+    return { position, name, numbers: keyNumbers(result), status: 'ok', durationSeconds: result.durationSeconds }
+}
+
+function pendingCompareRun(position: RunPosition, name: string, status: CompareRun['status']): CompareRun {
+    return { position, name, numbers: null, status, durationSeconds: null }
+}
+
+// The active member shows the auto-run's last good result only when it was produced for that member's entry.
+export function compareRunList(members: readonly OpenMember[] | null, active: RunPosition, shown: ShownRun | null, autoRunStatus: AutoRunStatus, setRuns: SetRuns): CompareRun[] {
+    if (members === null) return shown === null ? [] : [okCompareRun(1, shown.name, shown.result)]
+    return members.map((member): CompareRun => {
+        const { position } = member
+        if (!('entry' in member)) return pendingCompareRun(position, 'unavailable', 'unavailable')
+        const { name } = member.entry
+        if (position === active) {
+            if (shown !== null && shown.selected === member.entry.key) return okCompareRun(position, shown.name, shown.result)
+            return pendingCompareRun(position, name, FAILED_STATUSES.includes(autoRunStatus) ? 'failed' : 'running')
+        }
+        const run = setRuns[position]
+        if (run?.status === 'ok' && run.result !== null) return okCompareRun(position, name, run.result)
+        return pendingCompareRun(position, name, run === undefined || run.status === 'ok' ? 'running' : run.status)
+    })
 }
