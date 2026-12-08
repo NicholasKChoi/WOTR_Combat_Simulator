@@ -28,6 +28,7 @@ this list only names the surfaces.
 - AoE4 Units chart upgrade dots (SGS-198, beside design/M11.md C13, C16): `visibleUpgradeDots(dots, run, shown, hidden)` in `components/apps/aoe4-build-order/result-series.ts`, the rule for which upgrade dots a chart draws and at what value. Beside it in the same file: `upgradeTierName` (the tier name shown for an upgrade dot), `tierTextSlots` (groups tier texts that would overlap) and `placeTierText` (placement of one tier text).
 - AoE4 M11 surfaces (SGS-200, beside design/M11.md): `waitDetailText` in `lib/aoe4-build-order/wait-detail.ts` (the wait reason text); `unitLineSeries` and `unitUpgradeDots` in `components/apps/aoe4-build-order/result-series.ts`; `MarkerControl` in `components/apps/aoe4-build-order/chart-legend.tsx` and `chart-markers.ts` (the one marker control for every chart).
 - AoE4 build sets (SGS-225, beside design/M14.md): `createSetFixture(request, builds, client?)` in `acceptance/helpers.ts` (the set fixture the M14 chart and compare specs use); set library surfaces `setEntry`, `mySetEntries`, `BUILD_SET_QUERY_KEY` in `components/apps/aoe4-build-order/`.
+- AoE4 compare table (SGS-227, beside design/M14.md): `compareTable`, `CompareRun` (with its `durationSeconds`) and the page's compare-run builder in `components/apps/aoe4-build-order/compare.ts`.
 
 ## Design docs
 
@@ -58,7 +59,7 @@ can check moves into an exported pure function a unit test calls.
   edits settle after the auto-run pause: wait for `auto-run-status` `data-status` before asserting on
   the converted build.
 - A reload does not keep the editor text: the page starts from the first build, or the build `?n=` or `?b=`
-  names, and restores only a pinned run from storage.
+  names, and restores nothing but the build named by `?s=`, `?n=` or `?b=`.
 
 ## Out of scope
 
