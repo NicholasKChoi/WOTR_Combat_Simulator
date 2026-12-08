@@ -115,8 +115,8 @@ describe('compareTable', () => {
         const only = numbers({ populationCapReachedAt: v(5) })
         const empty = numbers({ populationCapReachedAt: NOT_REACHED })
         const runs = [run(1, { numbers: empty }), run(2, { numbers: only, status })]
-        expect(row(runs, 'pop-cap')).toBeUndefined()
         expect(row(runs, 'age-2')?.cells).toEqual([{ position: 1, value: v(10) }, { position: 2, value: null }])
+        expect(row(runs, 'pop-cap')).toBeUndefined()
     })
 
     it('gives a null cell for a run with no numbers', () => {

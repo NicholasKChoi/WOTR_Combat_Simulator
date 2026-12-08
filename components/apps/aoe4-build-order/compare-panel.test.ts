@@ -111,7 +111,7 @@ describe('ComparePanel', () => {
     it('renders no table until a run has numbers', () => {
         const markup = panel([pending(1, 'running'), pending(2, 'failed')], 1)
         expect(body(markup)).not.toMatch(/data-testid="compare-(key-numbers|empty|scroll)"/)
-        expect(panel([], null)).not.toContain('compare-key-numbers')
+        expect(panel([], null)).not.toMatch(/data-testid="compare-(key-numbers|empty)"/)
     })
 
     it('renders compare-empty when every row is dropped', () => {
