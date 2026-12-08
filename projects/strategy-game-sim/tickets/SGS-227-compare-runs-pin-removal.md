@@ -102,6 +102,6 @@ Source: reports/SGS-227-acceptance-test-7.md; passed tips: review=bf0a44f44b9f81
 
 ### Required fixes
 
-- [ ] acceptance/aoe4-split-layout.spec.ts:48 - with the compare table now visible by default, `results-last-good` falls below the 1280 viewport fold, so `lastGoodTopInside` fails. Make the spec pass (adjust it, or the layout so the last-good block's top stays inside) without weakening what it pins.
-- [ ] acceptance/aoe4-split-scroll.spec.ts:254 - the results column is taller with the table shown, so the scroll position drifts by 12 px after the duration error clears. Fix the spec or layout so that the scroll position holds within 1 px.
-- [ ] acceptance/aoe4-split-scroll.spec.ts:282 - `splitEndsAtViewport` is false in the capped-bar state with the table shown. Fix the spec or layout so the split ends at the viewport.
+- [x] acceptance/aoe4-split-layout.spec.ts:48 - with the compare table now visible by default, `results-last-good` falls below the 1280 viewport fold, so `lastGoodTopInside` fails. Make the spec pass (adjust it, or the layout so the last-good block's top stays inside) without weakening what it pins.
+- [x] acceptance/aoe4-split-scroll.spec.ts:254 - the results column is taller with the table shown, so the scroll position drifts by 12 px after the duration error clears. Fix the spec or layout so that the scroll position holds within 1 px.
+- [x] acceptance/aoe4-split-scroll.spec.ts:282 - `splitEndsAtViewport` is false in the capped-bar state with the table shown. Fix the spec or layout so the split ends at the viewport.
