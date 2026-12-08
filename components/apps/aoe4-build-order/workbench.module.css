@@ -163,8 +163,7 @@
     white-space: nowrap;
 }
 
-.issues,
-.pinnedLabel {
+.issues {
     overflow-wrap: anywhere;
 }
 

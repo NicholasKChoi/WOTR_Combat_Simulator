@@ -150,8 +150,7 @@ test.describe('AoE4 build order auto-run', () => {
     const other = BUILDS[1]
     const bySelect = await waitForRun(page, () => page.getByTestId('build-order-select').selectOption({ label: other.name }))
     expect(posted(bySelect.request()).buildOrder).toEqual(json(buildOrderFrom(other.text)))
-    await page.getByTestId('pin-run').click()
-    await expect(page.getByTestId('pinned-label')).toHaveText(`Pinned: ${other.name}, 15:00`)
+    await expect(page.locator('[data-testid="compare-key-numbers"] th[data-position="1"]')).toHaveText(`1. ${other.name}`)
   })
 
   test('an invalid text edit dims the charts', async ({ page }) => {
@@ -269,8 +268,7 @@ test.describe('AoE4 build order auto-run', () => {
     release()
     await expectNoRun(page)
     await expect(status(page)).toHaveAttribute('data-status', 'current')
-    await page.getByTestId('pin-run').click()
-    await expect(page.getByTestId('pinned-label')).toHaveText(`Pinned: ${BUILDS[0].name}, 16:40`)
+    await expect(page.locator('[data-testid="compare-key-numbers"] th[data-position="1"]')).toHaveText(`1. ${BUILDS[0].name}`)
   })
 
   test('the page never scrolls by itself', async ({ page }) => {
@@ -285,7 +283,8 @@ test.describe('AoE4 build order auto-run', () => {
           ),
       )
     await openPage(page)
-    const windowBefore = await scrollInstantly(page, 400)
+    // The key results table shows at load and loses a row at 900 s, which can shorten the page; a smaller offset is not clamped by that.
+    const windowBefore = await scrollInstantly(page, 100)
     expect(windowBefore).toBeGreaterThan(0)
     const columnBefore = await column.evaluate((el) => {
       el.scrollBy({ top: 400, behavior: 'instant' })

@@ -479,16 +479,15 @@ test.describe('choosing a My builds entry', () => {
   }
 })
 
-test.describe('the pinned label for an opened link', () => {
-  test('pinning a run opened through ?b= reads the stored name without the id', async ({ page }) => {
+test.describe('the key results column header for an opened link', () => {
+  test('a run opened through ?b= reads the stored name without the id', async ({ page }) => {
     await page.route(isBuildUrl, (route) =>
       fulfillJson(route, 200, { version: 1, id: LINK_ID, buildOrder: REMOTE_ORDER('Opened link'), durationSeconds: 1200 }),
     )
     await page.goto(`${AOE4_PAGE}?b=${LINK_ID}`)
     await expect(status(page)).toHaveAttribute('data-status', 'current')
     await expect(checkedOption(page)).toHaveText(`Opened link (${LINK_ID})`)
-    await page.getByTestId('pin-run').click()
-    await expect(page.getByTestId('pinned-label')).toHaveText('Pinned: Opened link, 20:00')
+    await expect(page.locator('[data-testid="compare-key-numbers"] th[data-position="1"]')).toHaveText('1. Opened link')
   })
 })
 

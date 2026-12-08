@@ -42,6 +42,7 @@ import { loadNamedBuild } from '../../components/apps/aoe4-build-order/named-bui
 import { createBuildSet, loadBuildSet, updateBuildSet } from '../../components/apps/aoe4-build-order/build-set-client'
 import {
     chartRunList,
+    compareRunList,
     currentMember,
     loadedMember,
     openBuildSet,
@@ -53,7 +54,6 @@ import {
 import { memberOptions, sameMembers, type SetFormKind } from '../../components/apps/aoe4-build-order/set-form'
 import { SetMemberPicker } from '../../components/apps/aoe4-build-order/set-member-picker'
 import { useSetRuns } from '../../components/apps/aoe4-build-order/use-set-runs'
-import { clearStoredPin, readStoredPin, writeStoredPin } from '../../components/apps/aoe4-build-order/pin-storage'
 import { ComparePanel } from '../../components/apps/aoe4-build-order/compare-panel'
 import { KEY_RESULTS_PANEL_ID } from '../../components/apps/aoe4-build-order/chart-layout'
 import type { RunPosition } from '../../components/apps/aoe4-build-order/chart-rows'
@@ -61,7 +61,6 @@ import { Results } from '../../components/apps/aoe4-build-order/results'
 import { StepTable } from '../../components/apps/aoe4-build-order/step-table'
 import { mergeExternalEdit } from '../../components/apps/aoe4-build-order/step-table-model'
 import { loadSavedBuild } from '../../components/apps/aoe4-build-order/saved-build-loader'
-import { postSimulation } from '../../components/apps/aoe4-build-order/simulate-client'
 import { useAutoRun } from '../../components/apps/aoe4-build-order/use-auto-run'
 import { useRunBarHeight } from '../../components/apps/aoe4-build-order/use-run-bar-height'
 import workbenchStyles from '../../components/apps/aoe4-build-order/workbench.module.css'
@@ -73,7 +72,6 @@ import { listBuilds } from '../../lib/aoe4-build-order/builds'
 import { loadGameData } from '../../lib/aoe4-build-order/data'
 import { formatBuildOrderText, parseBuildOrderText } from '../../lib/aoe4-build-order/parse-text'
 import { type BuildOrderCatalog, buildOrderCatalog } from '../../lib/aoe4-build-order/schema'
-import { textToBuildOrder } from '../../lib/aoe4-build-order/text-to-build'
 import type { SimulateResponse } from '../../lib/aoe4-build-order/api'
 import type { CreateNamedBuildResponse, UpdateNamedBuildResponse } from '../../lib/aoe4-build-order/named-builds'
 
@@ -91,16 +89,6 @@ export const getStaticProps: GetStaticProps<PageProps> = async () => ({
         catalog: buildOrderCatalog(loadGameData('english')),
     },
 })
-
-interface Run {
-    text: string
-    durationSeconds: number
-    name: string
-}
-
-interface Pin extends Run {
-    result: SimulateResponse
-}
 
 const LOAD_ERRORS = {
     'not-found': 'That saved build was not found. Showing the default build.',
@@ -187,7 +175,6 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const [entries, setEntries] = useState(() => templateEntries(builds))
     const [text, setText] = useState(builds[0]?.text ?? '')
     const [duration, setDuration] = useState(String(DEFAULT_DURATION_SECONDS))
-    const [pin, setPin] = useState<Pin | null>(null)
     const [selected, setSelected] = useState(entries[0]?.key ?? '')
     const [infoExpanded, setInfoExpanded] = useState(false)
     const [view, setView] = useState<EditorView>('text')
@@ -207,7 +194,6 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const [unstoredSetKey, setUnstoredSetKey] = useState<string | null>(null)
     const setSaveAbort = useRef<AbortController | null>(null)
     const openSetRef = useRef(openSet)
-    const pinTouched = useRef(false)
     const runBarRef = useRef<HTMLFormElement>(null)
     useRunBarHeight(runBarRef)
     const chooseAbort = useRef<AbortController | null>(null)
@@ -217,14 +203,15 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const { status, conversion, result, shown, settled } = autoRun
     const settledRef = useRef(settled)
     const selectedRef = useRef(selected)
-    const run: Run | null = shown === null ? null : { text: shown.text, durationSeconds: shown.durationSeconds, name: runName(entries, shown.text, shown.selected) }
-    const runLabel = run?.name ?? ''
+    const runLabel = shown === null ? '' : runName(entries, shown.text, shown.selected)
     const setMembers = useMemo(() => openSet?.members.map((member) => currentMember(member, entries)) ?? null, [openSet, entries])
     const runMembers = useMemo(() => (openSet === null || setMembers === null ? [] : setRunMembers(setMembers, openSet.active)), [openSet, setMembers])
     const setRuns = useSetRuns(runMembers, catalog)
-    const runList = useMemo(
-        () => chartRunList(setMembers, result === null || shown === null ? null : { selected: shown.selected, name: runLabel, result }, setRuns),
-        [setMembers, result, shown, runLabel, setRuns],
+    const shownRun = useMemo(() => (result === null || shown === null ? null : { selected: shown.selected, name: runLabel, result }), [result, shown, runLabel])
+    const runList = useMemo(() => chartRunList(setMembers, shownRun, setRuns), [setMembers, shownRun, setRuns])
+    const compareRuns = useMemo(
+        () => compareRunList(setMembers, openSet?.active ?? 1, shownRun, status, setRuns),
+        [setMembers, openSet, shownRun, status, setRuns],
     )
     const selectedEntry = entries.find((entry) => entry.key === selected)
     const edited = isEdited(selectedEntry, { text, duration })
@@ -246,33 +233,6 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         active !== null && active.result === result && annotations?.steps.some((s) => s.run?.runStep === active.step) ? active.step : null
     const clientIssues = conversion.ok ? [] : conversion.issues
     const rejected = status === 'rejected'
-
-    useEffect(() => {
-        let cancelled = false
-        const storage = browserStorage()
-        const stored = storage ? readStoredPin(storage) : null
-        if (!storage || !stored) return
-        const restored = textToBuildOrder(stored.text, catalog)
-        if (!restored.ok) {
-            clearStoredPin(storage)
-            return
-        }
-        postSimulation(restored.order, stored.durationSeconds)
-            .then(async (response) => {
-                if (cancelled || pinTouched.current) return
-                if (!response.ok) {
-                    clearStoredPin(storage)
-                    return
-                }
-                const result: SimulateResponse = await response.json()
-                if (cancelled || pinTouched.current) return
-                setPin({ result, name: stored.name, text: stored.text, durationSeconds: stored.durationSeconds })
-            })
-            .catch(() => {})
-        return () => {
-            cancelled = true
-        }
-    }, [])
 
     useEffect(() => {
         const storage = browserStorage()
@@ -577,23 +537,6 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         onCancel: closeSetForm,
     }
 
-    const alreadyPinned = result !== null && run !== null && pin !== null && pin.text === run.text && pin.durationSeconds === run.durationSeconds
-
-    function pinShownRun() {
-        if (result === null || run === null) return
-        pinTouched.current = true
-        setPin({ result, ...run })
-        const storage = browserStorage()
-        if (storage) writeStoredPin(storage, { version: 1, name: run.name, text: run.text, durationSeconds: run.durationSeconds })
-    }
-
-    function unpin() {
-        pinTouched.current = true
-        setPin(null)
-        const storage = browserStorage()
-        if (storage) clearStoredPin(storage)
-    }
-
     return (
         <Layout home={false}>
             <Head>
@@ -695,12 +638,8 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                                 Results
                             </h2>
                             <ComparePanel
-                                current={result}
-                                pinned={pin?.result ?? null}
-                                pinnedName={pin?.name ?? null}
-                                alreadyPinned={alreadyPinned}
-                                onPin={pinShownRun}
-                                onUnpin={unpin}
+                                runs={compareRuns}
+                                activePosition={openSet?.active ?? null}
                                 collapsed={chartLayout.layout.collapsed.includes(KEY_RESULTS_PANEL_ID)}
                                 onToggleCollapsed={() => chartLayout.toggle(KEY_RESULTS_PANEL_ID)}
                             />

@@ -386,7 +386,6 @@ test.describe('AoE4 page help modal', () => {
     await expectOnlyInModal()
     await showView(page, 'text')
 
-    await page.getByTestId('pin-run').click()
     await expect(page.getByTestId('chart-marker-legend')).toHaveCount(1)
     await expect(page.getByTestId('chart-reorder-help').first()).toBeAttached()
 

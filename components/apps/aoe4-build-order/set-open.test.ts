@@ -5,7 +5,8 @@ import { listBuilds } from '../../../lib/aoe4-build-order/builds'
 import type { NamedBuild } from '../../../lib/aoe4-build-order/named-builds'
 import { formatBuildOrderText } from '../../../lib/aoe4-build-order/parse-text'
 import { entryLabel, namedEntry, type LibraryEntry } from './build-library'
-import { chartRunList, currentMember, openBuildSet, setRunMembers, type OpenMember, type SetOpenDeps, type SetOpenResult } from './set-open'
+import type { CompareRun } from './compare'
+import { chartRunList, compareRunList, currentMember, openBuildSet, setRunMembers, type OpenMember, type SetOpenDeps, type SetOpenResult } from './set-open'
 import type { SetRuns } from './use-set-runs'
 
 const SET_ID = 'S'.repeat(22)
@@ -218,6 +219,76 @@ describe('chartRunList', () => {
         ['there is no shown result', null],
     ])('draws nothing when %s, even with other members ok', (_label, shown) => {
         expect(chartRunList(members, shown, { 2: ok('two'), 3: ok('three') }).runs).toEqual([])
+    })
+})
+
+describe('compareRunList', () => {
+    const sim = (durationSeconds: number, spent600: number) =>
+        ({ durationSeconds, times: [0, 600], spent: { military: [0, spent600] }, ages: [], populationCapReachedAt: null }) as unknown as SimulateResponse
+    const members = [loaded(1, ID1, 'One', 'one'), loaded(2, ID2, 'Two', 'two'), loaded(3, ID3, 'Three', 'three')]
+    const shownFrom = (member: OpenMember, name = 'Shown') => ({ selected: keyOf(member), name, result: sim(900, 11) })
+    const ok = (durationSeconds: number, spent600: number) => ({ status: 'ok' as const, result: sim(durationSeconds, spent600) })
+    const military = (run: { numbers: CompareRun['numbers'] }) => run.numbers?.militarySpent[600]
+
+    it('with no set gives the shown result alone at position 1, and nothing without a result', () => {
+        const [only, ...rest] = compareRunList(null, 1, shownFrom(members[0], 'T'), 'current', {})
+        expect(rest).toEqual([])
+        expect(only).toMatchObject({ position: 1, name: 'T', status: 'ok', durationSeconds: 900 })
+        expect(military(only)).toEqual({ value: 11 })
+        expect(compareRunList(null, 1, null, 'current', {})).toEqual([])
+    })
+
+    it('takes the active member from the shown result and each other member from its set run, in position order', () => {
+        const runs = compareRunList(members, 2, shownFrom(members[1], 'Two (edited)'), 'current', { 1: ok(700, 5), 3: ok(1200, 7) })
+        expect(runs.map((run) => [run.position, run.name, run.status, run.durationSeconds])).toEqual([
+            [1, 'One', 'ok', 700],
+            [2, 'Two (edited)', 'ok', 900],
+            [3, 'Three', 'ok', 1200],
+        ])
+        expect(runs.map(military)).toEqual([{ value: 5 }, { value: 11 }, { value: 7 }])
+    })
+
+    it('keeps the shown result of the active member as last good while the input is invalid, rejected or failed', () => {
+        for (const status of ['invalid', 'rejected', 'failed', 'updating'] as const) {
+            const run = compareRunList(members, 1, shownFrom(members[0]), status, {})[0]
+            expect(run).toMatchObject({ status: 'ok', durationSeconds: 900 })
+        }
+    })
+
+    it('does not give the new active member the shown result of the member just left', () => {
+        const runs = compareRunList(members, 2, shownFrom(members[0]), 'running', { 1: ok(700, 5) })
+        expect(runs[1]).toEqual({ position: 2, name: 'Two', numbers: null, status: 'running', durationSeconds: null })
+        expect(military(runs[0])).toEqual({ value: 5 })
+    })
+
+    it.each([
+        ['invalid', 'failed'],
+        ['rejected', 'failed'],
+        ['failed', 'failed'],
+        ['running', 'running'],
+        ['loading', 'running'],
+        ['updating', 'running'],
+    ] as const)('gives an active member with no result of its own the status %s -> %s', (autoStatus, expected) => {
+        expect(compareRunList(members, 1, null, autoStatus, {})[0].status).toBe(expected)
+    })
+
+    it('keeps each position when an earlier member is unavailable, and marks it unavailable', () => {
+        const runs = compareRunList([unavailable(1), members[1], members[2]], 2, shownFrom(members[1]), 'current', { 1: { status: 'unavailable', result: null }, 3: ok(1200, 7) })
+        expect(runs.map((run) => [run.position, run.status])).toEqual([[1, 'unavailable'], [2, 'ok'], [3, 'ok']])
+        expect(runs[0]).toMatchObject({ numbers: null, durationSeconds: null })
+    })
+
+    it.each([
+        ['running', 'running'],
+        ['failed', 'failed'],
+        ['unavailable', 'unavailable'],
+    ] as const)('takes a non-active member status %s from its set run', (setStatus, expected) => {
+        const runs = compareRunList(members, 1, shownFrom(members[0]), 'current', { 2: { status: setStatus, result: null } })
+        expect(runs[1]).toMatchObject({ position: 2, status: expected, numbers: null })
+    })
+
+    it('reads a non-active member with no set run yet as running', () => {
+        expect(compareRunList(members, 1, shownFrom(members[0]), 'current', {})[2].status).toBe('running')
     })
 })
 
