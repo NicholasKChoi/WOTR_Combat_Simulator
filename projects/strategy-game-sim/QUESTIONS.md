@@ -46,6 +46,7 @@ kind: handoff
 blocks: M15
 options: A) Done | B) Not now
 recommendation: A: M14 is closed and nothing else is queued
+thread: 1580003310532821075
 
 M14 is closed (all criteria done). The next milestone (M15, from the queued (milestone) backlog items) starts with criteria and design questions, which PROJECT.md designQuestions: chat keeps in an interactive session.
 Run in a terminal in the code repo: /code-factory:manage strategy-game-sim milestone M15
