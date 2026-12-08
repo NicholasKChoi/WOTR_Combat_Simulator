@@ -12,6 +12,7 @@ import {
   openPage,
   openSavedBuild,
   postBuild,
+  scrollInstantly,
   waitForRun,
 } from './helpers'
 
@@ -29,6 +30,7 @@ test.describe('AoE4 workbench split layout', () => {
       await expect(page.getByTestId(panel)).not.toHaveAttribute('role', /.*/)
     }
     await expect(page.getByTestId('results-last-good')).toBeVisible()
+    await scrollInstantly(page, 100_000)
     await expect
       .poll(() =>
         page.evaluate(() => {

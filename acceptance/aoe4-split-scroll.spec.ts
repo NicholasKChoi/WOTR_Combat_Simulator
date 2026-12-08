@@ -247,7 +247,7 @@ test.describe('AoE4 run bar does not move the page and stays capped', () => {
     expect(before.build).toBeGreaterThan(0)
     expect(before.results).toBeGreaterThan(0)
 
-    await waitForRun(page, () => setDurationInPlace(page, '600'))
+    await waitForRun(page, () => setDurationInPlace(page, '1201'))
     await expect(page.getByTestId('duration-error')).toHaveCount(0)
     const after = await barSnapshot(page)
     expect(after.barHeight).toBeLessThan(before.barHeight)
