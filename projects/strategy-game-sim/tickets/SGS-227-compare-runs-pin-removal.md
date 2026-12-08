@@ -84,3 +84,14 @@ flowchart LR
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-07 (review)
+
+Source: reports/SGS-227-review-4.md; passed tips: none; bounced tip: b7678d6bf1a19ce97d5c9f259b2d8124e880ae1d
+
+### Required fixes
+
+- [ ] docs/aoe4-build-order-ui.md:217 - (text) replace "A reload restores nothing but the build named by `?s=`, `?n=` or `?b=`." with exactly: "A reload runs only the build or set the address names with `?s=`, `?n=` or `?b=` (the first build when it names none), and restores no run from storage."
+- [ ] docs/aoe4-build-order-ui.md:248 - (text) replace "With no earlier result, Results shows its heading and the compare panel (no compare table without a shown result)." with exactly: "With no earlier result, Results shows its heading and the compare panel, which shows no compare table until a run has a result (with a set open, another member's result is enough)."
+- [ ] components/apps/aoe4-build-order/page-help.tsx:120 - (text) replace the help-compare paragraph text with exactly: "The key results table lists the builds of a set side by side, one column each, and marks the best value in each row where two or more builds have one. Without a set it lists the one build you are editing."
+- [ ] acceptance/aoe4-build-sets-compare.spec.ts:184 - in a mutate scratch, run break (a) `pages/apps/aoe4-build-order.tsx:642` `activePosition={openSet === null ? null : 1}` and break (b) `pages/apps/aoe4-build-order.tsx:213` `compareRunList(setMembers, 1, ...)`. Record claim rows: "(editing) moves with a member switch" failing at `:151` reached from the `:189` call (header 1 keeps `(editing)`), and "keeps each column its own member run" failing at `:163` reached from `:189` (columns read `…` after the switch). Re-point the `:192` "reads … while held" claim row to `:197` (P6 variant).
