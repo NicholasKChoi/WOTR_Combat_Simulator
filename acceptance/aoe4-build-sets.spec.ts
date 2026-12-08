@@ -13,7 +13,6 @@ import {
   openBuildSetLink,
   openSavedBuild,
   NAMED_BUILDS_PATH,
-  WIDE_VIEWPORT,
   blockStorageWrites,
   bodyDuration,
   buildSetUrl,
@@ -33,6 +32,11 @@ import {
   isSimulatePost,
   namedBuildUrl,
   openPage,
+  activeMemberPosition,
+  memberLabels,
+  memberOption,
+  memberPicker,
+  switchToMember,
   setMemberBody,
   saveCopy,
   submitCopy,
@@ -40,6 +44,7 @@ import {
 } from './helpers'
 import { revisionEtag } from '../lib/aoe4-build-order/named-builds'
 import { SAVED_NAME_MAX_CHARS } from '../lib/aoe4-build-order/saved-builds'
+import { memberLabel } from '../components/apps/aoe4-build-order/chart-rows'
 
 const test = gatedTest('aoe4-build-sets')
 test.describe.configure({ timeout: 120_000 })
@@ -57,9 +62,6 @@ const duration = (page: Page) => page.getByTestId('duration-seconds')
 const select = (page: Page) => page.getByTestId('build-order-select')
 const checkedOption = (page: Page) => select(page).locator('option:checked')
 const groupOptions = (page: Page, group: string) => select(page).locator(`optgroup[label="${group}"] option`)
-const picker = (page: Page) => page.getByTestId('set-member-picker')
-const activeMember = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"][aria-pressed="true"]`)
-const member = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
 const loadError = (page: Page) => page.getByTestId('saved-build-error')
 const populationLines = (page: Page, key: string) => page.getByTestId('chart-population').locator(`path[data-series="${key}"]`)
 
@@ -120,9 +122,8 @@ test.describe('opening a set', () => {
     await expect(groupOptions(page, 'Build sets')).toHaveText([`${FIXTURE_SET_NAME} (shared)`])
     await expect(checkedOption(page)).toHaveText(`${FIXTURE_SET_NAME} (shared)`)
     await expect(groupOptions(page, 'Opened links')).toHaveText(MEMBERS.map((body) => `${body.buildOrder.name} (shared)`))
-    await expect(page.getByTestId('set-member')).toHaveText(['1. Alpha build', '2. Bravo build', '3. Charlie build'])
-    await expect(member(page, 1)).toHaveAttribute('aria-pressed', 'true')
-    await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByTestId('set-member')).toHaveText(memberLabels(['Alpha build', 'Bravo build', 'Charlie build']))
+    await expect.poll(() => activeMemberPosition(page)).toBe(1)
     await expectSetUrl(page, fixture.setId)
     await page.waitForTimeout(AUTO_RUN_DEBOUNCE_MS + 500)
     expect(simulateDurations(posts)).toEqual(DURATIONS)
@@ -142,7 +143,7 @@ test.describe('opening a set', () => {
     await expect(textarea(page)).toHaveValue(EDITED_COPY_TEXT)
     answerDialog(page, true)
     await select(page).selectOption(`set:${fixture.setId}`)
-    await expect(member(page, 1)).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => activeMemberPosition(page)).toBe(1)
     await expect(textarea(page)).toHaveValue(await memberText(request, fixture.memberIds[0]))
     await expect(checkedOption(page)).toHaveText(FIXTURE_SET_NAME)
     await expectSetUrl(page, fixture.setId)
@@ -154,8 +155,8 @@ test.describe('opening a set', () => {
     const set = await createSetAs(request, [first.id, MISSING_ID, third.id], client)
     await openBuildSetLink(page, set.id)
 
-    await expect(member(page, 2)).toBeDisabled()
-    await expect(member(page, 2)).toHaveText('2. unavailable')
+    await expect(memberOption(page, 2)).toBeDisabled()
+    await expect(memberOption(page, 2)).toHaveText(memberLabel(2, null))
     await expect(populationLines(page, 'population')).toHaveCount(1)
     await expect(populationLines(page, 'm3:population')).toHaveCount(1)
     await expect(populationLines(page, 'm2:population')).toHaveCount(0)
@@ -193,14 +194,13 @@ test.describe('the open set', () => {
     await waitForRun(page, () => textarea(page).fill(EDITED_COPY_TEXT))
 
     const cancelled = answerDialog(page, false)
-    await member(page, 2).click()
+    await switchToMember(page, 2)
     await expect.poll(() => cancelled).toEqual(['Discard your edits to "Alpha build (shared)"?'])
-    await expect(member(page, 1)).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => activeMemberPosition(page)).toBe(1)
 
     answerDialog(page, true)
-    await member(page, 2).click()
-    await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
-    await expect(member(page, 1)).toHaveAttribute('aria-pressed', 'false')
+    await switchToMember(page, 2)
+    await expect.poll(() => activeMemberPosition(page)).toBe(2)
     await expect(textarea(page)).toHaveValue(await memberText(request, fixture.memberIds[1]))
     await expect(duration(page)).toHaveValue('360')
     await expectSetUrl(page, fixture.setId)
@@ -215,7 +215,7 @@ test.describe('the open set', () => {
 
     const template = listBuilds()[1].name
     await waitForRun(page, () => select(page).selectOption(`template:${template}`))
-    await expect(picker(page)).toHaveCount(0)
+    await expect(memberPicker(page)).toHaveCount(0)
     await expect(populationLines(page, 'population')).toHaveCount(1)
     await expect.poll(() => new URL(page.url()).searchParams.has('s')).toBe(false)
   })
@@ -226,10 +226,10 @@ test.describe('the open set', () => {
     const { created } = await saveCopy(page, 'Copied member')
 
     await expect.poll(() => new URL(page.url()).search).toBe(`?n=${created.id}`)
-    await expect(picker(page)).toHaveCount(0)
+    await expect(memberPicker(page)).toHaveCount(0)
 
     await openBuildSetLink(page, fixture.setId)
-    await expect(page.getByTestId('set-member')).toHaveText(['1. Alpha build', '2. Bravo build'])
+    await expect(page.getByTestId('set-member')).toHaveText(memberLabels(['Alpha build', 'Bravo build']))
   })
 
   test('a Save copy whose reply lands after the editor text changed adds the copy and keeps the set open', async ({ page, request, client }) => {
@@ -284,13 +284,13 @@ test.describe('the open set', () => {
       await sent
 
       answerDialog(page, true)
-      await member(page, 2).click()
-      await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
+      await switchToMember(page, 2)
+      await expect.poll(() => activeMemberPosition(page)).toBe(2)
       const responded = page.waitForResponse((r) => isPutOf(mine.id)(r.request()))
       release()
       await responded
 
-      await member(page, 1).click()
+      await switchToMember(page, 1)
       await expect(textarea(page)).toHaveValue(EDITED_COPY_TEXT)
       await expectSetUrl(page, set.id)
     })
@@ -313,77 +313,33 @@ test.describe('the open set', () => {
 
 test.describe('member labels', () => {
   const longName = (head: string) => `${head} ${'long name '.repeat(20)}`.slice(0, SAVED_NAME_MAX_CHARS - 1) + 'x'
-  const MEDIUM_NAME = 'Fast castle into knights'
 
   // Every value one evaluate reads, so a redraw between reads cannot mix two layouts.
   const readPicker = (page: Page) =>
     page.evaluate(() => {
       const bar = document.querySelector('[data-testid="run-bar"]')!
-      const picker = document.querySelector('[data-testid="set-member-picker"]')!.getBoundingClientRect()
-      const rootRem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-      const members = [...document.querySelectorAll<HTMLElement>('[data-testid="set-member"]')].map((button) => {
-        const box = button.getBoundingClientRect()
-        const name = button.querySelector<HTMLElement>('[data-testid="set-member-name"]')
-        const prefix = button.querySelector<HTMLElement>('[data-testid="set-member-prefix"]')
-        const nameBox = name?.getBoundingClientRect()
-        const prefixBox = prefix?.getBoundingClientRect()
-        return {
-          title: button.title,
-          ariaLabel: button.getAttribute('aria-label'),
-          cut: name !== null && name.scrollWidth > name.clientWidth,
-          ellipsis: name !== null && getComputedStyle(name).textOverflow === 'ellipsis',
-          oneLine: nameBox !== undefined && nameBox.height < 2 * parseFloat(getComputedStyle(name!).lineHeight),
-          withinThird: box.width <= picker.width / 3 + 0.5,
-          // The prefix holds the swatch, so its own overflow covers a cut swatch too.
-          prefixWhole: prefix !== null && prefix.scrollWidth <= prefix.clientWidth && prefixBox!.left >= box.left && prefixBox!.right <= (nameBox?.left ?? box.right) + 0.5,
-          nameRems: (name?.clientWidth ?? 0) / rootRem,
-        }
-      })
+      const picker = document.querySelector<HTMLSelectElement>('[data-testid="set-member-picker"]')!
       return {
         barShare: bar.scrollHeight / window.innerHeight <= 0.4,
-        members,
+        title: picker.title,
+        options: [...picker.options].map((option) => option.text),
       }
     })
 
-  test('at 1200 px three 100-character names stay on one line, each cut with an ellipsis after a whole prefix, in a third of the picker, with the full label on hover', async ({ page, request, client }) => {
+  test('at 1200 px three 100-character names keep the run bar within its share, the select title holds the active label and every option the full label', async ({ page, request, client }) => {
     const names = ['Alpha', 'Bravo', 'Charlie'].map(longName)
     const fixture = await createSetFixture(request, names.map((name, i) => setMemberBody(name, 300 + 60 * i, 2 + i)), client)
     await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
     await openBuildSetLink(page, fixture.setId)
     await expect(page.getByTestId('set-member')).toHaveCount(3)
 
-    await expect
-      .poll(async () => {
-        const { members, ...bar } = await readPicker(page)
-        return { ...bar, members: members.map(({ nameRems, ...rest }) => rest) }
-      })
-      .toEqual({
-        barShare: true,
-        members: names.map((name, i) => {
-          const label = `${i + 1}. ${name}`
-          return { title: label, ariaLabel: label, cut: true, ellipsis: true, oneLine: true, withinThird: true, prefixWhole: true }
-        }),
-      })
+    const labels = memberLabels(names)
+    await expect.poll(() => readPicker(page)).toEqual({ barShare: true, title: labels[0], options: labels })
+    await switchToMember(page, 3)
+    await expect.poll(() => readPicker(page)).toEqual({ barShare: true, title: labels[2], options: labels })
   })
 
-  test('a 2-character name is not cut at 1200 px, and at 1800 px a name wider than 8rem that fits its third shows in full', async ({ page, request, client }) => {
-    const names = ['Ab', MEDIUM_NAME, longName('Charlie')]
-    const fixture = await createSetFixture(request, names.map((name, i) => setMemberBody(name, 300 + 60 * i, 2 + i)), client)
-    await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
-    await openBuildSetLink(page, fixture.setId)
-    await expect(page.getByTestId('set-member')).toHaveCount(3)
-    await expect.poll(async () => (await readPicker(page)).members[0].cut).toBe(false)
-
-    await page.setViewportSize(WIDE_VIEWPORT)
-    await expect
-      .poll(async () => {
-        const medium = (await readPicker(page)).members[1]
-        return { cut: medium.cut, widerThan8rem: medium.nameRems > 8 }
-      })
-      .toEqual({ cut: false, widerThan8rem: true })
-  })
-
-  test('at 1200 px a set of short names around an unavailable member cuts no name and keeps the run bar within its share', async ({ page, request, client }) => {
+  test('at 1200 px a set of short names around an unavailable member keeps the run bar within its share and labels each option', async ({ page, request, client }) => {
     const first = await createNamedFixture(request, setMemberBody('Fast castle', 300, 2), client)
     const third = await createNamedFixture(request, setMemberBody('Feudal rush', 420, 4), client)
     const set = await createSetAs(request, [first.id, MISSING_ID, third.id], client)
@@ -391,12 +347,8 @@ test.describe('member labels', () => {
     await openBuildSetLink(page, set.id)
     await expect(page.getByTestId('set-member')).toHaveCount(3)
 
-    await expect
-      .poll(async () => {
-        const { barShare, members } = await readPicker(page)
-        return { barShare, cut: members.map((m) => m.cut) }
-      })
-      .toEqual({ barShare: true, cut: [false, false, false] })
+    const labels = memberLabels(['Fast castle', null, 'Feudal rush'])
+    await expect.poll(() => readPicker(page)).toEqual({ barShare: true, title: labels[0], options: labels })
   })
 })
 
@@ -544,7 +496,7 @@ test.describe('New set', () => {
     await expect(groupOptions(page, 'Build sets')).toHaveText(['Rush vs boom'])
     await expect(checkedOption(page)).toHaveText('Rush vs boom')
     await expectSetUrl(page, created.id)
-    const pickerLabels = [`1. ${FORM_NAMES[0]}`, `2. ${FORM_NAMES[1]}`]
+    const pickerLabels = memberLabels([FORM_NAMES[0], FORM_NAMES[1]])
     await expect(page.getByTestId('set-member')).toHaveText(pickerLabels)
     const fresh = await freshPage(browser, baseURL)
     try {
@@ -674,7 +626,7 @@ test.describe('Edit set shown', () => {
     const fresh = await freshPage(browser, baseURL)
     try {
       await openBuildSetLink(fresh.page, set.id)
-      await fresh.page.getByTestId('set-member-picker').waitFor()
+      await memberPicker(fresh.page).waitFor()
       await expect(editSetButton(fresh.page)).toHaveCount(0)
       await expect(newSetButton(fresh.page)).toBeVisible()
     } finally {
@@ -757,16 +709,16 @@ test.describe('Edit set', () => {
   ]) {
     test(`${change.label} saves, reopens the set with the new members, keeps ?s= and the right active member`, async ({ page, request, client }) => {
       const { builds, set } = await openMineSet(page, request, client, change.start)
-      await member(page, change.activate).click()
-      await activeMember(page, change.activate).waitFor()
+      await switchToMember(page, change.activate)
+      await expect.poll(() => activeMemberPosition(page)).toBe(change.activate)
 
       await editSetButton(page).click()
       for (const [i, pick] of change.picks.entries()) await setSlot(page, i + 1).selectOption(pick === null ? '' : builds[pick].id)
       await setSave(page).click()
 
-      const labels = change.names.map((index, i) => `${i + 1}. ${FORM_NAMES[index]}`)
+      const labels = memberLabels(change.names.map((index) => FORM_NAMES[index]))
       await expect(page.getByTestId('set-member')).toHaveText(labels)
-      await expect(member(page, change.active)).toHaveAttribute('aria-pressed', 'true')
+      await expect.poll(() => activeMemberPosition(page)).toBe(change.active)
       await expect(setFormBox(page)).toHaveCount(0)
       await expectSetUrl(page, set.id)
     })
@@ -788,7 +740,7 @@ test.describe('Edit set', () => {
 
     answerDialog(page, true)
     await setSave(page).click()
-    await expect(page.getByTestId('set-member')).toHaveText([`1. ${FORM_NAMES[0]}`, `2. ${FORM_NAMES[2]}`])
+    await expect(page.getByTestId('set-member')).toHaveText(memberLabels([FORM_NAMES[0], FORM_NAMES[2]]))
   })
 
   test('a member that failed to load is offered as an unavailable build in its slot and a rename keeps it in members', async ({ page, request, client }) => {
@@ -831,7 +783,7 @@ test.describe('Edit set conflict', () => {
     await expect(setError(page)).toHaveText(SET_ERROR_412)
     await expect(setFormBox(page)).toHaveCount(0)
     await expect(checkedOption(page)).toHaveText('Changed elsewhere')
-    await expect(page.getByTestId('set-member')).toHaveText([`1. ${FORM_NAMES[1]}`, `2. ${FORM_NAMES[0]}`])
+    await expect(page.getByTestId('set-member')).toHaveText(memberLabels([FORM_NAMES[1], FORM_NAMES[0]]))
     expect((await storedSets(page)).sets[0]).toMatchObject({ id: set.id, name: 'Changed elsewhere', revision: 2 })
 
     const responded = page.waitForResponse((r) => isSetPut(r.request()))
@@ -841,7 +793,7 @@ test.describe('Edit set conflict', () => {
 
   for (const trigger of [
     { label: 'the next set form open', act: (page: Page) => newSetButton(page).click() },
-    { label: 'a member switch', act: (page: Page) => member(page, 2).click() },
+    { label: 'a member switch', act: (page: Page) => switchToMember(page, 2) },
     { label: 'a set choice', act: (page: Page, other: string) => select(page).selectOption(`set:${other}`) },
     { label: 'a set close', act: (page: Page) => select(page).selectOption(`template:${listBuilds()[1].name}`) },
   ]) {
@@ -967,11 +919,11 @@ test.describe('set form layout and interplay', () => {
     await openMineSet(page, request, client)
     await editSetButton(page).click()
     await setFormBox(page).waitFor()
-    await member(page, 2).click()
+    await switchToMember(page, 2)
     await expect(setFormBox(page)).toHaveCount(0)
   })
 
-  test('new-set and edit-set are disabled while a set load is in flight and enabled after', async ({ page, request, client }) => {
+  test('new-set, edit-set and the picker are disabled while a set load is in flight and enabled after', async ({ page, request, client }) => {
     const builds = await savedBuilds(request, client)
     const set = await createSetAs(request, builds.slice(0, 2).map((build) => build.id), client)
     const other = await createSetAs(request, [builds[2].id], client, 'Second set')
@@ -979,11 +931,14 @@ test.describe('set form layout and interplay', () => {
     await openBuildSetLink(page, other.id)
     await expect(editSetButton(page)).toBeEnabled()
     const release = await holdRequests(page, buildSetUrl(set.id), 'GET')
+    await expect(memberPicker(page)).toBeEnabled()
     await select(page).selectOption(`set:${set.id}`)
     await expect(newSetButton(page)).toBeDisabled()
     await expect(editSetButton(page)).toBeDisabled()
+    await expect(memberPicker(page)).toBeDisabled()
     await release()
     await expect(newSetButton(page)).toBeEnabled()
+    await expect(memberPicker(page)).toBeEnabled()
     await expect(editSetButton(page)).toBeEnabled()
   })
 })
@@ -1007,8 +962,7 @@ test.describe('leaving while a set save is held', () => {
       await expect(select(page)).toBeDisabled()
       await expect(newSetButton(page)).toBeDisabled()
       await expect(editSetButton(page)).toBeDisabled()
-      await expect(member(page, 1)).toBeDisabled()
-      await expect(member(page, 2)).toBeDisabled()
+      await expect(memberPicker(page)).toBeDisabled()
 
       await page.locator('a[href="/"]').first().click()
       await page.waitForURL(/\/$/)

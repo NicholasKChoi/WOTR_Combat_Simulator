@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import knightLongbow from '../data/aoe4-build-order/builds/english-knight-longbow.json'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
-import { WARM_UP_TIMEOUT_MS, WIDE_VIEWPORT, createSetFixture, gatedTest, openBuildSetLink, simulateOk, uniqueClient, type SetFixture } from './helpers'
+import { WARM_UP_TIMEOUT_MS, WIDE_VIEWPORT, createSetFixture, gatedTest, openBuildSetLink, simulateOk, uniqueClient, type SetFixture, activeMemberPosition, switchToMember } from './helpers'
 
 const test = gatedTest('aoe4-set-active-member-upgrade-dots')
 test.describe.configure({ timeout: 120_000 })
@@ -39,7 +39,6 @@ test.beforeAll(async ({ request }) => {
 })
 
 const chart = (page: Page) => page.getByTestId(UNITS)
-const member = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
 const lineKey = (position: number) => (position === 1 ? LINE : `m${position}:${LINE}`)
 
 interface DotReading {
@@ -116,7 +115,7 @@ function arrangementHolds(snapshot: Snapshot, active: number, members: number): 
 }
 
 async function expectArrangement(page: Page, active: number, members: number) {
-    await expect(member(page, active)).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => activeMemberPosition(page)).toBe(active)
     await expect.poll(async () => arrangementHolds(await readSnapshot(chart(page)), active, members), { message: `member ${active} of ${members} active: one filled dot, a ring for each other member` }).toBe(true)
 }
 
@@ -124,7 +123,7 @@ async function switchThrough(page: Page, setId: string, members: number, positio
     await openBuildSetLink(page, setId)
     await expectArrangement(page, 1, members)
     for (const position of positions) {
-        await member(page, position).click()
+        await switchToMember(page, position)
         await expectArrangement(page, position, members)
     }
 }

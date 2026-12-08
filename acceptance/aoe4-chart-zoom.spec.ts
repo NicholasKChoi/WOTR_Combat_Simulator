@@ -18,6 +18,8 @@ import {
   uniqueClient,
   waitForRun,
   type SetFixture,
+  activeMemberPosition,
+  switchToMember,
 } from './helpers'
 
 const BUILD_LABEL = "ENG Knight/Longbow (King's Palace)"
@@ -734,7 +736,6 @@ const SET_BUILD_NAMES = ["ENG Knight/Longbow (King's Palace)", 'ENG Spear/Longbo
 const ageUps = (member: SetMember) => member.result.markers.filter((m) => m.kind === 'age-up')
 const insideOf = (shown: Window, list: readonly ChartMarker[]) => list.filter((m) => m.at >= shown.from && m.at <= shown.to)
 const byTime = (list: readonly { at: number }[]) => list.map((m) => m.at).sort((a, b) => a - b)
-const memberButton = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
 const runLegend = (page: Page, id: string) => chart(page, id).getByTestId('chart-run-legend')
 
 interface DrawnRunMarker {
@@ -841,8 +842,8 @@ test.describe('AoE4 chart zoom set members', () => {
     await stays()
     await chart(page, RATES).locator('[data-testid="chart-view-option"][data-view="villagers"]').click()
     await stays()
-    await memberButton(page, 2).click()
-    await expect(memberButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await switchToMember(page, 2)
+    await expect.poll(() => activeMemberPosition(page)).toBe(2)
     await stays()
     await expect.poll(drawnMarkers).toEqual(byTime(insideOf(shown, second.result.markers)))
     await expect.poll(() => readRunMarkers(page, RATES)).toEqual(expectedRunMarkers(members, [1, 3], shown))

@@ -4,7 +4,7 @@ import { formatMinSec } from '../lib/aoe4-build-order/format-time'
 import { listBuilds } from '../lib/aoe4-build-order/builds'
 import { CHART_MARKER_KINDS, type SimulationResult } from '../lib/aoe4-build-order/model'
 import { RUN_STROKE_DASH } from '../components/apps/aoe4-build-order/chart-rows'
-import { CHART_IDS, SIMULATE_PATH, WIDE_VIEWPORT, createSetFixture, openBuildSetLink, openPage, plotPoint, setDurationInPlace, simulateOk, uniqueClient, waitForRun } from './helpers'
+import { CHART_IDS, SIMULATE_PATH, WIDE_VIEWPORT, createSetFixture, openBuildSetLink, openPage, plotPoint, setDurationInPlace, simulateOk, uniqueClient, waitForRun, activeMemberPosition, switchToMember } from './helpers'
 
 const POPULATION = 'chart-population'
 const UNITS = 'chart-units-produced'
@@ -319,7 +319,6 @@ const readCapLayout = (page: Page, id: string): Promise<CapLayout> =>
   }))
 
 const windowOf = (page: Page, id: string) => page.getByTestId(id).evaluate((el) => ({ from: Number(el.getAttribute('data-zoom-from')), to: Number(el.getAttribute('data-zoom-to')) }))
-const memberButton = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
 
 test.describe('AoE4 population cap marks of a set', () => {
   let setId: string
@@ -347,7 +346,7 @@ test.describe('AoE4 population cap marks of a set', () => {
     await openBuildSetLink(page, setId)
     for (const key of ['m2:population', 'm3:population']) await expect(page.getByTestId(POPULATION).locator(`path[data-series="${key}"]`)).toHaveCount(1)
     if (active !== 1) {
-      await memberButton(page, active).click()
+      await switchToMember(page, active)
     }
   }
 
@@ -373,7 +372,7 @@ test.describe('AoE4 population cap marks of a set', () => {
       }
     }
     await expectLabelOn(1, 2)
-    await memberButton(page, 2).click()
+    await switchToMember(page, 2)
     await expectLabelOn(2, 1)
   })
 
@@ -392,8 +391,8 @@ test.describe('AoE4 population cap marks of a set', () => {
       for (const kind of kinds) await page.locator(`[data-testid="chart-marker-legend-item"][data-kind="${kind}"]`).click()
       await expect(page.getByTestId(id).getByTestId('chart-marker')).toHaveCount(0)
       await expect.poll(placed).toEqual(before)
-      await memberButton(page, 2).click()
-      await expect(memberButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
+      await switchToMember(page, 2)
+      await expect.poll(() => activeMemberPosition(page)).toBe(2)
       await expect(page.getByTestId(id).getByTestId('chart-marker')).toHaveCount(0)
       await expect.poll(placed).toEqual(before)
     })

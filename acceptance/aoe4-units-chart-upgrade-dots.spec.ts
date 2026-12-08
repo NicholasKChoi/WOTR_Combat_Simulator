@@ -18,6 +18,8 @@ import {
   simulateOk,
   uniqueClient,
   waitForRun,
+  activeMemberPosition,
+  switchToMember,
 } from './helpers'
 
 const BUILD_LABEL = "ENG Knight/Longbow (King's Palace)"
@@ -526,7 +528,6 @@ const FIRST_DOTS = `${DOT}[data-series="${LINE}"]`
 const SECOND_RINGS = `${RING}[data-series="${MEMBER_2}"]`
 const SECOND_DOTS = `${DOT}[data-series="${MEMBER_2}"]`
 const FIRST_RINGS = `${RING}[data-series="${LINE}"]`
-const member = (page: Page, position: number) => page.locator(`[data-testid="set-member"][data-position="${position}"]`)
 const LINE_MARKS =`${FIRST_DOTS}, ${SECOND_RINGS}`
 const RING_TIER_ID = 'chart-run-upgrade-tier'
 
@@ -603,8 +604,8 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
     const [first, second] = unequal.results
     await openBuildSetLink(page, unequal.setId)
     await expectOnLine(page, SECOND_RINGS, upgradesOf(second).length)
-    await member(page, 2).click()
-    await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await switchToMember(page, 2)
+    await expect.poll(() => activeMemberPosition(page)).toBe(2)
 
     const filled = await expectOnLine(page, SECOND_DOTS, upgradesOf(second).length)
     const rings = await expectOnLine(page, FIRST_RINGS, upgradesOf(first).length)
@@ -638,8 +639,8 @@ test.describe('AoE4 Units chart upgrade rings and ring tier texts for set member
     await openBuildSetLink(page, rising.setId)
     await expectOnLine(page, FIRST_DOTS, 1)
     await expectOnLine(page, SECOND_RINGS, 1)
-    await member(page, 2).click()
-    await expect(member(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await switchToMember(page, 2)
+    await expect.poll(() => activeMemberPosition(page)).toBe(2)
     await expectOnLine(page, SECOND_DOTS, 1)
     await expectOnLine(page, FIRST_RINGS, 1)
   })
