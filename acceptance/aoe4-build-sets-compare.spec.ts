@@ -383,11 +383,24 @@ test.describe('the lines and legends of a set', () => {
   for (const [position, style] of [[2, 'dashed'], [3, 'dotted']] as const) {
     test(`a key only member ${position} has gets one series item with a ${style} swatch in the line's colour, and clicking it removes that line`, async ({ page }) => {
       await openBuildSetLink(page, laterOnly[position].setId)
-      const keys = await seriesItems(page, UNITS).evaluateAll((els) => els.map((el) => el.getAttribute('data-series') ?? ''))
-      const present = await page.getByTestId(UNITS).locator('path[data-series]').evaluateAll((els) => els.map((el) => el.getAttribute('data-series') ?? ''))
       const otherPosition = 5 - position
-      const owned = keys.filter((key) => present.includes(`m${position}:${key}`) && !present.includes(key) && !present.includes(`m${otherPosition}:${key}`))
-      expect(owned.length, `a key only member ${position} has`).toBeGreaterThan(0)
+      let owned: string[] = []
+      await expect
+        .poll(
+          async () => {
+            owned = await page.getByTestId(UNITS).evaluate(
+              (el, [mine, other]) => {
+                const keys = [...el.querySelectorAll('[data-testid="chart-series-legend-item"]')].map((item) => item.getAttribute('data-series') ?? '')
+                const present = [...el.querySelectorAll('path[data-series]')].map((path) => path.getAttribute('data-series') ?? '')
+                return keys.filter((key) => present.includes(`m${mine}:${key}`) && !present.includes(key) && !present.includes(`m${other}:${key}`))
+              },
+              [position, otherPosition],
+            )
+            return owned.length
+          },
+          { message: `a key only member ${position} has` },
+        )
+        .toBeGreaterThan(0)
       const [key] = owned
       const item = page.getByTestId(UNITS).locator(`[data-testid="chart-series-legend-item"][data-series="${key}"]`)
       await expect(item).toHaveCount(1)
