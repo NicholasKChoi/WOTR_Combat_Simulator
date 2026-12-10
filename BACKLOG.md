@@ -28,4 +28,3 @@ pull from here; triage moves an item into a milestone or deletes it.
 
 - (held: owner Q152 2026-11-22, criteria drafted in projects/strategy-game-sim/reports/m13-held.md) AoE4: import a build from, and export one to, the community overlay/guide format (AoE4_Overlay / aoe4guides JSON). Recommended: milestone, priority medium. The sim reads only its own JSON and paste format; first ticket should fetch a real RTS_Overlay export before designing the mapping. (discovery milestone 2026-11-20, standard; discovery/milestone-20261120-1.md)
 
-- [follow-up SGS-237] acceptance/aoe4-build-sets-compare.spec.ts:384-390 (`a key only member N has gets one series item ...`) is flaky: it reads series keys and path keys in two un-polled evaluateAll calls (race); failed once with owned.length > 0, passed on rerun.

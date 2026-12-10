@@ -27,20 +27,6 @@ Detail goes in the research report. Each item has this shape:
 
 next: Q173
 
-## Q171: SGS-237 follow-up: fix the flaky set-compare acceptance test?
-kind: decision
-blocks: none
-options: A) Keep as standalone chore (Priority low): poll both reads so the race goes away | B) Triage separately | C) Drop: leave the flake
-recommendation: A: a real race that can fail CI on any PR, and the fix is small and test-only
-priority: low
-thread: 1580003280174579836
-
-SGS-237 (set compare acceptance spec) left one follow-up in BACKLOG.md.
-- acceptance/aoe4-build-sets-compare.spec.ts:384-390 (test 'a key only member N has gets one series item'): reads series keys and path keys in two un-polled evaluateAll calls, a race. It failed once and passed on rerun.
-- Test-only fix, no user-visible change and no assertion changes, so a chore.
-
-### Answer
-
 ## Q172: Start M15: run the milestone design session
 kind: handoff
 blocks: M15
