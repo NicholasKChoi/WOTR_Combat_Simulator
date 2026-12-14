@@ -34,12 +34,12 @@ describe('snapshot file', () => {
 
     it('records a complete source with a full commit sha', () => {
         expect(Object.keys(snapshot.source).sort()).toEqual(['commit', 'committedAt', 'fetchedAt', 'patch', 'patchSource', 'repo'])
-        expect(snapshot.source.commit).toMatch(/^[0-9a-f]{40}$/)
+        expect(snapshot.source.commit).toBe('4152ba70724e8561c919032e6f0d3c5fbbd26c59')
         expect(snapshot.source.repo).toBe('aoe4world/data')
         expect(Number.isNaN(Date.parse(snapshot.source.committedAt))).toBe(false)
         expect(Number.isNaN(Date.parse(snapshot.source.fetchedAt))).toBe(false)
         expect(snapshot.source.patchSource).toMatch(/^https?:\/\//)
-        expect(snapshot.source.patch.length).toBeGreaterThan(0)
+        expect(snapshot.source.patch).toBe('17.1.12388')
     })
 
     it('contains only English entries, written with 2-space indent', () => {
