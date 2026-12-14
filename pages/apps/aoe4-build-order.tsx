@@ -54,6 +54,8 @@ import {
 import { memberOptions, sameMembers, type SetFormKind } from '../../components/apps/aoe4-build-order/set-form'
 import { SetMemberPicker } from '../../components/apps/aoe4-build-order/set-member-picker'
 import { useSetRuns } from '../../components/apps/aoe4-build-order/use-set-runs'
+import { DataPatchLine, OlderPatchNotice } from '../../components/apps/aoe4-build-order/data-patch'
+import { openedSaves } from '../../components/apps/aoe4-build-order/patch-notice'
 import { ComparePanel } from '../../components/apps/aoe4-build-order/compare-panel'
 import { KEY_RESULTS_PANEL_ID } from '../../components/apps/aoe4-build-order/chart-layout'
 import type { RunPosition } from '../../components/apps/aoe4-build-order/chart-rows'
@@ -116,6 +118,8 @@ interface OpenSet {
     ids: string[]
     revision: number
     active: RunPosition
+    // The patch the set record was saved on; absent for a set saved before patches were recorded.
+    dataPatch?: string
 }
 
 const NO_SETS: ReadonlySet<string> = new Set()
@@ -217,6 +221,14 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const edited = isEdited(selectedEntry, { text, duration })
     const openSetEntry = openSet === null ? undefined : entries.find((entry) => entry.key === openSet.key)
     const openSetId = openSetEntry?.id ?? null
+    const openedPatches = useMemo(
+        () =>
+            openedSaves(
+                selectedEntry,
+                openSet === null || setMembers === null ? null : { name: openSetEntry?.name ?? '', dataPatch: openSet.dataPatch, members: setMembers },
+            ),
+        [selectedEntry, openSet, setMembers, openSetEntry?.name],
+    )
     const setSecret = openSetId === null || refusedSets.has(openSetId) ? null : (mySetSecrets[openSetId] ?? null)
     const editSecret = selectedEntry?.kind === 'mine' && selectedEntry.id !== null ? (secrets[selectedEntry.id] ?? null) : null
     useDiscardGuard(edited)
@@ -348,7 +360,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         const active = loadedMember(opened.members, opened.active)!
         const loaded = opened.members.flatMap((member) => ('entry' in member ? [member.entry] : []))
         setEntries((list) => loaded.reduce(withLoadedEntry, withLoadedEntry(list, opened.entry)))
-        setOpenSet({ key: opened.entry.key, members: opened.members, ids: opened.record.members, revision: opened.record.revision, active: opened.active })
+        setOpenSet({ key: opened.entry.key, members: opened.members, ids: opened.record.members, revision: opened.record.revision, active: opened.active, dataPatch: opened.record.dataPatch })
         replaceBuildQuery(opened.entry)
         return showMember(active)
     }
@@ -422,7 +434,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     }
 
     function recordCreated(response: CreateNamedBuildResponse, input: LiveInput, name: string) {
-        const entry = savedMineEntry(response.id, name, input, 1)
+        const entry = savedMineEntry(response.id, name, input, 1, catalog.dataPatch)
         setSecrets((known) => ({ ...known, [response.id]: response.editSecret }))
         const selectedBefore = selectedRef.current
         setEntries((list) => withCreatedEntry(list, entry, selectedBefore))
@@ -435,7 +447,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
 
     function recordUpdated(response: UpdateNamedBuildResponse, input: LiveInput) {
         const key = entryKey.named(response.id)
-        const loaded = { text: input.text, duration: input.duration, revision: response.revision }
+        const loaded = { text: input.text, duration: input.duration, revision: response.revision, dataPatch: catalog.dataPatch }
         setEntries((list) => list.map((entry) => (entry.key === key ? { ...entry, loaded } : entry)))
         if (selectedRef.current === key && openSetRef.current === null) replaceBuildQuery({ kind: 'mine', id: response.id })
     }
@@ -493,7 +505,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
             const { updated } = sent
             rememberSet({ id: openSetId, name: request.name, editSecret: setSecret, revision: updated.revision, updatedAt: updated.updatedAt })
             setEntries((list) => list.map((entry) => (entry.key === key ? { ...entry, name: request.name } : entry)))
-            setOpenSet((current) => (current?.key === key ? { ...current, revision: updated.revision } : current))
+            setOpenSet((current) => (current?.key === key ? { ...current, revision: updated.revision, dataPatch: catalog.dataPatch } : current))
             setSetForm(null)
             if (changed) startOpenSet(openSetId, { preferred: activeId ?? undefined })
         } else if (sent.status === 412) {
@@ -584,6 +596,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                         {loadError}
                     </div>
                 ) : null}
+                <OlderPatchNotice current={catalog.dataPatch} saves={openedPatches} />
                 <WorkbenchColumns
                     build={
                         <>
@@ -637,6 +650,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                             <h2 className="h4 border-bottom" data-testid="results-heading">
                                 Results
                             </h2>
+                            <DataPatchLine dataPatch={catalog.dataPatch} />
                             <ComparePanel
                                 runs={compareRuns}
                                 activePosition={openSet?.active ?? null}

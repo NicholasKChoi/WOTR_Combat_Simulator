@@ -145,6 +145,27 @@ describe('builders', () => {
         })
     })
 
+    describe('the patch a record was saved on', () => {
+        const saved: SavedBuild = { version: 1, buildOrder: firstOrder, durationSeconds: 900 }
+        const named = namedBuild(ID, 'Patched', 2)
+        const input = { text: 'start -> sheep', duration: '900' }
+
+        it.each([
+            { label: 'linkEntry', entry: (dataPatch?: string) => linkEntry(LINK_ID, { ...saved, dataPatch }) },
+            { label: 'namedEntry', entry: (dataPatch?: string) => namedEntry('mine', { ...named, dataPatch }) },
+            { label: 'savedMineEntry', entry: (dataPatch?: string) => savedMineEntry(ID, 'Patched', input, 1, dataPatch) },
+        ])('$label carries the patch it is given and no field when it has none', ({ entry }) => {
+            expect(entry('17.0.12182').loaded?.dataPatch).toBe('17.0.12182')
+            expect(entry(undefined).loaded).not.toHaveProperty('dataPatch')
+        })
+
+        it('isEdited ignores the patch', () => {
+            const entry = savedMineEntry(ID, 'Patched', input, 1, '17.0.12182')
+            expect(isEdited(entry, input)).toBe(false)
+            expect(isEdited(entry, { ...input, text: 'start -> boar' })).toBe(true)
+        })
+    })
+
     describe('savedMineEntry text is kept as typed', () => {
         const typed = ['start -> sheep', '', '', '# scout early', 'produce   knight from stable', ''].join('\n')
         const input = { text: typed, duration: '1200' }
@@ -240,6 +261,11 @@ describe('withRenamedEntry', () => {
     const first = libraryEntry({ key: entryKey.named(ID), kind: 'mine', name: 'First', id: ID, loaded })
     const second = libraryEntry({ key: entryKey.named(B_ID), kind: 'mine', name: 'Second', id: B_ID, loaded: { ...loaded, revision: 7 } })
     const template = libraryEntry({ key: entryKey.template('T1'), name: 'First' })
+
+    it('keeps the loaded patch', () => {
+        const patched = { ...first, loaded: { ...first.loaded!, dataPatch: '17.0.12182' } }
+        expect(withRenamedEntry([patched], ID, 'Renamed', 4)[0].loaded?.dataPatch).toBe('17.0.12182')
+    })
 
     it('renames only the entry with the matching key, in place, and advances its revision', () => {
         const list = [template, first, second]

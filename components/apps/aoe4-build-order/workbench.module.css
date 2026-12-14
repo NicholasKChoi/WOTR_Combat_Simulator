@@ -238,3 +238,7 @@
 .saveNotice {
     margin: 0;
 }
+
+.patchNotice {
+    overflow-wrap: anywhere;
+}
