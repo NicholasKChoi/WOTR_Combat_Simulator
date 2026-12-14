@@ -97,18 +97,28 @@ describe('refreshSnapshot', () => {
         expect(readFileSync(out, 'utf8')).toBe('previous contents\n')
     })
 
-    it('writes the English entries in upstream order when only allowed keys are present, ignoring extra keys on other civs', async () => {
+    it('writes the English entries in upstream order when only allowed keys are present', async () => {
         const kinds = makeKinds()
-        kinds.units = [entry('b'), entry('fr-only', { ...COSTS, oliveoil: 5 }, ['fr']), entry('a')]
+        kinds.units = [entry('b'), entry('fr-only', COSTS, ['fr']), entry('a')]
         const { impl } = fakeFetch(kinds)
         const result = await refreshSnapshot(ARGS, impl, out)
         expect(result.code).toBe(0)
         expect(result.stderr).toEqual([])
         expect(result.stdout).toEqual([`wrote ${out}: 2 units, 1 buildings, 1 technologies, 1 upgrades`])
+        expect(readFileSync(out, 'utf8')).not.toBe('previous contents\n')
         const written = JSON.parse(readFileSync(out, 'utf8'))
         expect(written.source).toMatchObject({ repo: REPO, commit: SHA, patch: PATCH, patchSource: PATCH_SOURCE })
         expect(written.units.map((e: Entry) => e.id)).toEqual(['b', 'a'])
         expect(written.buildings.map((e: Entry) => e.id)).toEqual(['house'])
+    })
+
+    it('does not refuse an extra cost key on an entry of another civ', async () => {
+        const kinds = makeKinds()
+        kinds.units = [entry('b'), entry('fr-only', { ...COSTS, oliveoil: 5 }, ['fr'])]
+        const { impl } = fakeFetch(kinds)
+        const result = await refreshSnapshot(ARGS, impl, out)
+        expect(result.code).toBe(0)
+        expect(JSON.parse(readFileSync(out, 'utf8')).units.map((e: Entry) => e.id)).toEqual(['b'])
     })
 
     it.each([

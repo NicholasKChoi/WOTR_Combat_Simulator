@@ -93,7 +93,7 @@ snapshot of aoe4world data (github.com/aoe4world/data), committed as
 `SnapshotSource` records `repo`, `commit`, `committedAt`, `fetchedAt`, `patch` (the game patch live on
 `committedAt`, since upstream files carry none) and `patchSource` (the URL stating that patch). The refresh
 script and the data test reject an entry whose `costs` has a key outside food, wood, gold, stone, total,
-popcap and time, because the engine reads only food, wood, gold and stone; the runtime loader does not check it.
+popcap and time, because the engine pays only food, wood, gold and stone, so a new resource cost would go unpaid; the runtime loader does not check it.
 
 **Hand-entered rules.** Values the snapshot lacks are entered by hand in two files:
 
