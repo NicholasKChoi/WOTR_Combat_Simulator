@@ -347,3 +347,32 @@ Drafted 2026-11-30 from the BACKLOG item "save a named combination (set) of 1-3 
 ### Safety and contracts
 
 Adds a server-backed record and API next to named builds: bound set size and payload (S3/H1), keep the edit-secret model, and validate before storing. Existing named builds, `?n=` / `?b=` links and simulation results must not change.
+
+## M15: AoE4 on patch 17.1, with the game patch shown and tracked on every result and saved build
+
+**Outcome:** The simulator runs on patch 17.1.12388 data, so the data freshness check on main is green again. Every result, saved build and saved set shows the patch it was simulated on, and a build or set saved on an older patch is flagged when opened, so a patch change no longer silently changes what a saved build means.
+
+### Exit criteria
+
+Drafted 2026-12-14 from the BACKLOG items "show and track the game patch on every result and saved build" (with its Q166 signal: the freshness workflow is red on main, upstream 17.1.12388) and the 17.1 refresh findings (reports/chore-aoe4-data-refresh-ticket-1.md). Owner decisions (chat, 2026-12-14): M15 takes patch adoption plus tracking ahead of accuracy; DLC variant entries with a cost the civ cannot gather (oliveoil on longbowman-2) are excluded, not modeled. Criteria confirmed by the owner 2026-12-14 (chat). Left for later milestones: sim accuracy and gather rates, English tech gaps, spread of outcomes, overlay import/export (held, Q152).
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M15.1 | The English snapshot is refreshed to patch 17.1.12388 (`source.patch`, `source.patchSource`), the `AoE4 data freshness` workflow passes on main, every `rules/english.json` id still resolves, and each prebuilt build still meets its builds.test.ts bars (retuned if needed) with the README timings updated | code | | |
+| M15.2 | Snapshot entries whose cost uses a resource the civ cannot gather (a DLC variant, such as `oliveoil` on longbowman-2) are excluded from the English data by a stated rule, the English longbowman stays buildable, and an unknown cost key is never silently dropped (the loader or a test fails on one) | code | | |
+| M15.3 | Every result (single build and set) shows the game patch its data comes from, and every saved named build and set records the patch it was saved on | code | | |
+| M15.4 | Opening a saved build or set (by link or from the select) whose recorded patch differs from the current data shows that it was saved on an older patch and is simulated on the current one; existing saves with no recorded patch keep opening | code | | |
+| M15.5 | `docs/aoe4-build-order*.md`, `ARCHITECTURE.md`, `data/aoe4-build-order/README.md` and `docs/api/openapi.json` describe the changes; unit tests cover the variant rule and the recorded patch; Playwright covers the patch shown on results and the older-patch notice | code | | |
+| M15.6 | Owner checks the changes on the PR previews and then production | evidence | | |
+
+### Delivery sequence
+
+1. Design: variant-exclusion rule, where the patch is recorded on named builds and sets (API and storage), the older-patch notice, how the refresh retunes prebuilt builds.
+2. Snapshot refresh to 17.1 with the variant rule.
+3. Patch recorded on saves and shown on results.
+4. Older-patch notice.
+5. Docs and acceptance specs.
+
+### Safety and contracts
+
+The refresh changes what the simulator computes (data the engine reads; high risk) and the `effects.ts` drift guard must stay strict. Recording the patch extends the named-build and set records and API: keep the S3/H1 bounds and the edit-secret model, validate before storing, and existing saves, `?n=` / `?b=` / set links must keep opening.

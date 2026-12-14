@@ -26,16 +26,3 @@ Detail goes in the research report. Each item has this shape:
     <the owner's answer; empty while open>
 
 next: Q173
-
-## Q172: Start M15: run the milestone design session
-kind: handoff
-blocks: M15
-options: A) Done | B) Not now
-recommendation: A: M14 is closed and nothing else is queued
-thread: 1580003310532821075
-
-M14 is closed (all criteria done). The next milestone (M15, from the queued (milestone) backlog items) starts with criteria and design questions, which PROJECT.md designQuestions: chat keeps in an interactive session.
-Run in a terminal in the code repo: /code-factory:manage strategy-game-sim milestone M15
-Waiting on it: M15 start. Proceeds without it: the SGS-237 follow-up chore once Q171 is answered.
-
-### Answer
