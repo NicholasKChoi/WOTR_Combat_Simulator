@@ -91,7 +91,9 @@ snapshot of aoe4world data (github.com/aoe4world/data), committed as
 `data/aoe4-build-order/aoe4world/english.json`. Its entries are copied verbatim and filtered to those whose
 `civs` contain `en`; the file holds `{ source, units, buildings, technologies, upgrades }`. Its
 `SnapshotSource` records `repo`, `commit`, `committedAt`, `fetchedAt`, `patch` (the game patch live on
-`committedAt`, since upstream files carry none) and `patchSource` (the URL stating that patch).
+`committedAt`, since upstream files carry none) and `patchSource` (the URL stating that patch). The refresh
+script and the data test reject an entry whose `costs` has a key outside food, wood, gold, stone, total,
+popcap and time, because the engine pays only food, wood, gold and stone, so a new resource cost would go unpaid; the runtime loader does not check it.
 
 **Hand-entered rules.** Values the snapshot lacks are entered by hand in two files:
 

@@ -1,9 +1,22 @@
-// Upstream source of the English snapshot, shared by refresh-snapshot.mjs and check-freshness.mjs.
+// Upstream source of the English snapshot, shared by refresh-snapshot.mjs and check-freshness.mjs,
+// and the list of cost keys a snapshot entry may carry (the data test uses it too).
 // Not imported by the app. Importing it has no side effects.
 
 export const REPO = 'aoe4world/data'
 export const KINDS = ['units', 'buildings', 'technologies', 'upgrades']
 export const CIV = 'en'
+export const SNAPSHOT_COST_KEYS = ['food', 'wood', 'gold', 'stone', 'total', 'popcap', 'time']
+
+/** `[{ kind, id, key }]` for every cost key outside SNAPSHOT_COST_KEYS, in kind, entry, then key order. */
+export function unknownCostKeys(snapshotLike) {
+    return KINDS.flatMap((kind) =>
+        snapshotLike[kind].flatMap((entry) =>
+            Object.keys(entry.costs ?? {})
+                .filter((key) => !SNAPSHOT_COST_KEYS.includes(key))
+                .map((key) => ({ kind, id: entry.id, key })),
+        ),
+    )
+}
 
 export function filterEnglish(entries) {
     return entries.filter((entry) => entry.civs.includes(CIV))

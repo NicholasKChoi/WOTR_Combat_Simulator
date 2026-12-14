@@ -8,8 +8,8 @@ none.
 | `aoe4world/english.json` | English entries from [aoe4world/data](https://github.com/aoe4world/data), verbatim, plus `source` |
 | `rules/base.json` | civ-agnostic hand-entered values: gather nodes, builder scaling, max population, task-switch walk |
 | `rules/english.json` | English hand-entered values: starting state, supply, overlay effects, upgrade targets |
-| `refresh-snapshot.mjs` | rewrites `aoe4world/english.json`; not imported by the app |
-| `snapshot-source.mjs` | upstream repo, the four kinds, the civ id, the English filter and the fetch helper that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
+| `refresh-snapshot.mjs` | rewrites `aoe4world/english.json`, or exits 1 and writes nothing when an English entry has a cost key outside the allowed list; not imported by the app |
+| `snapshot-source.mjs` | upstream repo, the four kinds, the civ id, the English filter, the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
 | `check-freshness.mjs` | read-only comparison of `aoe4world/english.json` with the latest `aoe4world/data` commit; not imported by the app |
 | `builds/<slug>.json` | user-authored prebuilt `BuildOrder`s (paste-representable, each with a `source`); not game data and not patch-labeled |
 
@@ -34,6 +34,10 @@ on manual dispatch. Exit codes:
    `units`, `buildings`, `technologies` and `upgrades` `all.json` at that commit, keeps the entries whose
    `civs` contains `en` (all fields, upstream order), and writes them with a `source` block:
    `repo`, `commit`, `committedAt` (from the GitHub API), `fetchedAt` (now), `patch`, `patchSource`.
+   Exit codes: 0 written; 1 usage error, or an English entry has a cost key outside `SNAPSHOT_COST_KEYS`
+   (food, wood, gold, stone, total, popcap, time). In the second case it prints one
+   `unknown cost key <key> on <kind> <id>` line per hit and writes nothing. Teach the simulator the new key, add it to
+   `SNAPSHOT_COST_KEYS` and `entrySchema.costs`, then rerun.
 4. Check each kind is complete and verbatim:
 
    ```sh
@@ -41,7 +45,7 @@ on manual dispatch. Exit codes:
      | jq -S '[.data[]|select(.civs|index("en"))]' | diff - <(jq -S .<kind> data/aoe4-build-order/aoe4world/english.json)
    ```
 
-5. Run `npm test`. The drift guard fails if an English technology uses an effect property that is
+5. Run `npm test`. The data test fails on a cost key outside `SNAPSHOT_COST_KEYS`. The drift guard fails if an English technology uses an effect property that is
    neither supported nor ignored; classify it in `lib/aoe4-build-order/effects.ts` before committing.
    The reference tests fail if a rules file names an id the new snapshot no longer has.
 

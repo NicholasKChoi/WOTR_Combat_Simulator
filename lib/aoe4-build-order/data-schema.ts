@@ -39,11 +39,12 @@ const entrySchema = z.object({
   age: z.number(),
   classes: strings,
   producedBy: strings,
-  costs: z.object({
+  costs: z.strictObject({
     food: z.number(),
     wood: z.number(),
     gold: z.number(),
     stone: z.number(),
+    total: z.number(),
     popcap: z.number(),
     time: z.number(),
   }),
