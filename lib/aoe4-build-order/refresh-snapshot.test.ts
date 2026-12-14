@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { refreshSnapshot } from '../../data/aoe4-build-order/refresh-snapshot.mjs'
-import { KINDS, REPO, SNAPSHOT_COST_KEYS, unknownCostKeys } from '../../data/aoe4-build-order/snapshot-source.mjs'
+import { KINDS, REPO, unknownCostKeys } from '../../data/aoe4-build-order/snapshot-source.mjs'
 
 type Entry = { id: string; civs: string[]; costs?: Record<string, number> }
 
@@ -11,7 +11,8 @@ const SHA = 'a'.repeat(40)
 const PATCH = '17.1.12388'
 const PATCH_SOURCE = 'https://example.com/patch'
 const ARGS = [SHA, PATCH, PATCH_SOURCE]
-const COSTS = Object.fromEntries(SNAPSHOT_COST_KEYS.map((key: string) => [key, 1]))
+const ALLOWED_KEYS = ['food', 'wood', 'gold', 'stone', 'total', 'popcap', 'time']
+const COSTS = Object.fromEntries(ALLOWED_KEYS.map((key) => [key, 1]))
 
 const entry = (id: string, costs: Record<string, number> = COSTS, civs = ['en']): Entry => ({ id, civs, costs })
 const makeKinds = (): Record<string, Entry[]> => ({
@@ -48,7 +49,7 @@ describe('unknownCostKeys', () => {
         expect(unknownCostKeys(snapshotLike({ units: [entry('a'), { id: 'b', civs: ['en'] }] }))).toEqual([])
     })
 
-    it.each(SNAPSHOT_COST_KEYS)('does not treat %s as unknown', (key: string) => {
+    it.each(ALLOWED_KEYS)('does not treat %s as unknown', (key) => {
         expect(unknownCostKeys(snapshotLike({ units: [entry('a', { [key]: 1 })] }))).toEqual([])
     })
 
