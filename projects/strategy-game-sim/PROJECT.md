@@ -37,6 +37,7 @@ strongModelTriggers:                # docs, data snapshots, dependency/config up
 
 - The whole repo is in scope except `golang/` (legacy prototype, not deployed).
 - Each app owns its purpose and rules in its own design doc under `docs/`. CONTEXT.md lists them.
+- Field references for discovery (milestone scan, UX/UI inspiration): `references/field-*.md` in this project dir (owner, 2026-12-14).
 
 
 ## Purpose
