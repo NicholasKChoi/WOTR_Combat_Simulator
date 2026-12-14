@@ -25,3 +25,5 @@ pull from here; triage moves an item into a milestone or deletes it.
 
 - (held: owner Q152 2026-11-22, criteria drafted in projects/strategy-game-sim/reports/m13-held.md) AoE4: import a build from, and export one to, the community overlay/guide format (AoE4_Overlay / aoe4guides JSON). Recommended: milestone, priority medium. The sim reads only its own JSON and paste format; first ticket should fetch a real RTS_Overlay export before designing the mapping. (discovery milestone 2026-11-20, standard; discovery/milestone-20261120-1.md)
 
+
+- (standalone chore) Priority: medium. Delete the per-build `it.runIf` tests in `lib/aoe4-build-order/builds.test.ts` (6 tests gated on `build.name.includes('1TC'|'King')`) that skip for builds whose name does not match, so the suite stops reporting skips as a BLOCKER. Owner Q173 2026-12-14: "file a chore to delete these tests so this stops blocking". Evidence: SGS-240 suite BLOCKER, reports/batch-SGS-240-SGS-240-suite-2.md. (owner answer, reporting ticket SGS-240)
