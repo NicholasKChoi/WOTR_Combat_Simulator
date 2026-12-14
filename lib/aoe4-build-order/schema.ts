@@ -161,6 +161,8 @@ type RejectedTech = { code: 'unsupported-tech' | 'unknown-tech-effect'; property
 /** What validation and the editor read from the game data: the step options plus start, rejected-tech, landmark and default-input facts (Build order input). */
 export interface BuildOrderCatalog extends StepOptions {
   civ: CivId;
+  // The game patch of the data, stamped on every saved record.
+  dataPatch: string;
   startVillagerTotal: number;
   // The civ's starting split with the rally on its most-staffed node; inserted when a start is added in the table.
   defaultStart: BuildStart;
@@ -218,6 +220,7 @@ export function buildOrderCatalog(data: GameData): BuildOrderCatalog {
   return {
     ...options,
     civ: data.civ,
+    dataPatch: data.source.patch,
     startVillagerTotal: Object.values(villagers.value).reduce((sum, count) => sum + count, 0),
     defaultStart,
     startVillagerProducers,

@@ -52,6 +52,11 @@ on manual dispatch. Exit codes:
    the exact `source.patch` and `source.commit` pins in `lib/aoe4-build-order/data.acceptance.test.ts`, and
    the change list and its preconditions in `lib/aoe4-build-order/snapshot-change.test.ts`, which the refresh
    replaces with its own changes to fields a reader consumes.
+   A refresh to another patch also re-derives the saved-build examples in `docs/api/openapi.json`, which the
+   OpenAPI example tests in `lib/aoe4-build-order/saved-builds.test.ts` flag: every example `dataPatch` becomes
+   the new patch, the `saved` record's `id` and the `created` and `exists` ids and paths become `savedBuildId` of
+   that record without its `id`, and the `recordTooLarge` 413 byte counts become what `checkSaveBuildRequest`
+   reports for the test's oversized request.
 
 ## Prebuilt builds
 

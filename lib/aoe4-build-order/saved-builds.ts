@@ -11,17 +11,27 @@ import { textToBuildOrder } from './text-to-build';
 /** The format version stored in every saved build. */
 export const SAVED_BUILD_VERSION = 1;
 
-/** Schema of a saved build record: version, build order and duration (Saving a build and opening it by link). */
+/** Longest allowed stored game patch label. */
+export const DATA_PATCH_MAX_CHARS = 32;
+
+/** Schema of a stored game patch label; records saved before the server stamped it have none. */
+export const storedDataPatchSchema = z.string().min(1).max(DATA_PATCH_MAX_CHARS).optional();
+
+/**
+ * Schema of a saved build record: version, build order, duration and the game patch it was saved on, absent on records
+ * saved before the server stamped it (Saving a build and opening it by link).
+ */
 export const savedBuildSchema = z.object({
   version: z.literal(SAVED_BUILD_VERSION),
   buildOrder: buildOrderShape,
   durationSeconds: z.number().int(),
+  dataPatch: storedDataPatchSchema,
 });
 
 /** The stored record of a saved build (Saving a build and opening it by link). */
 export type SavedBuild = z.infer<typeof savedBuildSchema>;
-/** The body of POST /builds: a saved build without its version (Builds routes). */
-export type SaveBuildRequest = Omit<SavedBuild, 'version'>;
+/** The body of POST /builds: a saved build without its version or the patch the server stamps (Builds routes). */
+export type SaveBuildRequest = Omit<SavedBuild, 'version' | 'dataPatch'>;
 /** The body of a successful save: the build id and the page path that opens it (Builds routes). */
 export interface SaveBuildResponse {
   id: string;
@@ -54,7 +64,7 @@ export async function base64UrlSha256(text: string): Promise<string> {
   return base64UrlEncode(new Uint8Array(digest));
 }
 
-/** The content-addressed id of a record, the first 11 characters of its hash, so the same build gets the same id (Builds routes). */
+/** The content-addressed id of a record, the first 11 characters of its hash, so the same build saved on the same game patch gets the same id (Builds routes). */
 export async function savedBuildId(record: SavedBuild): Promise<string> {
   return (await base64UrlSha256(JSON.stringify(record))).slice(0, ID_LENGTH);
 }
@@ -112,7 +122,11 @@ function roundTripIssues(order: BuildOrder, catalog: BuildOrderCatalog): BuildOr
   return [{ code: 'invalid', message: 'build order: reopening it as text would change the build; use whole numbers for times and counts' }];
 }
 
-/** Checks a save body into the record and its JSON, or a 400 with issues or a 413 over SAVED_BUILD_MAX_BYTES; the build must also survive a round trip through paste text (Builds routes). */
+/**
+ * Checks a save body into the record and its JSON, or a 400 with issues or a 413 over SAVED_BUILD_MAX_BYTES; the build
+ * must also survive a round trip through paste text. The record carries the catalog's game patch as its last key, and a
+ * dataPatch in the body is ignored (Builds routes).
+ */
 export function checkSaveBuildRequest(body: unknown, catalog: BuildOrderCatalog): SaveCheck {
   if (!isPlainObject(body)) return { ok: false, status: 400, error: notAnObjectError() };
   const checked = checkBuildOrder(body.buildOrder, catalog);
@@ -123,7 +137,12 @@ export function checkSaveBuildRequest(body: unknown, catalog: BuildOrderCatalog)
   if (name !== undefined) found.push(name);
   if (found.length > 0 || !checked.ok) return badRequest(found);
 
-  const record: SavedBuild = { version: SAVED_BUILD_VERSION, buildOrder: checked.order, durationSeconds: body.durationSeconds as number };
+  const record: SavedBuild = {
+    version: SAVED_BUILD_VERSION,
+    buildOrder: checked.order,
+    durationSeconds: body.durationSeconds as number,
+    dataPatch: catalog.dataPatch,
+  };
   const json = JSON.stringify(record);
   const bytes = new TextEncoder().encode(json).length;
   if (bytes > SAVED_BUILD_MAX_BYTES) return { ok: false, status: 413, error: { error: `saved build: ${bytes} bytes, more than ${SAVED_BUILD_MAX_BYTES}` } };

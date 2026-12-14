@@ -782,6 +782,56 @@ describe('namedBuildReply, GET and DELETE', () => {
     })
 })
 
+describe('named build dataPatch', () => {
+    const OLDER = '17.0.12182'
+    const STORED_PATCHES = [
+        ['an older patch', OLDER],
+        ['no patch', undefined],
+    ] as const
+
+    // The dataPatch key of a record, or none, so a test tells an absent key from one set to undefined.
+    const patchEntries = (record: Record<string, unknown>) => Object.entries(record).filter(([key]) => key === 'dataPatch')
+
+    // A created build whose stored record is rewritten to carry the given patch, or none.
+    async function createdWithPatch(dataPatch: string | undefined) {
+        const store = createMemoryBuildStore()
+        const made = await created(store)
+        const { dataPatch: _current, ...record } = await storedValue(store, made.id)
+        const { etag } = (await store.getNamed(made.id)) as { etag: string }
+        await store.replaceNamed(made.id, JSON.stringify(dataPatch === undefined ? record : { ...record, dataPatch }), etag)
+        return { store, ...made }
+    }
+
+    it("stores the catalog's patch on create", async () => {
+        const store = createMemoryBuildStore()
+        const { id } = await created(store)
+        expect(catalog.dataPatch).toBe(ENGLISH.source.patch)
+        expect((await storedValue(store, id)).dataPatch).toBe(ENGLISH.source.patch)
+    })
+
+    it.each(STORED_PATCHES)("PUT over a record with %s stores the catalog's patch at the next revision", async (_label, dataPatch) => {
+        const { store, id, editSecret } = await createdWithPatch(dataPatch)
+        expect((await storedValue(store, id)).dataPatch).toBe(dataPatch)
+        expect((await put(store, id, editSecret, { body: RENAMED })).status).toBe(200)
+        expect(await storedValue(store, id)).toMatchObject({ dataPatch: catalog.dataPatch, revision: 2 })
+    })
+
+    it.each(STORED_PATCHES)('PATCH rename of a record with %s keeps it as stored', async (_label, dataPatch) => {
+        const { store, id, editSecret } = await createdWithPatch(dataPatch)
+        expect(dataPatch).not.toBe(catalog.dataPatch)
+        expect((await patch(store, id, editSecret)).status).toBe(200)
+        const renamed = await storedValue(store, id)
+        expect(renamed.revision).toBe(2)
+        expect(patchEntries(renamed)).toStrictEqual(patchEntries(dataPatch === undefined ? {} : { dataPatch }))
+    })
+
+    it.each(STORED_PATCHES)('GET of a record with %s returns exactly the stored patch field', async (_label, dataPatch) => {
+        const { store, id } = await createdWithPatch(dataPatch)
+        const body = (await named(store, id)).body as Record<string, unknown>
+        expect(patchEntries(body)).toStrictEqual(patchEntries(dataPatch === undefined ? {} : { dataPatch }))
+    })
+})
+
 describe('named build routes and the edit secret', () => {
     it('never logs the secret or its hash on create, update, 403 or 412', async () => {
         const spies = (['error', 'warn', 'info', 'log'] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => {}))

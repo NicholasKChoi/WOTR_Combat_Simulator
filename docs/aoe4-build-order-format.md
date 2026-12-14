@@ -270,8 +270,12 @@ request and response.
 
 - A save is validated before it costs a rate-limit slot or a store call, so an invalid body never counts
   against the limit. The 400 and 413 checks need no storage and run first.
-- The id is content-addressed, so saving the same build again returns the same id with 200 instead of 201.
-  A repeat save still takes a rate-limit slot.
+- The stored record carries `dataPatch`, the patch of the server's game data (`source.patch` of the snapshot),
+  as its last key; a `dataPatch` in the request body is ignored. `GET` returns it, and omits it for a build
+  saved before records carried it.
+- The id is content-addressed over the record, patch included, so saving the same build again on the same patch
+  returns the same id with 200 instead of 201, and saving it on another patch gives a new id. A repeat save
+  still takes a rate-limit slot.
 - `GET` sends `Cache-Control: public, max-age=31536000, immutable`, because a saved build never changes. An id
   that is malformed and an id with no build give the same 404.
 - `DELETE` exists outside production only; in production the route answers it with 405. It also answers 405
@@ -292,7 +296,10 @@ adapt the request and response.
 - Every create makes a new random id and a new edit secret, even for a body posted before. The secret is in the
   create response only. The store keeps only its hash, and no route logs it.
 - `GET` returns the latest revision with `Cache-Control: no-store`, and its `ETag` is the revision. The body never
-  has the secret hash. A malformed id and an id with no build give the same 404.
+  has the secret hash. It has `dataPatch` when the record does, and omits it for a build stored before records
+  carried it. A malformed id and an id with no build give the same 404.
+- A create and an update store `dataPatch`, the patch of the server's game data, as for saved builds, so an
+  update moves the record to the current patch. A rename keeps the stored `dataPatch`, or its absence.
 - An update needs the edit secret as `Authorization: Bearer <secret>` and the current revision as `If-Match`.
   A revision that is not the stored one is 412, and so is a write that lands between the read and the replace;
   the other write is kept. A successful update stores the next revision even when the content is unchanged,
@@ -307,7 +314,8 @@ adapt the request and response.
   (404), the secret (403) and the revision (412), and a write that lands between the read and the replace is 412.
   The name check is the only body check: the name is trimmed and must then be 1 to 100 characters, and the build
   is neither checked against the catalog nor measured against the saved-build size limit. A success writes the
-  next revision, even for the same name, and changes only `buildOrder.name`, `revision` and `updatedAt`; the id,
+  next revision, even for the same name, and changes only `buildOrder.name`, `revision` and `updatedAt` (not
+  `dataPatch`); the id,
   so `?n=<id>` links, stays the same.
 - Creates, updates, renames, build-set creates and updates, and `POST /builds` saves share one per-client write
   budget, `SAVE_RATE_LIMIT`. Reads and deletes cost nothing.
@@ -332,14 +340,18 @@ named-builds routes use too; the record, its bounds and its request check are in
   before its fields are checked: when the UTF-8 bytes of its JSON (`JSON.stringify` of the parsed body) are over
   4,096 (`BUILD_SET_MAX_BYTES`), it is 413 `{ error }` naming the size, even when a field is also invalid. Then a
   bad body is 400 with the first issue of each bad field, whose message starts with the field (`name`, `members`,
-  `members[1]`), or `request body` for unknown fields.
+  `members[1]`), or `request body` for unknown fields. `dataPatch` is an unknown field in a request, so a body
+  that carries it is a 400 too.
 - The route files set the body parser limit to 16 kb. A body over it is Next's plain-text 413, with no `{ error }`
   and no JSON content type, and a body that is not valid JSON is Next's plain-text 400 `Invalid JSON`; neither
   reaches the handler.
 - Every create makes a new random id and a new edit secret, stored as revision 1; the secret is in the create
   response only, and the store keeps only its hash. `path` is the page path `/apps/aoe4-build-order?s=<id>`.
-- `GET` returns `{ version, name, members, revision, createdAt, updatedAt, id }` with `Cache-Control: no-store`
-  and the revision as `ETag`, never the secret hash. A malformed id and an id with no set give the same 404.
+- A create and an update store `dataPatch`, the patch of the server's game data, on the set record; an update
+  replaces the stored value. The members' own records are not touched.
+- `GET` returns `{ version, name, members, revision, createdAt, updatedAt, dataPatch, id }` with
+  `Cache-Control: no-store` and the revision as `ETag`, never the secret hash. `dataPatch` is absent for a set
+  stored before records carried it. A malformed id and an id with no set give the same 404.
 - An update checks, in this order: the id (404), the secret's form (401), `If-Match` (428), the body (413 or
   400); then it takes a rate-limit slot (429); then whether the set exists (404), the secret (403) and the
   revision (412), and a write that lands between the read and the replace is 412. The 404, 403 and 412 after the

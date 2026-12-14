@@ -24,13 +24,15 @@ afterEach(() => {
 })
 
 // Imports the route file after the env stubs, so the store it builds from process.env sees them.
-async function callSetRoute(method: string) {
-    const { default: handler } = await import('../../pages/api/aoe4-build-order/build-sets/[id]')
+async function callRoute(file: 'index' | '[id]', request: { method: string; id?: string; headers?: Record<string, string>; body?: unknown }) {
+    const { default: handler } = file === 'index' ? await import('../../pages/api/aoe4-build-order/build-sets/index') : await import('../../pages/api/aoe4-build-order/build-sets/[id]')
     const { target, calls } = recordingTarget()
-    const req = { method, query: { id: SET_ID }, headers: {}, socket: { remoteAddress: '127.0.0.1' }, body: undefined }
+    const req = { method: request.method, query: { id: request.id }, headers: request.headers ?? {}, socket: { remoteAddress: '127.0.0.1' }, body: request.body }
     await handler(req as unknown as NextApiRequest, target as unknown as NextApiResponse)
     return calls
 }
+
+const callSetRoute = (method: string) => callRoute('[id]', { method, id: SET_ID })
 
 const REFUSED_DELETE = ['status 405', 'header Allow=GET, PUT', `json ${JSON.stringify({ error: 'method DELETE is not allowed; use GET or PUT' })}`]
 
@@ -55,6 +57,29 @@ describe('the build-sets/[id] route file', () => {
         await store.createSet(SET_ID, JSON.stringify(STORED_SET))
         expect(await callSetRoute('DELETE')).toStrictEqual(['status 204', 'end'])
         expect(await store.getSet(SET_ID)).toBeNull()
+    })
+})
+
+describe('the build-sets route files and the game patch', () => {
+    // The JSON body a route sent, from the recorded json or end call.
+    const sentBody = (calls: string[]) => JSON.parse(calls.findLast((call) => /^(json|end) /.test(call))!.replace(/^(json|end) /, ''))
+
+    it("stamps the English catalog's patch on a create through index and on a PUT through [id]", async () => {
+        vi.stubEnv('VERCEL', undefined)
+        vi.stubEnv('VERCEL_ENV', undefined)
+        vi.doMock('./english-catalog', () => ({ englishCatalog: () => ({ dataPatch: '99.0.1' }) }))
+        const store = createFileBuildStore(dir, 'development')
+
+        const created = await callRoute('index', { method: 'POST', body: { name: 'Set', members: ['AbCdEfGhIjKlMnOpQrStUv'] } })
+        expect(created[0]).toBe('status 201')
+        const { id, editSecret } = sentBody(created)
+        expect((await store.getSet(id))?.value).toMatchObject({ dataPatch: '99.0.1' })
+
+        vi.doMock('./english-catalog', () => ({ englishCatalog: () => ({ dataPatch: '99.0.2' }) }))
+        vi.resetModules()
+        const headers = { authorization: `Bearer ${editSecret}`, 'if-match': '"1"' }
+        expect((await callRoute('[id]', { method: 'PUT', id, headers, body: { name: 'Set', members: ['AbCdEfGhIjKlMnOpQrStUv'] } }))[0]).toBe('status 200')
+        expect((await store.getSet(id))?.value).toMatchObject({ dataPatch: '99.0.2', revision: 2 })
     })
 })
 

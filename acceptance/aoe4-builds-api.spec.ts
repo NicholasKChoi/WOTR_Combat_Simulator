@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import { test, expect } from '@playwright/test'
 import { BUILDS_PATH, buildPath, postBuild, postBuildRaw, uniqueClient } from './helpers'
 import { expectValid } from './openapi-schemas'
+import snapshot from '../data/aoe4-build-order/aoe4world/english.json'
 import { SAVED_BUILD_VERSION, SAVED_BUILD_MAX_BYTES } from '../lib/aoe4-build-order/saved-builds'
 import { SAVE_RATE_LIMIT } from '../lib/aoe4-build-order/save-rate-limit'
 
@@ -37,14 +38,14 @@ test.describe.serial('save, read back and delete', () => {
     expect(await second.json()).toEqual(created)
   })
 
-  test('GET returns the saved order and duration with the version and id', async ({ request }) => {
+  test('GET returns the saved order and duration with the version, game patch and id', async ({ request }) => {
     const response = await request.get(buildPath(id), { timeout: 10_000 })
     expect(response.status(), await response.text()).toBe(200)
     expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable')
     const saved = await response.json()
     expectValid('SavedBuildWithId', saved)
     expect(saved.buildOrder).toEqual(body.buildOrder)
-    expect(saved).toEqual({ version: SAVED_BUILD_VERSION, buildOrder: body.buildOrder, durationSeconds: body.durationSeconds, id })
+    expect(saved).toEqual({ version: SAVED_BUILD_VERSION, buildOrder: body.buildOrder, durationSeconds: body.durationSeconds, dataPatch: snapshot.source.patch, id })
   })
 
   test('DELETE answers 204 and a following GET answers 404', async ({ request }) => {

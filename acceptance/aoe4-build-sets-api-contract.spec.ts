@@ -3,6 +3,7 @@ import { BUILD_SETS_PATH, buildSetUrl, gatedTest, postBuildSet, putBuildSet } fr
 import { examples, expectBody, expectInvalid, expectValid, keys, referencedSchemaNames, responseExamples, schemas, spec } from './openapi-schemas'
 import { BUILD_SET_ID_PATTERN } from '../lib/aoe4-build-order/build-sets'
 import { SAVE_RATE_LIMIT } from '../lib/aoe4-build-order/save-rate-limit'
+import snapshot from '../data/aoe4-build-order/aoe4world/english.json'
 
 const test = gatedTest('build-sets-contract')
 
@@ -74,10 +75,13 @@ test.describe('spec structure', () => {
     for (const name of SET_SCHEMAS) {
       expect(referenced.has(name), name).toBe(true)
       expect(schemas[name].additionalProperties, name).toBe(false)
-      expect([...schemas[name].required].sort(), name).toEqual(keys(schemas[name].properties))
+      const optional = name === 'BuildSet' ? ['dataPatch'] : []
+      expect([...schemas[name].required].sort(), name).toEqual(keys(schemas[name].properties).filter((key) => !optional.includes(key)))
       for (const [key, value] of Object.entries<any>(schemas[name].properties)) expect(value.description, `${name}.${key}`).toBeTruthy()
     }
     expect(keys(schemas.BuildSet.properties)).not.toContain('secretHash')
+    expect(schemas.BuildSet.properties.dataPatch).toEqual({ type: 'string', minLength: 1, maxLength: 32, description: expect.stringMatching(/\S/) })
+    expect(keys(schemas.BuildSetRequest.properties)).not.toContain('dataPatch')
   })
 
   test('every example validates against its schema, including the 500, 503 and production DELETE 405 examples', () => {
@@ -106,6 +110,7 @@ test.describe('real responses against the spec', () => {
     const set = await got.json()
     expectValid('BuildSet', set)
     expect(set).toMatchObject({ ...requestExample, id: createdBody.id, revision: 1 })
+    expect(set.dataPatch).toBe(snapshot.source.patch)
 
     const headers = { Authorization: `Bearer ${createdBody.editSecret}`, 'If-Match': '"1"' }
     const updated = await putBuildSet(request, createdBody.id, { name: 'Renamed', members: [...requestExample.members].reverse() }, headers)
