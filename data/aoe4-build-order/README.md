@@ -36,8 +36,8 @@ on manual dispatch. Exit codes:
    `repo`, `commit`, `committedAt` (from the GitHub API), `fetchedAt` (now), `patch`, `patchSource`.
    Exit codes: 0 written; 1 usage error, or an English entry has a cost key outside `SNAPSHOT_COST_KEYS`
    (food, wood, gold, stone, total, popcap, time). In the second case it prints one
-   `unknown cost key <key> on <kind> <id>` line per hit and writes nothing. Teach the simulator the new key and add it to `SNAPSHOT_COST_KEYS` and
-   `entrySchema.costs`, then rerun.
+   `unknown cost key <key> on <kind> <id>` line per hit and writes nothing. Teach the simulator the new key, add it to
+   `SNAPSHOT_COST_KEYS` and `entrySchema.costs`, then rerun.
 4. Check each kind is complete and verbatim:
 
    ```sh

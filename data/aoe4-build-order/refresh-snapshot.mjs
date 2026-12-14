@@ -11,7 +11,8 @@ const DEFAULT_OUT = join(dirname(fileURLToPath(import.meta.url)), 'aoe4world', '
 const USAGE = 'usage: refresh-snapshot.mjs <40-char commit sha> <patch> <patch-source-url>'
 
 /** Returns `{ code, stdout, stderr }`, line arrays for the caller to print; writes `out` only when `code` is 0. */
-export async function refreshSnapshot([commit, patch, patchSource], fetchImpl = fetch, out = DEFAULT_OUT) {
+export async function refreshSnapshot(args, fetchImpl = fetch, out = DEFAULT_OUT) {
+    const [commit, patch, patchSource] = args
     if (!/^[0-9a-f]{40}$/.test(commit ?? '') || !patch || !patchSource?.startsWith('http')) {
         return { code: 1, stdout: [], stderr: [USAGE] }
     }
