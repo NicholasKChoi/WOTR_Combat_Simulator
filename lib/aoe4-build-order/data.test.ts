@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { unknownCostKeys } from '../../data/aoe4-build-order/snapshot-source.mjs'
 import englishSnapshot from '../../data/aoe4-build-order/aoe4world/english.json'
 import baseRules from '../../data/aoe4-build-order/rules/base.json'
 import englishRules from '../../data/aoe4-build-order/rules/english.json'
@@ -56,6 +57,10 @@ describe('data file schemas', () => {
         expect(result.success ? [] : result.error.issues).toEqual([])
     })
 
+    it('uses only allowed cost keys on every entry', () => {
+        expect(unknownCostKeys(englishSnapshot)).toEqual([])
+    })
+
     type Defect = [string, keyof typeof files, (file: any) => void]
     const defects: Defect[] = [
         ['a 39-hex commit', 'snapshot', (f) => (f.source.commit = f.source.commit.slice(1))],
@@ -67,6 +72,8 @@ describe('data file schemas', () => {
         ['an overlay effect without grantedBy', 'civ', (f) => delete f.effects[0].grantedBy],
         ['a snapshot entry of type hero', 'snapshot', (f) => (f.units[0].type = 'hero')],
         ['an overlay effect with an empty source', 'civ', (f) => (f.effects[0].source = '')],
+        ['an extra oliveoil cost key', 'snapshot', (f) => (f.units[0].costs.oliveoil = 10)],
+        ['an entry missing total', 'snapshot', (f) => delete f.units[0].costs.total],
     ]
 
     it.each(defects)('rejects %s', (_name, file, mutate) => {
