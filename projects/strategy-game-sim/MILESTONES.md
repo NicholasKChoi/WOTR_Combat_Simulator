@@ -358,11 +358,11 @@ Drafted 2026-12-14 from the BACKLOG items "show and track the game patch on ever
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M15.1 | The English snapshot is refreshed to patch 17.1.12388 (`source.patch`, `source.patchSource`), the `AoE4 data freshness` workflow passes on main, every `rules/english.json` id still resolves, and each prebuilt build still meets its builds.test.ts bars, and the README states the patch (17.1 changes no field the English simulation reads, so timings are expected unchanged) | code | | |
-| M15.2 | A cost key outside `food`, `wood`, `gold`, `stone`, `total`, `popcap`, `time` in the English snapshot is never silently dropped: the snapshot data test and `refresh-snapshot.mjs` fail on one, naming the entry and key (17.1 has none for English; no variant-exclusion rule is built) | code | | |
-| M15.3 | Every result (single build and set) shows the game patch its data comes from, and every saved build (`?b=`), named build and set records the patch it was saved on | code | | |
-| M15.4 | Opening a saved build or set (by link or from the select) whose recorded patch differs from the current data shows that it was saved on an older patch and is simulated on the current one; existing saves with no recorded patch keep opening | code | | |
-| M15.5 | `docs/aoe4-build-order*.md`, `ARCHITECTURE.md`, `data/aoe4-build-order/README.md` and `docs/api/openapi.json` describe the changes; unit tests cover the cost-key guard and the recorded patch; Playwright covers the patch shown on results and the older-patch notice | code | | |
+| M15.1 | The English snapshot is refreshed to patch 17.1.12388 (`source.patch`, `source.patchSource`), the `AoE4 data freshness` workflow passes on main, every `rules/english.json` id still resolves, and each prebuilt build still meets its builds.test.ts bars, and the README states the patch (17.1 changes no field the English simulation reads, so timings are expected unchanged) | code | SGS-240 | |
+| M15.2 | A cost key outside `food`, `wood`, `gold`, `stone`, `total`, `popcap`, `time` in the English snapshot is never silently dropped: the snapshot data test and `refresh-snapshot.mjs` fail on one, naming the entry and key (17.1 has none for English; no variant-exclusion rule is built) | code | SGS-239 | |
+| M15.3 | Every result (single build and set) shows the game patch its data comes from, and every saved build (`?b=`), named build and set records the patch it was saved on | code | SGS-241, 242 | |
+| M15.4 | Opening a saved build or set (by link or from the select) whose recorded patch differs from the current data shows that it was saved on an older patch and is simulated on the current one; existing saves with no recorded patch keep opening | code | SGS-241, 242 | |
+| M15.5 | `docs/aoe4-build-order*.md`, `ARCHITECTURE.md`, `data/aoe4-build-order/README.md` and `docs/api/openapi.json` describe the changes; unit tests cover the cost-key guard and the recorded patch; Playwright covers the patch shown on results and the older-patch notice | code | SGS-239, 240, 241, 242 | |
 | M15.6 | Owner checks the changes on the PR previews and then production | evidence | | |
 
 ### Delivery sequence
