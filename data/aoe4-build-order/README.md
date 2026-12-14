@@ -5,7 +5,7 @@ none.
 
 | file | contents |
 |---|---|
-| `aoe4world/english.json` | English entries from [aoe4world/data](https://github.com/aoe4world/data), verbatim, plus `source` |
+| `aoe4world/english.json` | English entries from [aoe4world/data](https://github.com/aoe4world/data), verbatim, plus `source`; on patch `17.1.12388`, `aoe4world/data` commit `4152ba70`. The refresh to this patch changes no result the prebuilt builds produce |
 | `rules/base.json` | civ-agnostic hand-entered values: gather nodes, builder scaling, max population, task-switch walk |
 | `rules/english.json` | English hand-entered values: starting state, supply, overlay effects, upgrade targets |
 | `refresh-snapshot.mjs` | rewrites `aoe4world/english.json`, or exits 1 and writes nothing when an English entry has a cost key outside the allowed list; not imported by the app |
@@ -48,6 +48,10 @@ on manual dispatch. Exit codes:
 5. Run `npm test`. The data test fails on a cost key outside `SNAPSHOT_COST_KEYS`. The drift guard fails if an English technology uses an effect property that is
    neither supported nor ignored; classify it in `lib/aoe4-build-order/effects.ts` before committing.
    The reference tests fail if a rules file names an id the new snapshot no longer has.
+   Each refresh also updates the patch and commit in the `aoe4world/english.json` row of the table above,
+   the exact `source.patch` and `source.commit` pins in `lib/aoe4-build-order/data.acceptance.test.ts`, and
+   the change list and its preconditions in `lib/aoe4-build-order/snapshot-change.test.ts`, which the refresh
+   replaces with its own changes to fields a reader consumes.
 
 ## Prebuilt builds
 

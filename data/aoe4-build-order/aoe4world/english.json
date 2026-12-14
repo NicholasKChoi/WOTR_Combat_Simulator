@@ -1,11 +1,11 @@
 {
   "source": {
     "repo": "aoe4world/data",
-    "commit": "e89f01e598998bf76bdddfbf2afce1659fee00cf",
-    "committedAt": "2026-10-28T23:06:27Z",
-    "fetchedAt": "2026-10-30T21:43:11.012Z",
-    "patch": "17.0.12182",
-    "patchSource": "https://www.ageofempires.com/news/age-of-empires-iv-update-17-0/"
+    "commit": "4152ba70724e8561c919032e6f0d3c5fbbd26c59",
+    "committedAt": "2026-12-07T20:58:04Z",
+    "fetchedAt": "2026-12-14T20:48:59.678Z",
+    "patch": "17.1.12388",
+    "patchSource": "https://www.ageofempires.com/news/age-of-empires-iv-17-1-12388/"
   },
   "units": [
     {
@@ -592,7 +592,21 @@
       },
       "movement": {
         "speed": 1.125
-      }
+      },
+      "productionVariations": [
+        {
+          "venue": "council-hall",
+          "costs": {
+            "food": 72,
+            "wood": 0,
+            "gold": 36,
+            "stone": 0,
+            "time": 22.5,
+            "popcap": 1,
+            "total": 108
+          }
+        }
+      ]
     },
     {
       "id": "crossbowman-4",
@@ -696,7 +710,21 @@
       },
       "movement": {
         "speed": 1.125
-      }
+      },
+      "productionVariations": [
+        {
+          "venue": "council-hall",
+          "costs": {
+            "food": 72,
+            "wood": 0,
+            "gold": 36,
+            "stone": 0,
+            "time": 22.5,
+            "popcap": 1,
+            "total": 108
+          }
+        }
+      ]
     },
     {
       "id": "demolition-ship-2",
@@ -750,7 +778,7 @@
           "speed": 0.125,
           "range": {
             "min": 0,
-            "max": 2
+            "max": 1
           },
           "modifiers": [
             {
@@ -1055,7 +1083,21 @@
       },
       "movement": {
         "speed": 1.125
-      }
+      },
+      "productionVariations": [
+        {
+          "venue": "council-hall",
+          "costs": {
+            "food": 108,
+            "wood": 0,
+            "gold": 108,
+            "stone": 0,
+            "time": 35,
+            "popcap": 1,
+            "total": 216
+          }
+        }
+      ]
     },
     {
       "id": "horseman-2",
@@ -2121,13 +2163,13 @@
         {
           "venue": "council-hall",
           "costs": {
-            "food": 38,
-            "wood": 47.5,
+            "food": 36,
+            "wood": 45,
             "gold": 0,
             "stone": 0,
             "time": 15,
             "popcap": 1,
-            "total": 85.5
+            "total": 81
           }
         }
       ]
@@ -2254,13 +2296,13 @@
         {
           "venue": "council-hall",
           "costs": {
-            "food": 38,
-            "wood": 47.5,
+            "food": 36,
+            "wood": 45,
             "gold": 0,
             "stone": 0,
             "time": 15,
             "popcap": 1,
-            "total": 85.5
+            "total": 81
           }
         }
       ]
@@ -2387,13 +2429,13 @@
         {
           "venue": "council-hall",
           "costs": {
-            "food": 38,
-            "wood": 47.5,
+            "food": 36,
+            "wood": 45,
             "gold": 0,
             "stone": 0,
             "time": 15,
             "popcap": 1,
-            "total": 85.5
+            "total": 81
           }
         }
       ]
@@ -3158,10 +3200,8 @@
       "classes": [
         "annihilation_condition",
         "carrier",
-        "find_non_siege_land_military",
         "formational",
         "human",
-        "land_military",
         "military",
         "monk",
         "normal",
@@ -4898,7 +4938,7 @@
       "civs": [
         "en"
       ],
-      "description": "Produces ranged infantry units.",
+      "description": "Produces ranged units.",
       "classes": [
         "archery_range",
         "building",
@@ -5322,7 +5362,7 @@
       "civs": [
         "en"
       ],
-      "description": "Acts as an Archery Range with all units and technologies. Works +100% faster.\nLongbowmen produced from this landmark are -5% cheaper.",
+      "description": "Acts as an Archery Range with all units and technologies. Works +100% faster.\nUnits produced from this landmark are -10% cheaper.",
       "classes": [
         "age1_landmark2",
         "audio_production_landmark",
@@ -6284,7 +6324,7 @@
       "civs": [
         "en"
       ],
-      "description": "Produces cavalry military units.",
+      "description": "Produces melee cavalry units.",
       "classes": [
         "building",
         "military_only_production",
@@ -7122,7 +7162,7 @@
       "civs": [
         "en"
       ],
-      "description": "Increases the health of all military ships by +20% and ranged armor by +1.",
+      "description": "Increases military ship health by +20% and ranged armor by +1.",
       "classes": [
         "abbasid_ha_01_upgrade",
         "abbasid_upgrade",
@@ -7283,6 +7323,7 @@
         "military_upgrade",
         "ottoman_upgrade",
         "scar_feudal_age_upgrade",
+        "scar_rogue_exclude",
         "scots_upgrade",
         "sultanate_ha_tug_upgrade",
         "sultinate_upgrade",
@@ -10817,7 +10858,7 @@
       "civs": [
         "en"
       ],
-      "description": "Increases the health of all military ships by +20% and ranged armor by +1.",
+      "description": "Increases military ship health by +20% and ranged armor by +1.",
       "classes": [
         "abbasid_ha_01_upgrade",
         "abbasid_upgrade",
