@@ -25,4 +25,20 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q173
+next: Q174
+
+## Q173: SGS-240 suite BLOCKER on pre-existing builds.test.ts skips: treat as non-blocking?
+kind: decision
+blocks: SGS-240 (Refresh the English snapshot to patch 17.1.12388)
+options: A) Non-blocking: rerun suite and open the PR | B) Blocking: file a chore to make those tests run for every build first
+recommendation: A: identical skips passed three earlier suites; this change touches no engine or test predicate
+research: reports/batch-SGS-240-SGS-240-suite-2.md
+priority: high
+thread: 1582140078095081646
+
+SGS-240 (refresh AoE4 snapshot to 17.1) is approved and tested, but its suite returned BLOCKER.
+- 6 tests in lib/aoe4-build-order/builds.test.ts skip via it.runIf on a per-build data predicate (CHECKS table). Pre-existing, not on SGS-240's diff.
+- Suite reports for SGS-237, 238 and 239 called the same skips non-blocking and passed.
+- Report: reports/batch-SGS-240-SGS-240-suite-2.md
+
+### Answer

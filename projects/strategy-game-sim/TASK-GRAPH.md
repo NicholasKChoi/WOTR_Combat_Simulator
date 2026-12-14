@@ -124,6 +124,6 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SGS-238 | Poll the key-only member series reads | none | none | | low | | | sgs-238-poll-key-only-member-series-reads | 64b6c8cc9313d86b8556a92c197c0ea040f1d518 | integrated | | 245 | tickets/SGS-238-poll-key-only-member-series-reads.md |
 | SGS-239 | Refuse an unknown snapshot cost key in the refresh script and the data test | M15 | M15.2,M15.5 | | standard | | | sgs-239-snapshot-cost-key-guard | 909c50554636029009cb8e28f0ec2c3b643d8b2a | integrated | 1 | 246 | tickets/SGS-239-snapshot-cost-key-guard.md |
 | SGS-241 | Record the game patch on saved builds, named builds and sets; OpenAPI 2.9.0 | M15 | M15.3,M15.4,M15.5 | | high | SGS-240 | | | | spec_ready | | | tickets/SGS-241-record-data-patch.md |
-| SGS-240 | Refresh the English snapshot to patch 17.1.12388 | M15 | M15.1,M15.5 | | high | SGS-239 | | | | ready | | | tickets/SGS-240-snapshot-refresh-17-1.md |
+| SGS-240 | Refresh the English snapshot to patch 17.1.12388 | M15 | M15.1,M15.5 | | high | SGS-239 | | sgs-240-snapshot-refresh-17-1 | d738c9853c9e33e684399b314bdfc30c6e6cdeb3 | blocked | | | tickets/SGS-240-snapshot-refresh-17-1.md |
 | SGS-242 | Show the data patch on results and flag a save from another patch | M15 | M15.3,M15.4,M15.5 | | standard | SGS-241 | | | | spec_ready | | | tickets/SGS-242-data-patch-line-and-notice.md |
 | SGS-243 | Raise the AoE4 build step limit from 200 to 1000 | none | none | | high | SGS-239,SGS-241,SGS-242 | | | | spec_ready | | | tickets/SGS-243-raise-build-step-limit-to-1000.md |
