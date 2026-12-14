@@ -127,3 +127,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SGS-240 | Refresh the English snapshot to patch 17.1.12388 | M15 | M15.1,M15.5 | | high | SGS-239 | | sgs-240-snapshot-refresh-17-1 | d738c9853c9e33e684399b314bdfc30c6e6cdeb3 | tested | | | tickets/SGS-240-snapshot-refresh-17-1.md |
 | SGS-242 | Show the data patch on results and flag a save from another patch | M15 | M15.3,M15.4,M15.5 | | standard | SGS-241 | | | | spec_ready | | | tickets/SGS-242-data-patch-line-and-notice.md |
 | SGS-243 | Raise the AoE4 build step limit from 200 to 1000 | none | none | | high | SGS-239,SGS-241,SGS-242 | | | | spec_ready | | | tickets/SGS-243-raise-build-step-limit-to-1000.md |
+| SGS-244 | Delete the conditional prebuilt-build tests | none | none | | low | | | sgs-244-delete-conditional-builds-tests | 954d7f4aa9cceba6fa39b5fa68a9664fe7b810bb | needs_review | | | tickets/SGS-244-delete-conditional-prebuilt-build-tests.md |
