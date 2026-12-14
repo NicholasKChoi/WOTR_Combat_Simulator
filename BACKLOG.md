@@ -20,9 +20,6 @@ pull from here; triage moves an item into a milestone or deletes it.
   play (e.g. age-up and unit-out times from pro-game replays or published builds). Wider than the existing
   provisional-gather-rates item above, which it would absorb. Recommended: milestone, priority high. (discovery
   milestone 2026-11-13, discovery/milestone-20261113-1.md)
-- (milestone) **AoE4: show and track the game patch on every result and saved build.** The game patches about monthly (17.0 on
-  2026-10-22) while the snapshot (17.0.12182) is refreshed by hand, so old saved builds silently change meaning. Signal that new data exists (owner Q166, 2026-12-08): the scheduled `AoE4 data freshness` workflow now fails on main (CI run 47934052067; upstream 17.1.12388 vs snapshot 17.0.12182; 14 changed entries: units crossbowman-3/-4, demolition-ship-2, handcannoneer-4, longbowman-2 to -4, monk-3; buildings archery-range-2, council-hall-1, stable-2; technologies armored-hull-3, arrowslits-2, shipwrights-4). The changes are not a chore: longbowman-2 goes from 40 food + 50 wood, 15 s to 105 oliveoil, 75 s (new cost key, likely Raiders of the North DLC) and monk-3 gains an oliveoil key; the owner expects the same for other civs. Complexities to solve: a new resource key through the cost model and build bars, effects.ts drift guard, builds.test.ts floors, README timings, saved builds changing meaning. Details: reports/chore-aoe4-data-refresh-ticket-1.md.
-  Recommended: milestone (small), priority medium. (discovery milestone 2026-11-13, discovery/milestone-20261113-1.md)
 - **AoE4: optional spread of outcomes (several runs with a seed).** (milestone) Defer until the accuracy item above shows where
   the model is off. Recommended: milestone (defer), priority low. (discovery milestone 2026-11-13, discovery/milestone-20261113-1.md)
 
