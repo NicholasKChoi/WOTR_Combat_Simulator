@@ -19,7 +19,7 @@ import {
     nodeRefIssue,
     resolveSimInputs,
 } from './schema'
-import { ENGLISH } from './test-helpers'
+import { ENGLISH, editGameData } from './test-helpers'
 
 const catalog = buildOrderCatalog(ENGLISH)
 
@@ -1058,6 +1058,12 @@ describe('buildOrderCatalog', () => {
         expect(catalog.startVillagerProducers).toEqual([TC])
         expect(catalog.defaultStart).toStrictEqual({ villagers: { sheep: 6 }, rally: 'sheep' })
         expect(checkBuildOrder(order([], catalog.defaultStart), catalog).ok).toBe(true)
+    })
+
+    it('takes dataPatch from the data source patch', () => {
+        expect(catalog.dataPatch).toBe(ENGLISH.source.patch)
+        const repatched = editGameData((parts) => void (parts.snapshot.source.patch = '99.0.1'))
+        expect(buildOrderCatalog(repatched).dataPatch).toBe('99.0.1')
     })
 
     it('lists the English landmarks sorted', () => {

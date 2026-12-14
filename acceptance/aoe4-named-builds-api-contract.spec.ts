@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test'
 import { NAMED_BUILDS_PATH, namedBuildUrl, patchNamedBuild, postNamedBuild, putNamedBuild, uniqueClient } from './helpers'
 import { examples, expectBody, expectInvalid, expectValid, keys, referencedSchemaNames, schemas, spec } from './openapi-schemas'
 import { NAMED_BUILD_ID_PATTERN } from '../lib/aoe4-build-order/named-builds'
+import snapshot from '../data/aoe4-build-order/aoe4world/english.json'
 
 const WARM_UP_TIMEOUT_MS = 60_000
 
@@ -26,8 +27,8 @@ test.beforeAll(async ({ request }) => {
 })
 
 test.describe('spec structure', () => {
-  test('is version 2.8.0, has both named-builds paths, and every operationId is non-empty and unique', () => {
-    expect(spec.info.version).toBe('2.8.0')
+  test('is version 2.9.0, has both named-builds paths, and every operationId is non-empty and unique', () => {
+    expect(spec.info.version).toBe('2.9.0')
     expect(spec.paths).toHaveProperty([NAMED_BUILDS_PATH])
     expect(spec.paths).toHaveProperty([BY_ID])
     const ids = Object.values<any>(spec.paths).flatMap((path) => Object.values<any>(path).map((operation) => operation.operationId).filter((id) => id !== undefined))
@@ -117,11 +118,12 @@ test.describe.serial('real responses against the schemas', () => {
     expectInvalid('CreateNamedBuildResponse', { ...created, extra: 1 })
   })
 
-  test('a real GET validates as NamedBuild and not with an added property', async ({ request }) => {
+  test('a real GET validates as NamedBuild with the game patch, and not with an added property', async ({ request }) => {
     const response = await request.get(namedBuildUrl(created.id), { timeout: 10_000 })
     expect(response.status(), await response.text()).toBe(200)
     const named = await response.json()
     expectValid('NamedBuild', named)
+    expect(named.dataPatch).toBe(snapshot.source.patch)
     expectInvalid('NamedBuild', { ...named, extra: 1 })
   })
 

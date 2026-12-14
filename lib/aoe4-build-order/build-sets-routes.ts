@@ -42,21 +42,21 @@ const BUILD_SET: EditableKind<StoredBuildSet> = {
   },
 };
 
-/** Handles POST /build-sets: validates the body, makes a new id and edit secret, takes a rate-limit slot, then stores revision 1 (Build sets routes). */
+/** Handles POST /build-sets: validates the body, makes a new id and edit secret, takes a rate-limit slot, then stores revision 1 stamped with deps.dataPatch (Build sets routes). */
 export async function createBuildSetReply(
   req: { method: string | undefined; body: unknown; clientKey: string },
-  deps: { store: StoreGetter; nowMs: number; random?: RandomBytes },
+  deps: { store: StoreGetter; dataPatch: string; nowMs: number; random?: RandomBytes },
 ): Promise<RouteReply<CreateBuildSetResponse | BuildsError | SimulateError>> {
   if (req.method !== 'POST') return methodNotAllowed(req.method, ['POST']);
   const checked = checkBuildSetRequest(req.body);
   if (!checked.ok) return { status: checked.status, body: checked.error };
-  return createEditable(BUILD_SET, { version: BUILD_SET_VERSION, ...checked.record }, req, deps);
+  return createEditable(BUILD_SET, { version: BUILD_SET_VERSION, ...checked.record, dataPatch: deps.dataPatch }, req, deps);
 }
 
-/** Handles GET and PUT of /build-sets/{id}, and DELETE outside production; a PUT replaces the whole name and member list (Build sets routes). */
+/** Handles GET and PUT of /build-sets/{id}, and DELETE outside production; a PUT replaces the whole name and member list and stamps deps.dataPatch (Build sets routes). */
 export async function buildSetReply(
   req: { method: string | undefined; id: unknown; body: unknown; authorization: string | undefined; ifMatch: string | undefined; clientKey: string },
-  deps: { store: StoreGetter; env: string | null; nowMs: number },
+  deps: { store: StoreGetter; dataPatch: string; env: string | null; nowMs: number },
 ): Promise<RouteReply<BuildSet | UpdateBuildSetResponse | BuildsError | SimulateError>> {
   const disallowed = disallowedMethod(req.method, ['GET', 'PUT'], deps.env);
   if (disallowed) return disallowed;
@@ -67,5 +67,5 @@ export async function buildSetReply(
   if (!credentials.ok) return credentials.reply;
   const checked = checkBuildSetRequest(req.body);
   if (!checked.ok) return { status: checked.status, body: checked.error };
-  return writeNextRevision(BUILD_SET, { id: req.id, secret: credentials.secret, revision: credentials.revision, clientKey: req.clientKey }, deps, () => checked.record);
+  return writeNextRevision(BUILD_SET, { id: req.id, secret: credentials.secret, revision: credentials.revision, clientKey: req.clientKey }, deps, () => ({ ...checked.record, dataPatch: deps.dataPatch }));
 }

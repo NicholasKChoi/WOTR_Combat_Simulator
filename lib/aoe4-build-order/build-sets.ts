@@ -12,7 +12,7 @@ import {
   type RandomBytes,
   type UpdateNamedBuildResponse,
 } from './named-builds';
-import { SAVED_NAME_MAX_CHARS } from './saved-builds';
+import { SAVED_NAME_MAX_CHARS, storedDataPatchSchema } from './saved-builds';
 
 /** The format version stored in every build set. */
 export const BUILD_SET_VERSION = 1;
@@ -39,7 +39,10 @@ export const buildSetRequestSchema = z.strictObject({
     .refine((members) => new Set(members).size === members.length, { error: 'must not list a build twice' }),
 });
 
-/** Schema of a build set as stored: the request fields plus its version, revision, timestamps and secret hash. */
+/**
+ * Schema of a build set as stored: the request fields plus its version, revision, timestamps, secret hash and the game
+ * patch of its last create or update, absent on sets stored before the server stamped it.
+ */
 export const storedBuildSetSchema = z.object({
   version: z.literal(BUILD_SET_VERSION),
   ...buildSetRequestSchema.shape,
@@ -47,6 +50,7 @@ export const storedBuildSetSchema = z.object({
   createdAt: storedNamedBuildSchema.shape.createdAt,
   updatedAt: storedNamedBuildSchema.shape.updatedAt,
   secretHash: storedNamedBuildSchema.shape.secretHash,
+  dataPatch: storedDataPatchSchema,
 });
 
 /** The body of a set create or update (Build sets routes). */

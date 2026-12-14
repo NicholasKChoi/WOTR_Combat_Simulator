@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
+import englishSnapshot from '../../data/aoe4-build-order/aoe4world/english.json'
+import openapi from '../../docs/api/openapi.json'
 import { MAX_REPORTED_ISSUES } from './api'
 import { listBuilds } from './builds'
 import type { BuildOrder } from './model'
+import { storedBuildSetSchema } from './build-sets'
+import { storedNamedBuildSchema } from './named-builds'
 import { formatBuildOrderText } from './parse-text'
 import {
+    DATA_PATCH_MAX_CHARS,
     SAVED_BUILD_ID_PATTERN,
     SAVED_BUILD_MAX_BYTES,
     SAVED_NAME_MAX_CHARS,
@@ -163,7 +168,7 @@ describe('checkSaveBuildRequest', () => {
     it('rejects a record over the byte cap by UTF-8 bytes, not characters', () => {
         const source = '€'.repeat(30_000)
         const result = failure(withOrder({ source }))
-        const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, buildOrder: { ...firstBuild, source }, durationSeconds: 600 })).length
+        const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, buildOrder: { ...firstBuild, source }, durationSeconds: 600, dataPatch: catalog.dataPatch })).length
         expect(bytes).toBeGreaterThan(SAVED_BUILD_MAX_BYTES)
         expect(source.length).toBeLessThan(SAVED_BUILD_MAX_BYTES)
         expect(result).toStrictEqual({ ok: false, status: 413, error: { error: `saved build: ${bytes} bytes, more than 65536` } })
@@ -176,6 +181,24 @@ describe('checkSaveBuildRequest', () => {
         expect(result.record.version).toBe(1)
         expect(result.record.durationSeconds).toBe(durationSeconds)
         expect(result.json).toBe(JSON.stringify(result.record))
+    })
+
+    it('stamps the catalog patch as the last key of the record json, ignoring a dataPatch in the body', () => {
+        expect(catalog.dataPatch).not.toBe('0.0.1')
+        const result = checkSaveBuildRequest({ ...withOrder({}), dataPatch: '0.0.1' }, catalog)
+        if (!result.ok) throw new Error('expected ok')
+        expect(result.record.dataPatch).toBe(catalog.dataPatch)
+        expect(Object.keys(JSON.parse(result.json)).at(-1)).toBe('dataPatch')
+    })
+
+    it('gives one build the same id on one catalog patch and different ids on two', async () => {
+        const idOn = async (dataPatch: string) => {
+            const result = checkSaveBuildRequest(withOrder({}), { ...catalog, dataPatch })
+            if (!result.ok) throw new Error('expected ok')
+            return savedBuildId(result.record)
+        }
+        expect(await idOn('17.0.12182')).toBe(await idOn('17.0.12182'))
+        expect(await idOn('17.0.12182')).not.toBe(await idOn('17.1.12388'))
     })
 
     describe('issue order', () => {
@@ -243,4 +266,75 @@ describe('checkSaveBuildRequest', () => {
             expect(checkSaveBuildRequest(withOrder({}), catalog).ok).toBe(true)
         })
     })
+})
+
+// A data refresh to another patch fails these until the examples are derived again.
+describe('the OpenAPI saved-build examples', () => {
+    const paths = openapi.paths as Record<string, any>
+    const save = paths['/api/aoe4-build-order/builds'].post
+    const exampleValue = (operation: any, status: string, name: string) => operation.responses[status].content['application/json'].examples[name].value
+
+    function examplePatches(node: unknown, where: string, inExample: boolean): [string, unknown][] {
+        if (typeof node !== 'object' || node === null) return []
+        return Object.entries(node).flatMap(([key, value]) => {
+            const at = `${where}/${key}`
+            if (inExample && key === 'dataPatch') return [[at, value] as [string, unknown]]
+            return examplePatches(value, at, inExample || key === 'examples')
+        })
+    }
+
+    it('give every example dataPatch the snapshot patch', () => {
+        const found = examplePatches(paths, '', false)
+        expect(found.length).toBeGreaterThan(0)
+        expect(found.filter(([, dataPatch]) => dataPatch !== englishSnapshot.source.patch)).toStrictEqual([])
+    })
+
+    it('give the saved example, and the created and exists examples, the id savedBuildId derives from the saved record', async () => {
+        const { id, ...record } = exampleValue(paths['/api/aoe4-build-order/builds/{id}'].get, '200', 'saved')
+        const derived = await savedBuildId(record)
+        expect(id).toBe(derived)
+        for (const [status, name] of [['201', 'created'], ['200', 'exists']]) {
+            expect(exampleValue(save, status, name), name).toStrictEqual({ id: derived, path: savedBuildPath(derived) })
+        }
+    })
+
+    it('give the 413 examples the byte count of the request example order with a 30000 three-byte source', () => {
+        const order = save.requestBody.content['application/json'].examples.buildOrder.value.buildOrder
+        const checked = checkSaveBuildRequest({ buildOrder: { ...order, source: '€'.repeat(30_000) }, durationSeconds: 300 }, catalog)
+        if (checked.ok) throw new Error('expected a 413')
+        const recordTooLarge = [save, paths['/api/aoe4-build-order/named-builds'].post, paths['/api/aoe4-build-order/named-builds/{id}'].put].map((operation) => exampleValue(operation, '413', 'recordTooLarge'))
+        expect(recordTooLarge).toStrictEqual([checked.error, checked.error, checked.error])
+    })
+})
+
+describe('stored dataPatch', () => {
+    const at = '2026-12-01T18:00:00.000Z'
+    const editable = { revision: 1, createdAt: at, updatedAt: at, secretHash: 'h'.repeat(43) }
+    const saved = { version: 1, buildOrder: firstBuild, durationSeconds: 600 }
+    const schemas = [
+        ['a saved build', savedBuildSchema, saved],
+        ['a named build', storedNamedBuildSchema, { ...saved, ...editable }],
+        ['a build set', storedBuildSetSchema, { version: 1, name: 'Set', members: ['AbCdEfGhIjKlMnOpQrStUv'], ...editable }],
+    ] as const
+
+    it.each(schemas)('%s parses with no dataPatch key when it has none', (_label, schema, record) => {
+        const parsed = schema.safeParse(record)
+        expect(parsed.success).toBe(true)
+        expect(Object.keys(parsed.data ?? {})).not.toContain('dataPatch')
+    })
+
+    it.each(schemas.flatMap(([label, schema, record]) => ['17.0.12182', 'x'.repeat(DATA_PATCH_MAX_CHARS)].map((dataPatch) => [label, dataPatch, schema, record] as const)))(
+        '%s keeps the stored dataPatch %s',
+        (_label, dataPatch, schema, record) => {
+            expect(schema.safeParse({ ...record, dataPatch }).data?.dataPatch).toBe(dataPatch)
+        },
+    )
+
+    it.each(schemas.flatMap(([label, schema, record]) => ['', 'x'.repeat(DATA_PATCH_MAX_CHARS + 1), 17].map((dataPatch) => [label, dataPatch, schema, record] as const)))(
+        '%s fails to parse with the stored dataPatch %j',
+        (_label, dataPatch, schema, record) => {
+            expect(schema.safeParse(record).success).toBe(true)
+            expect(schema.safeParse({ ...record, dataPatch }).success).toBe(false)
+        },
+    )
 })

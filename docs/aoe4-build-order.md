@@ -136,8 +136,11 @@ through those maps, so a user id such as `__proto__` finds nothing.
 `wheelbarrow`, `veteran-longbowmen`), never display names. The engine resolves a `baseId` to the
 civilization's entry for the current age or tier.
 
-**Patch policy.** The data reflects the current game only. There is no per-patch support: refreshing the
-snapshot replaces it and records the new commit and patch. Effects the snapshot states only in description
+**Patch policy.** The data reflects the current game only. Refreshing the snapshot replaces it and records
+the new commit and patch. Simulation always uses the current data; there are no older snapshots to run a
+build on. Saved builds, named builds and build sets record the patch of the data they were saved on
+(`dataPatch`, from the snapshot's `source.patch`), so a record can tell which patch it was made on; records
+saved before this was recorded have none. Effects the snapshot states only in description
 text are listed in `data/aoe4-build-order/README.md` under Known data gaps.
 
 ## Model rules

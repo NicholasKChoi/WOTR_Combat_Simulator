@@ -24,8 +24,8 @@ test.beforeAll(async ({ request }) => {
 })
 
 test.describe('spec structure', () => {
-  test('is version 2.8.0 and documents exactly the route files', () => {
-    expect(spec.info.version).toBe('2.8.0')
+  test('is version 2.9.0 and documents exactly the route files', () => {
+    expect(spec.info.version).toBe('2.9.0')
     expect(keys(spec.paths)).toEqual(routeFilePaths())
     expect([save.operationId, getOperation.operationId, deleteOperation.operationId]).toEqual(['saveBuild', 'getSavedBuild', 'deleteSavedBuild'])
   })
@@ -55,9 +55,12 @@ test.describe('spec structure', () => {
     }
   })
 
-  test('SavedBuild is open and requires every property; SavedBuildWithId composes it with a required id and is closed', () => {
+  test('SavedBuild is open and requires every property but the optional dataPatch; SavedBuildWithId composes it with a required id and is closed', () => {
     expect(schemas.SavedBuild).not.toHaveProperty('additionalProperties')
-    expect([...schemas.SavedBuild.required].sort()).toEqual(keys(schemas.SavedBuild.properties))
+    expect(keys(schemas.SavedBuild.properties)).toContain('dataPatch')
+    expect([...schemas.SavedBuild.required].sort()).toEqual(keys(schemas.SavedBuild.properties).filter((key) => key !== 'dataPatch'))
+    expect(schemas.SavedBuild.properties.dataPatch).toEqual({ type: 'string', minLength: 1, maxLength: 32, description: expect.stringMatching(/\S/) })
+    expect(keys(schemas.SaveBuildRequest.properties)).not.toContain('dataPatch')
     expect(schemas.SavedBuildWithId.allOf).toEqual([
       { $ref: '#/components/schemas/SavedBuild' },
       { properties: { id: expect.objectContaining({ type: 'string', pattern: SAVED_BUILD_ID_PATTERN.source }) }, required: ['id'] },

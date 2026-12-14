@@ -184,6 +184,13 @@ describe('saveBuildReply, stored result', () => {
         expect(await store.getBuild(id)).toStrictEqual(checked.record)
     })
 
+    it("stores the catalog's patch on the record", async () => {
+        const store = createMemoryBuildStore()
+        const { id } = await savedRecord(store)
+        expect(catalog.dataPatch).toBe(ENGLISH.source.patch)
+        expect(await store.getBuild(id)).toMatchObject({ dataPatch: ENGLISH.source.patch })
+    })
+
     it('answers 200 with the same body for a repeat save, keeps the stored value and spends a slot', async () => {
         const store = createMemoryBuildStore()
         const first = await savedRecord(store)
@@ -282,6 +289,16 @@ describe('savedBuildReply, GET', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => {})
         expect(await read(failClosedGetter(), 'GET', ID, null)).toStrictEqual(STORAGE_DOWN)
         expect(error).toHaveBeenCalledExactlyOnceWith('builds: storage failed', new Error('VERCEL is set but VERCEL_ENV is not'))
+    })
+
+    it.each([
+        ['an older patch', { dataPatch: '17.0.12182' }],
+        ['no patch, as saved before records carried one', {}],
+    ])('returns exactly the fields and the id of a version 1 record with %s', async (_label, patch) => {
+        const store = createMemoryBuildStore()
+        const record = { version: 1, ...VALID, ...patch }
+        await store.putBuild(ID, JSON.stringify(record))
+        expect((await read(store, 'GET', ID)).body).toStrictEqual({ ...record, id: ID })
     })
 
     it('answers 200 with the stored record plus its id and the immutable cache header', async () => {

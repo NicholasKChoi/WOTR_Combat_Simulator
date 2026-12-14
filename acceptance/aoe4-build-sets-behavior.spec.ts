@@ -4,6 +4,7 @@ import { expect } from '@playwright/test'
 import { buildSetUrl, gatedTest, postBuildSet, postNamedBuild, putBuildSet, saveBody } from './helpers'
 import { editSecretHash } from '../lib/aoe4-build-order/named-builds'
 import { SAVE_RATE_LIMIT } from '../lib/aoe4-build-order/save-rate-limit'
+import snapshot from '../data/aoe4-build-order/aoe4world/english.json'
 
 const test = gatedTest('build-sets-behavior')
 
@@ -97,13 +98,13 @@ test.describe('POST', () => {
 })
 
 test.describe('GET', () => {
-  test('returns the stored fields and id with no secret hash, and an unknown or malformed id is the same 404', async ({ request }) => {
+  test('returns the stored fields, game patch and id with no secret hash, and an unknown or malformed id is the same 404', async ({ request }) => {
     const created = await createSet(request, { name: 'Readable', members: [A, B] })
     const response = await request.get(buildSetUrl(created.id), { timeout: 10_000 })
     expect(response.status()).toBe(200)
     const body = await response.json()
-    expect(Object.keys(body).sort()).toEqual(['createdAt', 'id', 'members', 'name', 'revision', 'updatedAt', 'version'])
-    expect(body).toMatchObject({ id: created.id, name: 'Readable', members: [A, B], revision: 1 })
+    expect(Object.keys(body).sort()).toEqual(['createdAt', 'dataPatch', 'id', 'members', 'name', 'revision', 'updatedAt', 'version'])
+    expect(body).toMatchObject({ id: created.id, name: 'Readable', members: [A, B], revision: 1, dataPatch: snapshot.source.patch })
     expect(await response.text()).not.toContain('secretHash')
 
     const unknown = await request.get(buildSetUrl(UNUSED), { timeout: 10_000 })

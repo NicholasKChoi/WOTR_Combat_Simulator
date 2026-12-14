@@ -446,7 +446,7 @@ documents it:
 | 503 | storage is unavailable | try again later |
 
 The link to print is the deployment's origin plus `path` (`<origin><path>`). `path` is relative, so the script
-adds the origin it posted to. The same content always returns the same link.
+adds the origin it posted to. The same content saved on the same game data patch returns the same link.
 
 ```bash
 curl -sS -X POST http://localhost:3000/api/aoe4-build-order/builds \

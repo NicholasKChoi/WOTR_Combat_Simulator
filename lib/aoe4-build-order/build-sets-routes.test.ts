@@ -22,6 +22,8 @@ const C = 'Cc3_k9-QaB0Nm3_k9-QaB0'
 const UNKNOWN = 'Zz9_k9-QaB0Nm3_k9-QaB0'
 const OTHER_SECRET = 'o'.repeat(43)
 const SET = { name: 'FC vs feudal rush', members: [A, B] }
+const DATA_PATCH = '17.1.12388'
+const OLDER_PATCH = '17.0.12182'
 const NAMED_BODY = { buildOrder: listBuilds()[0], durationSeconds: 600 }
 
 const STORAGE_DOWN = { status: 503, body: { error: 'storage is unavailable; try again later' } }
@@ -49,7 +51,7 @@ type Source = BuildStore | (() => Promise<BuildStore>)
 const getter = (source: Source) => (typeof source === 'function' ? source : getterFor(source))
 
 function postSet(source: Source, body: unknown = SET, options: { method?: string; random?: RandomBytes; nowMs?: number } = {}) {
-    return createBuildSetReply({ method: options.method ?? 'POST', body, clientKey: CLIENT }, { store: getter(source), nowMs: options.nowMs ?? NOW, random: options.random })
+    return createBuildSetReply({ method: options.method ?? 'POST', body, clientKey: CLIENT }, { store: getter(source), dataPatch: DATA_PATCH, nowMs: options.nowMs ?? NOW, random: options.random })
 }
 
 interface SetRequest {
@@ -64,7 +66,7 @@ interface SetRequest {
 function onSet(source: Source, id: unknown, request: SetRequest = {}) {
     return buildSetReply(
         { method: request.method ?? 'GET', id, body: request.body, authorization: request.authorization, ifMatch: request.ifMatch, clientKey: CLIENT },
-        { store: getter(source), env: request.env === undefined ? ENV : request.env, nowMs: request.nowMs ?? LATER },
+        { store: getter(source), dataPatch: DATA_PATCH, env: request.env === undefined ? ENV : request.env, nowMs: request.nowMs ?? LATER },
     )
 }
 
@@ -142,7 +144,16 @@ describe('createBuildSetReply', () => {
             body: { id, path: `/apps/aoe4-build-order?s=${id}`, editSecret, revision: 1, updatedAt },
         })
         expect([...backing.builds.keys()]).toStrictEqual([`${ENV}/build-sets/${id}.json`])
-        expect(storedSet(id)).toStrictEqual({ version: 1, name: 'Set', members, revision: 1, createdAt: updatedAt, updatedAt, secretHash: await editSecretHash(editSecret) })
+        expect(storedSet(id)).toStrictEqual({
+            version: 1,
+            name: 'Set',
+            members,
+            dataPatch: DATA_PATCH,
+            revision: 1,
+            createdAt: updatedAt,
+            updatedAt,
+            secretHash: await editSecretHash(editSecret),
+        })
     })
 
     it('stores the name trimmed', async () => {
@@ -397,5 +408,43 @@ describe('buildSetReply, PUT replaced', () => {
         const { store } = backedStore()
         const { id, editSecret } = await stored(store)
         expect(await putSet(withBroken(store, { replaceSet: () => Promise.reject(new Error('swap down')) }), id, editSecret)).toStrictEqual(STORAGE_DOWN)
+    })
+})
+
+describe('build set dataPatch', () => {
+    const STORED_PATCHES = [
+        ['an older patch', OLDER_PATCH],
+        ['no patch', undefined],
+    ] as const
+
+    // A revision 1 set stored at A with the given patch, or none, as a set saved before records carried one.
+    async function storedWithPatch(dataPatch: string | undefined) {
+        const { store, storedSet } = backedStore()
+        const editSecret = newEditSecret()
+        const at = new Date(NOW).toISOString()
+        const record = { version: 1, ...SET, revision: 1, createdAt: at, updatedAt: at, secretHash: await editSecretHash(editSecret), ...(dataPatch === undefined ? {} : { dataPatch }) }
+        await store.createSet(A, JSON.stringify(record))
+        return { store, storedSet, editSecret, record }
+    }
+
+    it.each(STORED_PATCHES)('PUT over a set with %s stores deps.dataPatch and the request name and members', async (_label, dataPatch) => {
+        const { store, storedSet, editSecret, record } = await storedWithPatch(dataPatch)
+        const next = { name: 'Next', members: [C, UNKNOWN] }
+        expect((await putSet(store, A, editSecret, { body: next })).status).toBe(200)
+        expect(storedSet(A)).toStrictEqual({ ...record, ...next, dataPatch: DATA_PATCH, revision: 2, updatedAt: new Date(LATER).toISOString() })
+    })
+
+    it.each(STORED_PATCHES)('GET of a set with %s returns exactly its stored fields but secretHash', async (_label, dataPatch) => {
+        const { store, record } = await storedWithPatch(dataPatch)
+        const { secretHash: _secretHash, ...shown } = record
+        expect((await onSet(store, A)).body).toStrictEqual({ ...shown, id: A })
+    })
+
+    it.each([
+        ['POST', (store: BuildStore) => postSet(store, { ...SET, dataPatch: DATA_PATCH })],
+        ['PUT', (store: BuildStore) => putSet(store, A, OTHER_SECRET, { body: { ...SET, dataPatch: DATA_PATCH } })],
+    ])('answers a %s body carrying dataPatch with 400 naming the unknown field', async (_label, request) => {
+        const message = 'request body: unknown field "dataPatch"'
+        expect(await request(createMemoryBuildStore())).toStrictEqual({ status: 400, body: { error: message, issues: [{ code: 'syntax', message }] } })
     })
 })
