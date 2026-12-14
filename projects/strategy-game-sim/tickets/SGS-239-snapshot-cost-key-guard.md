@@ -62,3 +62,20 @@ none
 - Underspecified: Scope had the exported refresh function never write while criterion 3 asked a test to observe that it wrote nothing, so the write-only-on-exit-0 decision sat in the untested main guard.
 - Changed: the function now owns the write through an injectable output path and validates arguments itself; the main guard only passes argv, prints and sets the exit code. Criteria 3 to 5 now check a temp output path (byte-identical on a hit or bad arguments, holds the snapshot on a clean run).
 - Branch work: none exists yet; nothing to keep.
+
+## Rework 1 - 2026-12-14 (review)
+
+Source: reports/SGS-239-review-6.md; passed tips: none; bounced tip: ffd2b792849f3b9d65bcadf7ae28686ac3e6d50e
+
+### Findings
+
+- docs/aoe4-build-order.md:94-96: sentence says the engine reads only food, wood, gold and stone; simulate.ts and houses.ts also read costs.popcap and costs.time.
+- lib/aoe4-build-order/refresh-snapshot.test.ts:90,91,100,106,107,108,111,123: mutation record gaps and one test whose row fails at a JSON.parse, not an assertion.
+
+### Required fixes
+
+- [ ] docs/aoe4-build-order.md:94 - (text) replace the sentence beginning "The refresh script and the data test reject" with exactly: "The refresh script and the data test reject an entry whose `costs` has a key outside food, wood, gold, stone, total, popcap and time, because the engine pays only food, wood, gold and stone, so a new resource cost would go unpaid; the runtime loader does not check it."
+- [ ] lib/aoe4-build-order/refresh-snapshot.test.ts:91 - record a failing break for each assertion item without a row: `:91` (return the `wrote` line in stdout on the hit path), `:106` (extra stderr line on the clean path), `:107` (count entries before `filterEnglish` in the `wrote` line), `:111` (empty or unfiltered `buildings`), `:123` (change `USAGE` text); each row's failing `file:line` is that assertion.
+- [ ] lib/aoe4-build-order/refresh-snapshot.test.ts:108 - add `expect(readFileSync(out, 'utf8')).not.toBe('previous contents\n')` before the `JSON.parse`, and record it failing when `writeFileSync` is removed from `refreshSnapshot` (before: `'previous contents\n'`; after a clean run: the snapshot JSON).
+- [ ] lib/aoe4-build-order/refresh-snapshot.test.ts:100 - add a claim row for "writes the English entries": break = drop `filterEnglish` in the kind loop; make the non-English fixture entry able to reach `:110` without tripping the guard (move `oliveoil` off it or add a second non-English entry with allowed keys), so `:110` fails (`['b','a']` expected, the unfiltered order received).
+- [ ] lib/aoe4-build-order/refresh-snapshot.test.ts:90 - record a break that fails `:90`, e.g. return `code: 0` on the hit path; the recorded "raw-data guard" break cannot move it because every entry in this test is English.
