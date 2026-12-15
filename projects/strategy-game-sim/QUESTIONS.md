@@ -48,6 +48,7 @@ kind: handoff
 blocks: M15 (AoE4 on patch 17.1, with the game patch shown and tracked o…)
 options: A) Done | B) Not now
 recommendation: A: when checked
+thread: 1582217291939057806
 
 All M15 code criteria are integrated (patch 17.1 snapshot, cost-key guard, patch shown and older-patch notice, docs). Only the owner evidence check M15.6 is left.
 - Check the AoE4 build-order page on the PR previews, then production: patch shown on results, older-patch notice on an old save.
