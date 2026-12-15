@@ -27,3 +27,4 @@ pull from here; triage moves an item into a milestone or deletes it.
 
 
 - (milestone) AoE4: read a build like a guide: per-step worker split (F/W/G/S/builders from the existing `gatherers` samples), an age-up summary (time and villager count), and a two-way step and chart link. Priority: medium. Source: discovery milestone 2026-12-14, standard. Evidence: owner reference file field-macromindgg-english-2tc.md and IdleTC; `gatherers` in docs/aoe4-build-order-format.md:375 is not shown in the step table (docs/aoe4-build-order-ui.md:99-108); hover is row-to-chart only (ui doc:171). Report: discovery/milestone-20261214-1.md
+- (standalone bug) AoE4 build-order page has no way to discover or select build-order sets the user does not own (e.g. a set an agent created); unowned sets are reachable only via a direct link. Add a browse/search surface listing unowned sets and let the user select one from the UI. (owner via session, 2026-12-15)
