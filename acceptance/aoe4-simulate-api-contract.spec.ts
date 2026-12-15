@@ -354,8 +354,8 @@ test.describe('real responses against the schemas', () => {
     expect(body.steps[0]).toMatchObject({ status: 'skipped', armedAt: 0, skippedAt: 30 })
     expect(body.warnings.filter((w: SimWarning) => w.code === 'step-skipped')).toHaveLength(1)
 
-    const { skippedAt, ...withoutSkippedAt } = body.steps[0]
-    expect(skippedAt).toBe(30)
+    const withoutSkippedAt = { ...body.steps[0] }
+    delete withoutSkippedAt.skippedAt
     expectInvalid('SimulationResult', { ...body, steps: [withoutSkippedAt, ...body.steps.slice(1)] })
   })
 

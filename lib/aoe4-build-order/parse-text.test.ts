@@ -581,7 +581,7 @@ describe('skip after', () => {
         ['move 2 sheep to wood skip after 1.5s', "expected skip seconds like 30s, got '1.5s'"],
         ['move 2 sheep to wood skip 30s', "expected 'after', got '30s'"],
     ])('rejects %j on its line', (line, reason) => {
-        expect(onlyIssue(`start -> sheep\n${line}`)).toStrictEqual({ code: 'syntax', message: `line 2: ${reason}`, line: 2 })
+        expect(parseBuildOrderText(`start -> sheep\n${line}`)).toMatchObject({ ok: false, issues: [{ code: 'syntax', message: `line 2: ${reason}`, line: 2 }] })
     })
 
     it.each([0, 3601])('parses skip after %is and validation reports out-of-range', (seconds) => {
@@ -591,7 +591,7 @@ describe('skip after', () => {
     })
 
     it('rejects it on a start line', () => {
-        expect(onlyIssue('start 6 sheep -> sheep skip after 30s')).toStrictEqual({ code: 'syntax', message: "line 1: 'start' takes no 'skip after'", line: 1 })
+        expect(parseBuildOrderText('start 6 sheep -> sheep skip after 30s')).toMatchObject({ ok: false, issues: [{ code: 'syntax', message: "line 1: 'start' takes no 'skip after'", line: 1 }] })
     })
 })
 

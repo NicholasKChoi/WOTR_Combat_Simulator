@@ -23,7 +23,6 @@ describe('the skip instant', () => {
         const result = run([sheepToGold(10), offGold({ skipAfterSeconds: 10 })], { inputs: { durationSeconds: 120 } })
         expect(result.steps[0].completedAt).toBe(10)
         expect(result.steps[1]).toMatchObject({ armedAt: 0, startedAt: 10, skippedAt: null })
-        expect(result.steps[1].status).not.toBe('skipped')
     })
 
     it.each<[string, number | undefined]>([

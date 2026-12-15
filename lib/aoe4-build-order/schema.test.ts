@@ -631,7 +631,8 @@ describe('checkBuildOrder skipAfterSeconds', () => {
             const value = order([{ ...step, skipAfterSeconds }])
             expect(checkBuildOrder(value, catalog)).toStrictEqual({ ok: true, order: value })
         }
-        expect(onlyIssue(order([{ ...step, skipAfterSeconds: 0 }]))).toStrictEqual({ code: 'out-of-range', message: 'steps[0]: skipAfterSeconds: 0 is outside 1..3600', step: 0 })
+        const zero = checkBuildOrder(order([{ ...step, skipAfterSeconds: 0 }]), catalog)
+        expect(zero).toStrictEqual({ ok: false, issues: [{ code: 'out-of-range', message: 'steps[0]: skipAfterSeconds: 0 is outside 1..3600', step: 0 }] })
     })
 
     it.each<[unknown, BuildOrderIssue['code'], string]>([
@@ -640,7 +641,7 @@ describe('checkBuildOrder skipAfterSeconds', () => {
         ['30', 'syntax', 'steps[0]: skipAfterSeconds must be a number'],
         [null, 'syntax', 'steps[0]: skipAfterSeconds must be a number'],
     ])('reports skipAfterSeconds %j as one %s issue on the step', (skipAfterSeconds, code, message) => {
-        expect(onlyIssue(order([{ ...shift, skipAfterSeconds }]))).toStrictEqual({ code, message, step: 0 })
+        expect(checkBuildOrder(order([{ ...shift, skipAfterSeconds }]), catalog)).toStrictEqual({ ok: false, issues: [{ code, message, step: 0 }] })
     })
 })
 
