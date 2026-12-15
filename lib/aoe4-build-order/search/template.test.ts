@@ -140,7 +140,8 @@ describe('parseSearchTemplate', () => {
     })
 
     it('accepts 16 holes', () => {
-        expect(template(holesUsedInIf(16)).holes).toHaveLength(16)
+        const result = parseSearchTemplate(holesUsedInIf(16), ENGLISH)
+        expect(result.ok ? result.template.holes.length : result.issues).toBe(16)
     })
 
     it.each([
