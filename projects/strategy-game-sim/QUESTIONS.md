@@ -25,4 +25,20 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q175
+next: Q176
+
+## Q175: SGS-245 follow-up: refresh script misses cost keys in productionVariations. Fix it?
+kind: decision
+blocks: SGS-245 (Apply the Council Hall unit discount from the snapshot)
+options: A) Fix as a standalone bug: guard covers productionVariations rows, with a test | B) Standalone chore: same fix, filed as a chore | C) Drop it: the zod test already catches it
+recommendation: A: M15.2 promises the refresh script fails on unknown cost keys; the fix is small
+priority: low
+thread: 1582217036459679885
+
+SGS-245 left one out-of-scope finding in BACKLOG.md. It is a defect, not a nit: the refresh script can accept a snapshot it should reject.
+- data/aoe4-build-order/snapshot-source.mjs:14 `unknownCostKeys` checks only `entry.costs`, not cost rows inside `productionVariations`.
+- An unknown cost key in a variation row passes the refresh script; the zod schema test in data.test.ts still catches it before merge.
+- M15.2 says refresh-snapshot.mjs must fail on an unknown cost key, so this is a small gap against that criterion.
+- Severity low. English 17.1 data has no such key today.
+
+### Answer
