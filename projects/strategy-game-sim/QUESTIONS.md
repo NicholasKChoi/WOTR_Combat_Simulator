@@ -39,19 +39,3 @@ All M15 code criteria are integrated (patch 17.1 snapshot, cost-key guard, patch
 - Nothing else waits on it; the milestone closes once you confirm.
 
 ### Answer
-
-## Q177: Make builds read like a guide: worker split per step, age-up summary, chart-to-step click?
-kind: decision
-options: A) Standalone bug: no, nothing is wrong | B) Standalone chore: no, it changes what you see | C) Debug: no, cause is known | D) Milestone: add the worker split per step, the age-up summary and two-way chart links | E) Docs: no | F) Drop it
-recommendation: D: visible new behavior that needs a design
-priority: low
-thread: 1582249342939562136
-
-Only you can say whether this is worth a milestone: it is a design choice, and your reference page was inspiration, not a spec.
-- Today the step table shows each step's start, finish and wait reason, but not how many workers are on food, wood, gold and stone.
-- The simulator already computes that split over time; it just is not shown per step.
-- Guide sites and the AoE2 tool IdleTC show it on every step, plus the time and villager count at each age-up.
-- Hovering a step shades the charts, but clicking a chart point does not select a step.
-Recommendation: D, because it adds visible behavior and needs a layout design.
-
-### Answer
