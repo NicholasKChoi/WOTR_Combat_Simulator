@@ -108,3 +108,16 @@ flowchart TD
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-15 (review)
+
+Source: reports/SGS-246-review-4.md; passed tips: none; bounced tip: 0dd08e2011507a88edb3efdf7bd054e70c4c3457
+
+### Findings
+- `lib/aoe4-build-order/simulate.ts:579`: a skip is decided in the last pass of each `runInstant`, but the main loop (`simulate.ts:1107-1110`) runs `runInstant` again at the same time when an event is due now (a `walk 0s` arrival), so a step that should start at `armedAt + N` is skipped first. Breaks Acceptance criterion 4 and three doc sentences.
+
+### Required fixes
+- [ ] Decide a skip only once the instant has no event left due at `engine.time`, then offer the next step in that same instant (`simulate.ts:579`).
+- [ ] Add the unit test in `simulate-skip.test.ts`: steps `[reaction move 1 gold->wood on depleted sheep skipAfterSeconds 10, move 1 sheep->stone walk 10s, move 1 stone->gold walk 0s]`, `durationSeconds: 120`, `nodeAmounts: { sheep: 0 }`. Assert the same steps without the field start the reaction at 10, then `steps[0]` is `{ status: 'completed', startedAt: 10, skippedAt: null }`.
+- [ ] Update the `docs/aoe4-build-order.md` "An instant offers the steps twice ..." sentence and the `lib/aoe4-build-order/README.md` "In the instant's last `offerSteps` only" bullet, and the OpenAPI `skipAfterSeconds` description, to state the rule as implemented.
+  criterion: new: A step whose skip instant falls in an instant that runs again for an event scheduled at that same time (a `walk 0s` arrival started in that instant) is skipped only after the instant's last run: a reaction made startable by such an arrival at exactly armedAt + N starts and is not skipped (rework 1) (unit, `simulate-skip.test.ts`).
