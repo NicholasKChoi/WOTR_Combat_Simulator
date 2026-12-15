@@ -25,6 +25,17 @@ describe('the skip instant', () => {
         expect(result.steps[1]).toMatchObject({ armedAt: 0, startedAt: 10, skippedAt: null })
     })
 
+    it('lets a reaction start through a zero-second walk that arrives within the skip instant', () => {
+        const steps = (skipAfterSeconds?: number): BuildStep[] => [
+            { ...offGold({ skipAfterSeconds }), trigger: { kind: 'depleted', node: 'sheep' }, reaction: true },
+            { action: 'move', count: 1, from: 'sheep', to: 'stone', walkSeconds: 10 },
+            { action: 'move', count: 1, from: 'stone', to: 'gold', walkSeconds: 0 },
+        ]
+        const inputs = { durationSeconds: 120, nodeAmounts: { sheep: 0 } }
+        expect(run(steps(), { inputs }).steps[0]).toMatchObject({ armedAt: 0, startedAt: 10 })
+        expect(run(steps(10), { inputs }).steps[0]).toMatchObject({ status: 'completed', startedAt: 10, skippedAt: null })
+    })
+
     it.each<[string, number | undefined]>([
         ['a larger N', 1000],
         ['no N', undefined],

@@ -184,10 +184,13 @@ A step with `skipAfterSeconds` N (`skip after Ns` in paste) is skipped when it h
 after its `armedAt`. The timer runs from `armedAt`, so a step that never arms is never skipped and stays
 `not-reached`, and a started step (`in-progress` or `completed`, continuous production included) never
 skips. The engine wakes at exactly `armedAt + N`. An instant offers the steps twice, around the events due
-then; the first offer only tries to start the step, and the skip is decided in the instant's last offer, so
-a step that can start at exactly `armedAt + N`, even through an event due then (a villager arriving at its
-`from` node, a house completing), starts: starting wins. A step that did not start is then `skipped` with
-`skippedAt = armedAt + N`, and the next step is offered in the same instant. A skipped step spends nothing
+then, and runs again while one of its runs schedules an event due at that same time (a `walk 0s` move);
+those offers only try to start steps. Only once no event is left due at that time does the engine run the
+instant once more, this time skipping each step whose `armedAt + N` has come and that still cannot start.
+So a step that can start at exactly `armedAt + N`, even through an event due then (a villager arriving at
+its `from` node, a zero-second walk started in that instant, a house completing), starts: starting wins. A
+step that did not start is then `skipped` with `skippedAt = armedAt + N`, and the next step is offered in
+the same instant. A skipped step spends nothing
 and its waiting stops: `waitSeconds = skippedAt - armedAt`, `waitBreakdown` and `waitDetails` sum to it,
 and `waitingOn` and `waitingFor` keep their last values. It gets a `step-skipped` warning (severity `info`,
 `at` its `skippedAt`) and no `step-stuck` warning. A step still waiting at the horizon with

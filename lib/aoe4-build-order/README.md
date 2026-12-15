@@ -152,10 +152,11 @@ Where the pieces plug in:
 
 - `offerSteps` offers reaction steps, then the step at the cursor. Each step goes to its handler in
   `stepHandlers` (`produce`, `pause`, `rally`, `research`, `build`, `move`); `research` is
-  `researchHandler` from `research.ts`. In the instant's last `offerSteps` only (the one after
-  `applyDueEvents`), `offerStep` skips a step that did not start once `skipAfterSeconds` have passed since its
-  `armedAt`: it sets `skippedAt`, sets no reserve or hold for it, and the cursor moves on in the same pass; a
-  skipped reaction is not offered again. Rules:
+  `researchHandler` from `research.ts`. Once `runInstant` has left no event due at the current time and a
+  waiting step's `armedAt + skipAfterSeconds` has come, the loop runs `runInstant` once more with skips on; in
+  that run's second `offerSteps` (the one after `applyDueEvents`), `offerStep` skips a step that did not start:
+  it sets `skippedAt`, sets no reserve or hold for it, and the cursor moves on in the same pass; a skipped
+  reaction is not offered again. Rules:
   [Ordering and triggers](../../docs/aoe4-build-order.md#model-rules).
 - A handler that cannot start a step returns what the step waits for as a wait detail built with `wait-detail.ts`.
   `offerStep` stores it as `waitingFor`, and `accrueWait` adds each waiting interval's seconds to `waitBreakdown`

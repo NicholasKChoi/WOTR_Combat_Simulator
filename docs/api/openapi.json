@@ -4866,7 +4866,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 3600,
-                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: a step that can start at exactly armedAt + skipAfterSeconds starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, so a step that can start then, even through such an event (a zero-second walk started in that instant), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
               },
               "producer": {
                 "type": "string",
@@ -4933,7 +4933,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 3600,
-                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: a step that can start at exactly armedAt + skipAfterSeconds starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, so a step that can start then, even through such an event (a zero-second walk started in that instant), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
               },
               "producer": {
                 "type": "string",
@@ -4988,7 +4988,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 3600,
-                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: a step that can start at exactly armedAt + skipAfterSeconds starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, so a step that can start then, even through such an event (a zero-second walk started in that instant), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
               },
               "producer": {
                 "type": "string",
@@ -5034,7 +5034,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 3600,
-                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: a step that can start at exactly armedAt + skipAfterSeconds starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, so a step that can start then, even through such an event (a zero-second walk started in that instant), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
               },
               "building": {
                 "type": "string",
@@ -5093,7 +5093,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 3600,
-                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: a step that can start at exactly armedAt + skipAfterSeconds starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, so a step that can start then, even through such an event (a zero-second walk started in that instant), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
               },
               "tech": {
                 "type": "string",
@@ -5139,7 +5139,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 3600,
-                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: a step that can start at exactly armedAt + skipAfterSeconds starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, so a step that can start then, even through such an event (a zero-second walk started in that instant), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
               },
               "count": {
                 "oneOf": [
