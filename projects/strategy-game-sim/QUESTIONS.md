@@ -32,6 +32,7 @@ kind: handoff
 blocks: M16 (AoE4 build search: find the best villager split for a build…)
 options: A) Done | B) Not now
 recommendation: A: when started
+thread: 1582467504989544599
 
 M15 is closed (M15.6 confirmed). M16 (AoE4 build search) has drafted criteria but no design or tickets; designQuestions is chat, so a drive stops here.
 - Run /code-factory:manage milestone M16 in an interactive session: confirm the criteria, then design and plan.
