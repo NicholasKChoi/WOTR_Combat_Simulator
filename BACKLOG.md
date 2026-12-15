@@ -26,3 +26,4 @@ pull from here; triage moves an item into a milestone or deletes it.
 - (held: owner Q152 2026-11-22, criteria drafted in projects/strategy-game-sim/reports/m13-held.md) AoE4: import a build from, and export one to, the community overlay/guide format (AoE4_Overlay / aoe4guides JSON). Recommended: milestone, priority medium. The sim reads only its own JSON and paste format; first ticket should fetch a real RTS_Overlay export before designing the mapping. (discovery milestone 2026-11-20, standard; discovery/milestone-20261120-1.md)
 
 
+- [follow-up SGS-245] `unknownCostKeys` in `data/aoe4-build-order/snapshot-source.mjs:14` checks only `entry.costs`, not cost rows inside `productionVariations`; the refresh script would let an unknown cost key in a row through (data.test.ts zod schema catches it before merge). Low severity.
