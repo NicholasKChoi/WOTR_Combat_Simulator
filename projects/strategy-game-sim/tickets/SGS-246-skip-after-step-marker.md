@@ -104,6 +104,7 @@ flowchart TD
 - [ ] Docs (review reads against the code): each doc and comment site of Scope 9 states the field, the `skipped` status and `skippedAt`, the `step-skipped` warning with its sort order and severity, the starting-wins and last-offer-pass rule, the wait accounting, the reserve release, and the paste suffix position. No doc statement says a step ends only `completed`, `in-progress`, `waiting` or `not-reached`, or that `waitingOn` is null for every unstarted step that was armed. `docs/aoe4-build-order-format.md` and `docs/aoe4-build-order.md` state `textChars` as the code has it.
 - [ ] Existing tests keep their assertions apart from the ones Scope 10 names; a build without the field produces results identical to the base (pre-existing simulate, acceptance and preset tests pass unchanged).
 - [ ] A step whose skip instant falls in an instant that runs again for an event scheduled at that same time (a `walk 0s` arrival started in that instant) is skipped only after the instant's last run: a reaction made startable by such an arrival at exactly armedAt + N starts and is not skipped (rework 1) (unit, `simulate-skip.test.ts`).
+- [ ] A reaction whose skip falls in the same instant as a cursor step's skip, and that a zero-second walk started after that cursor skip makes startable at exactly armedAt + N, starts and is not skipped (rework 2) (unit, `simulate-skip.test.ts`).
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -122,3 +123,16 @@ Source: reports/SGS-246-review-4.md; passed tips: none; bounced tip: 0dd08e20115
 - [x] Add the unit test in `simulate-skip.test.ts`: steps `[reaction move 1 gold->wood on depleted sheep skipAfterSeconds 10, move 1 sheep->stone walk 10s, move 1 stone->gold walk 0s]`, `durationSeconds: 120`, `nodeAmounts: { sheep: 0 }`. Assert the same steps without the field start the reaction at 10, then `steps[0]` is `{ status: 'completed', startedAt: 10, skippedAt: null }`.
 - [x] Update the `docs/aoe4-build-order.md` "An instant offers the steps twice ..." sentence and the `lib/aoe4-build-order/README.md` "In the instant's last `offerSteps` only" bullet, and the OpenAPI `skipAfterSeconds` description, to state the rule as implemented.
   criterion: new: A step whose skip instant falls in an instant that runs again for an event scheduled at that same time (a `walk 0s` arrival started in that instant) is skipped only after the instant's last run: a reaction made startable by such an arrival at exactly armedAt + N starts and is not skipped (rework 1) (unit, `simulate-skip.test.ts`).
+
+## Rework 2 - 2026-12-15 (review)
+
+Source: reports/SGS-246-review-6.md; passed tips: none; bounced tip: 848aa9fdf44b0fe0e0e071c79f3d640dc553674b
+
+### Findings
+- `lib/aoe4-build-order/simulate.ts:1122-1123`, `offerReactions` 594-605: reactions are offered before the cursor step with skips on, so a reaction due to skip at T is skipped before a cursor skip's zero-second walk arrival (run again at T) can make it startable. Breaks Acceptance criterion 4, the Rework 1 criterion, and the starting-wins doc sentences.
+
+### Required fixes
+- [ ] Decide a reaction's skip only after the cursor step's skip in the same instant, and every event that skip leads to (a zero-second walk the next step starts), has run. A reaction made startable by such an arrival at exactly `armedAt + N` must start (`simulate.ts:1122`).
+- [ ] Add the unit test in `simulate-skip.test.ts`: steps `[reaction move 1 gold->wood on depleted sheep skipAfterSeconds n, move 1 stone->wood skipAfterSeconds 10, move 1 sheep->gold walkSeconds 0]`, `durationSeconds: 120`, `nodeAmounts: { sheep: 0 }`. With n = 11, assert `steps[0].startedAt` is 10 and `steps[1]` is `{ status: 'skipped', skippedAt: 10 }`. With n = 10, assert `steps[0]` is `{ status: 'completed', startedAt: 10, skippedAt: null }`.
+- [ ] Re-check the `docs/aoe4-build-order.md` starting-wins sentence, the OpenAPI `skipAfterSeconds` description, the `offerStep` comment and the README `offerSteps` bullet against the new mechanism.
+  criterion: new: A reaction whose skip falls in the same instant as a cursor step's skip, and that a zero-second walk started after that cursor skip makes startable at exactly armedAt + N, starts and is not skipped (rework 2) (unit, `simulate-skip.test.ts`).

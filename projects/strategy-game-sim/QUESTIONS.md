@@ -26,4 +26,16 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q180
+next: Q181
+
+## Q180: Restart the question bot service
+kind: handoff
+blocks: none
+options: A) Done | B) Not now
+recommendation: A: restart so new board items post
+
+The question bot runs an old build and a drive pass cannot restart it.
+- Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
+- Board posts to Discord wait on it; drive work proceeds without it.
+
+### Answer
