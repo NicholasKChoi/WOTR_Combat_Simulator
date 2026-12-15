@@ -13,6 +13,7 @@ Detail goes in the research report. Each item has this shape:
     options: A) <option>: <tradeoff> | B) <option>: <tradeoff>
     recommendation: <option letter>: <one line why>
     research: <report path relative to PROJECT_DIR>
+    links: <url> <url> ...            (optional; at most 5 https:// URLs; filers only)
     followup: Q<m>                    (optional; the item this one continues: the bot posts this item
                                       in Q<m>'s thread and keeps the thread open until this item closes)
     retro: <milestone id>             (manager only, on the milestone-close retro handoff; not glossed)
