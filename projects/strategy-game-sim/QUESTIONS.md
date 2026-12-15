@@ -25,17 +25,16 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q178
+next: Q179
 
-## Q176: M15.6: check AoE4 patch 17.1 changes on production, then confirm
+## Q178: Start M16 (AoE4 build search): run the milestone in an interactive session
 kind: handoff
-blocks: M15 (AoE4 on patch 17.1, with the game patch shown and tracked o…)
+blocks: M16 (AoE4 build search: find the best villager split for a build…)
 options: A) Done | B) Not now
-recommendation: A: when checked
-thread: 1582217291939057806
+recommendation: A: when started
 
-All M15 code criteria are integrated (patch 17.1 snapshot, cost-key guard, patch shown and older-patch notice, docs). Only the owner evidence check M15.6 is left.
-- Check the AoE4 build-order page on the PR previews, then production: patch shown on results, older-patch notice on an old save.
-- Nothing else waits on it; the milestone closes once you confirm.
+M15 is closed (M15.6 confirmed). M16 (AoE4 build search) has drafted criteria but no design or tickets; designQuestions is chat, so a drive stops here.
+- Run /code-factory:manage milestone M16 in an interactive session: confirm the criteria, then design and plan.
+- Nothing else waits on it.
 
 ### Answer

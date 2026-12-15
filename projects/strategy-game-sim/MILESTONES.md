@@ -363,7 +363,7 @@ Drafted 2026-12-14 from the BACKLOG items "show and track the game patch on ever
 | M15.3 | Every result (single build and set) shows the game patch its data comes from, and every saved build (`?b=`), named build and set records the patch it was saved on | code | SGS-241, 242 | done |
 | M15.4 | Opening a saved build or set (by link or from the select) whose recorded patch differs from the current data shows that it was saved on an older patch and is simulated on the current one; existing saves with no recorded patch keep opening | code | SGS-241, 242 | done |
 | M15.5 | `docs/aoe4-build-order*.md`, `ARCHITECTURE.md`, `data/aoe4-build-order/README.md` and `docs/api/openapi.json` describe the changes; unit tests cover the cost-key guard and the recorded patch; Playwright covers the patch shown on results and the older-patch notice | code | SGS-239, 240, 241, 242 | done |
-| M15.6 | Owner checks the changes on the PR previews and then production | evidence | | |
+| M15.6 | Owner checks the changes on the PR previews and then production | evidence | | done |
 
 ### Delivery sequence
 
@@ -376,3 +376,35 @@ Drafted 2026-12-14 from the BACKLOG items "show and track the game patch on ever
 ### Safety and contracts
 
 The refresh changes what the simulator computes (data the engine reads; high risk) and the `effects.ts` drift guard must stay strict. Recording the patch extends the named-build and set records and API: keep the S3/H1 bounds and the edit-secret model, validate before storing, and existing saves, `?n=` / `?b=` / set links must keep opening.
+
+## M16: AoE4 build search: find the best villager split for a build template
+
+**Outcome:** The owner can name the numbers in a build that should vary (villagers on food, wood before the farm batch, first barracks time, and so on) and get back the best build by a stated score, without hand-writing a throwaway script each time. It runs first as a repo command, then from the build-order page.
+
+### Exit criteria
+
+Drafted 2026-12-15 from an owner chat session that hand-built the search three times to compare English 1TC and 2TC spearman + longbowman builds. Findings and the reasons the hand-built search was not committed are in reports/build-search-findings-2026-12-15.md. Draft: the owner confirms the criteria when M16 starts. Depends on SGS-243 (1000-step limit). Left for later: searching unit mix or civ choice, multi-objective (Pareto) output, server-side search.
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M16.1 | A search template is data: build paste text with named holes (e.g. `at {F} vils rally capital-town-center -> gold`), a value list or range for each hole, and constraints (latest age-up time per age; no step left waiting, or named steps allowed to skip). An invalid template is rejected, naming the hole or line | code | | |
+| M16.2 | The score counts every resource: military (or a chosen category) spent at chosen times, minus a weight times average float of food, wood, gold and stone over a chosen window; the result reports each term, so a resource mined and never used is visible | code | | |
+| M16.3 | A conditional move whose source node has run out no longer stalls the build forever: the paste grammar has a way to skip such a step (or the search treats it as skipped), so good candidates are not rejected for a dead rebalance step | code | | |
+| M16.4 | The optimizer beats one-hole-at-a-time descent: it varies holes together (restarts, pairwise or random/evolutionary moves) within a stated simulation budget, is deterministic for a seed, and on the two reference templates finds a score at least as good as the hand search in reports/build-search-findings-2026-12-15.md | code | | |
+| M16.5 | `npm run build-search -- <template>` runs a search from the repo, prints the per-candidate log and the best build as paste text, and can save the best build as a named build; the English 1TC Council Hall (aoeivbuilds 259) and 2TC Abbey (macromindgg) templates ship as examples | code | | |
+| M16.6 | The two example results are checked against their guides: 1TC Feudal by 4:40, 2TC TC2 placement and Feudal within a stated tolerance of the guide, and stone mined for TC2 not beyond its cost | code | | |
+| M16.7 | The build-order page can run a search on the current build: mark holes and ranges, pick the score, run it in a Web Worker without blocking the page, see a live best-so-far table, and apply the best build or add it to a set | code | | |
+| M16.8 | `docs/aoe4-build-order*.md` and `ARCHITECTURE.md` describe templates, scoring and the runner; unit tests cover template parsing, scoring and the optimizer; Playwright covers a page search and applying its result | code | | |
+| M16.9 | Owner checks the changes on the PR previews and then production | evidence | | |
+
+### Delivery sequence
+
+1. Design: template format, score definition, skip semantics for dead steps, optimizer and budget.
+2. Skip semantics in the grammar and simulator (M16.3).
+3. Search core and repo command with the two example templates (M16.1, M16.2, M16.4, M16.5, M16.6).
+4. Page integration in a Web Worker (M16.7).
+5. Docs and acceptance specs.
+
+### Safety and contracts
+
+M16.3 changes the paste grammar and `simulate.ts` step handling (critical path): existing builds and saved links must parse and simulate to the same result. The search core must reuse `textToBuildOrder` and `simulateBuildOrder` unchanged and stay browser-safe; the page search must stay inside SIM_INPUT_BOUNDS per run and cap total runs.
