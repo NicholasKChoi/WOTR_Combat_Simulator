@@ -36,6 +36,19 @@ describe('the skip instant', () => {
         expect(run(steps(10), { inputs }).steps[0]).toMatchObject({ status: 'completed', startedAt: 10, skippedAt: null })
     })
 
+    it('decides a reaction skip after a cursor skip in the same instant, whose next step walks zero seconds to free the reaction', () => {
+        const steps = (skipAfterSeconds: number): BuildStep[] => [
+            { ...offGold({ skipAfterSeconds }), trigger: { kind: 'depleted', node: 'sheep' }, reaction: true },
+            { action: 'move', count: 1, from: 'stone', to: 'wood', skipAfterSeconds: 10 },
+            sheepToGold(0),
+        ]
+        const inputs = { durationSeconds: 120, nodeAmounts: { sheep: 0 } }
+        const later = run(steps(11), { inputs })
+        expect(later.steps[0].startedAt).toBe(10)
+        expect(later.steps[1]).toMatchObject({ status: 'skipped', skippedAt: 10 })
+        expect(run(steps(10), { inputs }).steps[0]).toMatchObject({ status: 'completed', startedAt: 10, skippedAt: null })
+    })
+
     it.each<[string, number | undefined]>([
         ['a larger N', 1000],
         ['no N', undefined],

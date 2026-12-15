@@ -186,9 +186,13 @@ after its `armedAt`. The timer runs from `armedAt`, so a step that never arms is
 skips. The engine wakes at exactly `armedAt + N`. An instant offers the steps twice, around the events due
 then, and runs again while one of its runs schedules an event due at that same time (a `walk 0s` move);
 those offers only try to start steps. Only once no event is left due at that time does the engine run the
-instant once more, this time skipping each step whose `armedAt + N` has come and that still cannot start.
+instant once more, this time skipping the non-reaction step whose `armedAt + N` has come if it still cannot
+start. Its skip can start the next step, whose `walk 0s` arrival makes the instant run again. Only once no
+non-reaction skip and no event is left due does the engine run the instant once more to skip each reaction
+whose `armedAt + N` has come and that still cannot start; a reaction's skip lets no other step start.
 So a step that can start at exactly `armedAt + N`, even through an event due then (a villager arriving at
-its `from` node, a zero-second walk started in that instant, a house completing), starts: starting wins. A
+its `from` node, a zero-second walk started in that instant, one started after another step's skip
+included, a house completing), starts: starting wins. A
 step that did not start is then `skipped` with `skippedAt = armedAt + N`, and the next step is offered in
 the same instant. A skipped step spends nothing
 and its waiting stops: `waitSeconds = skippedAt - armedAt`, `waitBreakdown` and `waitDetails` sum to it,

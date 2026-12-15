@@ -559,9 +559,14 @@ function skipDueAt(step: BuildStep, timing: StepTiming): number | null {
   return step.skipAfterSeconds === undefined || timing.armedAt === null ? null : timing.armedAt + step.skipAfterSeconds;
 }
 
-// Arms the step if its trigger holds, then tries to start it; null while it stays unarmed. Only a pass with
-// decideSkips skips a step that did not start; the caller sets it once no event is left due this instant, so an
-// event due at the skip instant, even one scheduled within it, can still let the step start.
+// Which steps an offer pass may skip. The loop runs a skip pass only once no event is left due this instant, and
+// runs the cursor's before the reactions': a cursor skip lets the next step start, and a zero-second walk that step
+// starts may still let a reaction due to skip start. A reaction skip lets no other step start.
+type SkipPass = 'none' | 'cursor' | 'reactions';
+
+// Arms the step if its trigger holds, then tries to start it; null while it stays unarmed. Only with decideSkips is
+// a step that did not start skipped, so an event due at the skip instant, even one scheduled within it, can still
+// let the step start.
 function offerStep(engine: Engine, index: number, decideSkips: boolean): StepStart | 'skipped' | null {
   const step = engine.order.steps[index];
   const timing = engine.steps[index];
@@ -606,16 +611,16 @@ function offerReactions(engine: Engine, decideSkips: boolean): void {
 }
 
 // A skipped step sets no reserve or hold, so what it held is free in the same instant.
-function offerSteps(engine: Engine, decideSkips: boolean): void {
+function offerSteps(engine: Engine, skips: SkipPass): void {
   engine.reserve = undefined;
-  offerReactions(engine, decideSkips);
+  offerReactions(engine, skips === 'reactions');
   engine.held = null;
   const steps = engine.order.steps;
   for (; engine.cursor < steps.length; engine.cursor += 1) {
     if (isReaction(steps[engine.cursor])) {
       continue;
     }
-    const outcome = offerStep(engine, engine.cursor, decideSkips);
+    const outcome = offerStep(engine, engine.cursor, skips === 'cursor');
     if (outcome === null) {
       return;
     }
@@ -766,15 +771,15 @@ function recordRunOuts(engine: Engine): void {
   engine.runOuts.length = 0;
 }
 
-function runInstant(engine: Engine, decideSkips: boolean): void {
+function runInstant(engine: Engine, skips: SkipPass): void {
   collectRunOuts(engine);
   runHousePass(engine);
-  offerSteps(engine, false);
+  offerSteps(engine, 'none');
   applyDueEvents(engine);
   // Events change population, supply and builders, so the hold is recomputed before steps are offered again; a
   // step refused for supply in the first pass is offered again after this instant's houses complete.
   runHousePass(engine);
-  offerSteps(engine, decideSkips);
+  offerSteps(engine, skips);
   startProduction(engine);
   runHousePass(engine);
 }
@@ -1022,11 +1027,15 @@ function eventDueNow(engine: Engine): boolean {
   return engine.events.length > 0 && engine.events[0].time <= engine.time;
 }
 
-function skipDueNow(engine: Engine): boolean {
-  return waitingSteps(engine).some((index) => {
+function skipPassDue(engine: Engine): SkipPass {
+  const due = waitingSteps(engine).filter((index) => {
     const skipAt = skipDueAt(engine.order.steps[index], engine.steps[index]);
     return skipAt !== null && skipAt <= engine.time;
   });
+  if (due.length === 0) {
+    return 'none';
+  }
+  return due.some((index) => !isReaction(engine.order.steps[index])) ? 'cursor' : 'reactions';
 }
 
 // The submitted step number and action, with the copy for a step with two or more copies.
@@ -1116,13 +1125,14 @@ export function simulateBuildOrder(submitted: BuildOrder, data: GameData, inputs
   const buildingSamples: ReadonlyMap<string, number>[] = [];
   let sample = 0;
   while (sample < times.length) {
-    runInstant(engine, false);
+    runInstant(engine, 'none');
     // Skips wait for the instant's last run: a run that schedules an event due now (a zero-second walk) is followed
     // by another, and that event may still let a step due to skip start.
-    if (!eventDueNow(engine) && skipDueNow(engine)) {
-      runInstant(engine, true);
+    const skips = eventDueNow(engine) ? 'none' : skipPassDue(engine);
+    if (skips !== 'none') {
+      runInstant(engine, skips);
     }
-    if (eventDueNow(engine)) {
+    if (eventDueNow(engine) || skipPassDue(engine) !== 'none') {
       continue;
     }
     recordRunOuts(engine);
