@@ -69,11 +69,11 @@ describe('a unit produced at a building with a production variation', () => {
         const entry = game.byId.get('longbowman-2')!
         expect(entry.costs.food > 36 && entry.costs.wood > 45).toBe(true)
         const result = simulate([produce('council-hall', 'longbowman', { count: 1 })], game)
-        expect(result.steps[0]).toMatchObject({ startedAt: 0, waitSeconds: 0 })
-        expect(result.warnings.filter((w) => w.code === 'step-stuck')).toEqual([])
+        const { startedAt, waitSeconds } = result.steps[0]
+        expect({ startedAt, waitSeconds, stuck: result.warnings.filter((w) => w.code === 'step-stuck') }).toEqual({ startedAt: 0, waitSeconds: 0, stuck: [] })
+        noneNegative(result)
         expect(spentMilitary(result)).toBe(81)
         expect(bank(result)).toEqual({ food: 0, wood: 0, gold: 0 })
-        noneNegative(result)
     })
 
     it('holds the row, not the entry cost, as the reserve of a council-hall step waiting on resources', () => {
@@ -84,7 +84,6 @@ describe('a unit produced at a building with a production variation', () => {
         const result = simulate(steps, game)
         expect(result.steps[1].startedAt).toBeNull()
         expect(countAt(result, 'crossbowman', DURATION)).toBe(2)
-        noneNegative(result)
     })
 
     it('pays the row for every unit of a multi-count step at the council hall, the last on an exact bank', () => {

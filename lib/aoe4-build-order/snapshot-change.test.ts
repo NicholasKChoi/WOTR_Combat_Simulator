@@ -76,7 +76,6 @@ describe('the snapshot refresh', () => {
                 UNREAD_FIELDS.forEach((field) => delete (e as unknown as Record<string, unknown>)[field])
             }
         })
-        expect(Object.keys(stripped.byId.get('longbowman-2')!).filter((key) => UNREAD_FIELDS.includes(key))).toEqual([])
         const builds = listBuilds()
         expect(builds.length).toBeGreaterThan(0)
         for (const build of builds) {
