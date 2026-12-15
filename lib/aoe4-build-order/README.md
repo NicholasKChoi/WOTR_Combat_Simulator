@@ -106,9 +106,7 @@ Rules: [Route](../../docs/aoe4-build-order-format.md#route), with
 
 ### Test support
 
-`test-helpers.ts`, `route-test-support.ts`, `blob-fake-test-helpers.ts` and `production-floors.ts` are used only
-by tests and acceptance specs: engine run helpers, route reply fakes, the in-memory Blob fake, and the
-production floor checks for the prebuilt orders.
+`test-helpers.ts`, `route-test-support.ts`, `blob-fake-test-helpers.ts`, `cap-test-helpers.ts` and `production-floors.ts` are used only by tests and acceptance specs: engine run helpers, route reply fakes, the in-memory Blob fake, the orders at the request caps (the build with the longest paste text and saved record, and a costly build for the simulate time limits), and the production floor checks for the prebuilt orders.
 
 ## Data flow
 
