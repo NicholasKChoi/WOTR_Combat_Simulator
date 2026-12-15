@@ -387,14 +387,14 @@ Drafted 2026-12-15 from an owner chat session that hand-built the search three t
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M16.1 | A search template is data: build paste text with named holes (e.g. `at {F} vils rally capital-town-center -> gold`), a value list or range for each hole, and constraints (latest age-up time per age; no step left waiting, or named steps allowed to skip). An invalid template is rejected, naming the hole or line | code | | |
-| M16.2 | The score counts every resource: military (or a chosen category) spent at chosen times, minus a weight times average float of food, wood, gold and stone over a chosen window; the result reports each term, so a resource mined and never used is visible | code | | |
-| M16.3 | A conditional move whose source node has run out no longer stalls the build forever: the paste grammar has an opt-in way to mark a step skip-if-impossible (owner 2026-12-15); builds without it simulate as before, so good candidates are not rejected for a dead rebalance step | code | | |
-| M16.4 | The optimizer beats one-hole-at-a-time descent: it varies holes together (restarts, pairwise or random/evolutionary moves) within a stated simulation budget, is deterministic for a seed, and on the two reference templates finds a score at least as good as the hand search in reports/build-search-findings-2026-12-15.md | code | | |
-| M16.5 | `npm run build-search -- <template>` runs a search from the repo, prints the per-candidate log and the best build as paste text, and can save the best build as a named build; the English 1TC Council Hall (aoeivbuilds 259) and 2TC Abbey (macromindgg) templates ship as examples | code | | |
-| M16.6 | The two example results are checked against their guides: 1TC Feudal by 4:40, 2TC TC2 placement and Feudal within a stated tolerance of the guide, and stone mined for TC2 not beyond its cost | code | | |
-| M16.7 | `docs/aoe4-build-order*.md` and `ARCHITECTURE.md` describe templates, scoring and the runner; unit tests cover template parsing, scoring, skip steps and the optimizer | code | | |
-| M16.8 | Owner checks the changes on the PR previews and then production | evidence | | |
+| M16.1 | A search template is data: build paste text with named holes (e.g. `at {F} vils rally capital-town-center -> gold`), a value list or range for each hole, and constraints (latest age-up time per age; no step left waiting, or named steps allowed to skip). An invalid template is rejected, naming the hole or line | code | SGS-247 | |
+| M16.2 | The score counts every resource: military (or a chosen category) spent at chosen times, minus a weight times average float of food, wood, gold and stone over a chosen window; the result reports each term, so a resource mined and never used is visible | code | SGS-248 | |
+| M16.3 | A conditional move whose source node has run out no longer stalls the build forever: the paste grammar has an opt-in way to mark a step skip-if-impossible (owner 2026-12-15); builds without it simulate as before, so good candidates are not rejected for a dead rebalance step | code | SGS-246 | |
+| M16.4 | The optimizer beats one-hole-at-a-time descent: it varies holes together (restarts, pairwise or random/evolutionary moves) within a stated simulation budget, is deterministic for a seed, and on the two reference templates finds a score at least as good as the hand search in reports/build-search-findings-2026-12-15.md | code | SGS-248, SGS-250 | |
+| M16.5 | `npm run build-search -- <template>` runs a search from the repo, prints the per-candidate log and the best build as paste text, and can save the best build as a named build; the English 1TC Council Hall (aoeivbuilds 259) and 2TC Abbey (macromindgg) templates ship as examples | code | SGS-249, SGS-250 | |
+| M16.6 | The two example results are checked against their guides: 1TC Feudal by 4:40, 2TC TC2 placement and Feudal within a stated tolerance of the guide, and stone mined for TC2 not beyond its cost | code | SGS-250 | |
+| M16.7 | `docs/aoe4-build-order*.md` and `ARCHITECTURE.md` describe templates, scoring and the runner; unit tests cover template parsing, scoring, skip steps and the optimizer | code | SGS-246, SGS-247, SGS-248, SGS-249 | |
+| M16.8 | Owner checks the changes on the PR previews and then production | evidence | owner | |
 
 ### Delivery sequence
 
