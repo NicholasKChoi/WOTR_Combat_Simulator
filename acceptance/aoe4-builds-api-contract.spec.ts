@@ -24,8 +24,8 @@ test.beforeAll(async ({ request }) => {
 })
 
 test.describe('spec structure', () => {
-  test('is version 2.9.0 and documents exactly the route files', () => {
-    expect(spec.info.version).toBe('2.9.0')
+  test('is version 2.10.0 and documents exactly the route files', () => {
+    expect(spec.info.version).toBe('2.10.0')
     expect(keys(spec.paths)).toEqual(routeFilePaths())
     expect([save.operationId, getOperation.operationId, deleteOperation.operationId]).toEqual(['saveBuild', 'getSavedBuild', 'deleteSavedBuild'])
   })
@@ -43,7 +43,7 @@ test.describe('spec structure', () => {
     expect(save.description).toMatch(/200.*changes nothing stored/)
     expect(save.description).toMatch(/still counts against the rate limit/)
     expect(save.description).toContain('Invalid JSON')
-    expect(save.description).toContain('128 kb')
+    expect(save.description).toContain('512 kb')
     expect(deleteOperation.description).toMatch(/405 in production/)
   })
 
@@ -144,7 +144,7 @@ test.describe('the examples equal the real responses', () => {
   }
 
   test('the 413 example equals the real response', async ({ request }) => {
-    const body = { buildOrder: { ...order, source: '€'.repeat(30_000) }, durationSeconds: 300 }
+    const body = { buildOrder: { ...order, source: '€'.repeat(90_000) }, durationSeconds: 300 }
     await expectBody(await postBuild(request, body, client), 413, examples(save, '413').recordTooLarge)
   })
 

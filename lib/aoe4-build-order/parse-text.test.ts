@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BuildOrder, BuildOrderIssue, BuildStep, NodeRef } from './model'
 import { formatBuildOrderText, formatBuildStep, parseBuildOrderText } from './parse-text'
-import { buildOrderCatalog, checkBuildOrder } from './schema'
+import { SIM_INPUT_BOUNDS, buildOrderCatalog, checkBuildOrder } from './schema'
 import { ENGLISH } from './test-helpers'
 
 function parsed(text: string) {
@@ -691,24 +691,26 @@ describe('formatBuildOrderText', () => {
 })
 
 describe('bounded work on long input', () => {
+    const TEXT_CAP = SIM_INPUT_BOUNDS.textChars.max
+
     function elapsed(text: string): number {
         const begin = performance.now()
         parseBuildOrderText(text)
         return performance.now() - begin
     }
 
-    it('parses a 20,000-character paste quickly', () => {
+    it('parses a long valid paste quickly', () => {
         const line = 'produce villager from capital-town-center x3 -> sheep walk 4s\n'
-        const valid = line.repeat(Math.floor(20000 / line.length))
+        const valid = line.repeat(Math.floor(TEXT_CAP / line.length))
         expect(parsed(valid).order.steps.length).toBeGreaterThan(300)
         expect(elapsed(valid)).toBeLessThan(1000)
     })
 
     it.each([
-        ['one long id-like token', `pause ${'a'.repeat(19990)}!`],
-        ['one long dash run', `pause ${'a-'.repeat(9995)}`],
-        ['one long trigger', `@${'1'.repeat(19990)}:6`],
-        ['one long word with no spaces', 'x'.repeat(20000)],
+        ['one long id-like token', `pause ${'a'.repeat(TEXT_CAP - 10)}!`],
+        ['one long dash run', `pause ${'a-'.repeat((TEXT_CAP - 10) / 2)}`],
+        ['one long trigger', `@${'1'.repeat(TEXT_CAP - 10)}:6`],
+        ['one long word with no spaces', 'x'.repeat(TEXT_CAP)],
     ])('rejects %s quickly', (_, text) => {
         expect(issues(text)).toHaveLength(1)
         expect(elapsed(text)).toBeLessThan(1000)

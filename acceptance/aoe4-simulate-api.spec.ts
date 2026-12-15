@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { SIMULATE_PATH, buildOrderFrom, postSimulate, postSimulateRaw } from './helpers'
+import { SIM_INPUT_BOUNDS } from '../lib/aoe4-build-order/schema'
 
 // next dev compiles the route on its first request, which can take longer than a simulation.
 const WARM_UP_TIMEOUT_MS = 60_000
@@ -118,7 +119,7 @@ test.describe('each issue code over HTTP', () => {
     ['a numeric text', { text: 42 }],
     ['an empty text', { text: '' }],
     ['a valid buildOrder beside a text string is still rejected', { buildOrder: JSON_ORDER, text: PASTE }],
-    ['a text of 20,001 characters is the removed-text issue, not out-of-range', { text: 'x'.repeat(20_001) }],
+    ['a text one character over the text cap is the removed-text issue, not out-of-range', { text: 'x'.repeat(SIM_INPUT_BOUNDS.textChars.max + 1) }],
   ]
   for (const [label, body] of removedTextCases) {
     test(`syntax: the removed-text issue for ${label}`, async ({ request }) => {
@@ -159,10 +160,11 @@ test.describe('each issue code over HTTP', () => {
     expect(issue.message).toContain('inputs.durationSeconds')
   })
 
-  test('out-of-range: 201 steps', async ({ request }) => {
+  test('out-of-range: one step over the step cap', async ({ request }) => {
     const step = { action: 'pause', producer: 'capital-town-center' }
-    const issue = await expectFirstCode(request, { buildOrder: order(Array(201).fill(step)) }, 'out-of-range')
-    expect(issue.message).toContain('201')
+    const over = SIM_INPUT_BOUNDS.steps.max + 1
+    const issue = await expectFirstCode(request, { buildOrder: order(Array(over).fill(step)) }, 'out-of-range')
+    expect(issue.message).toContain(String(over))
   })
 
   test('invalid: a producer that cannot produce the unit', async ({ request }) => {

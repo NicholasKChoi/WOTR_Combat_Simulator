@@ -75,16 +75,16 @@ test.describe('400 and 413 rows', () => {
   }
 
   test('a record over the byte cap but under the body limit gives 413 and a BuildsError', async ({ request }) => {
-    const raw = JSON.stringify({ buildOrder: order('Big', { source: '€'.repeat(30_000) }), durationSeconds: 300 })
+    const raw = JSON.stringify({ buildOrder: order('Big', { source: '€'.repeat(90_000) }), durationSeconds: 300 })
     expect(Buffer.byteLength(raw)).toBeGreaterThan(SAVED_BUILD_MAX_BYTES)
-    expect(Buffer.byteLength(raw)).toBeLessThan(128 * 1024)
+    expect(Buffer.byteLength(raw)).toBeLessThan(512 * 1024)
     const response = await postBuildRaw(request, raw, client)
     expect(response.status(), await response.text()).toBe(413)
     expectValid('BuildsError', await response.json())
   })
 
-  test('a raw body over the 128 kb limit gives 413 and a plain-text body', async ({ request }) => {
-    const response = await postBuildRaw(request, JSON.stringify({ filler: 'x'.repeat(200 * 1024) }), client)
+  test('a raw body over the 512 kb limit gives 413 and a plain-text body', async ({ request }) => {
+    const response = await postBuildRaw(request, JSON.stringify({ filler: 'x'.repeat(600 * 1024) }), client)
     expect(response.status()).toBe(413)
     const text = await response.text()
     expect(() => JSON.parse(text)).toThrow()

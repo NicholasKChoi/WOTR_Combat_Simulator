@@ -135,7 +135,7 @@ test.describe('oversized input bounds', () => {
     expect('suggestion' in issues[0]).toBe(false)
   })
 
-  // The 20,000-character paste cap is the page-side conversion's; lib/aoe4-build-order/text-to-build.test.ts covers it.
+  // The paste-text cap is the page-side conversion's; lib/aoe4-build-order/text-to-build.test.ts covers it.
 })
 
 test.describe('issue cap for a JSON build order', () => {

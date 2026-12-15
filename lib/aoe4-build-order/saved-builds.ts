@@ -41,7 +41,7 @@ export interface SaveBuildResponse {
 /** The form of a saved-build id: 11 base64url characters. */
 export const SAVED_BUILD_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 /** The largest allowed saved build, in JSON bytes; a larger one is a 413 (Builds routes). */
-export const SAVED_BUILD_MAX_BYTES = 65_536;
+export const SAVED_BUILD_MAX_BYTES = 262_144;
 /** The longest allowed build name, in characters. */
 export const SAVED_NAME_MAX_CHARS = 100;
 

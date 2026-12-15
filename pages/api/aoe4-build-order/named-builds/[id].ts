@@ -8,7 +8,7 @@ import { namedBuildReply } from '../../../../lib/aoe4-build-order/named-builds-r
 import { deploymentEnv } from '../../../../lib/aoe4-build-order/saved-builds';
 import { clientKey } from '../../../../lib/aoe4-build-order/save-rate-limit';
 
-export const config = { api: { bodyParser: { sizeLimit: '128kb' } } };
+export const config = { api: { bodyParser: { sizeLimit: '512kb' } } };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse<NamedBuild | UpdateNamedBuildResponse | BuildsError | SimulateError>) {
   sendReply(res, await namedBuildReply(

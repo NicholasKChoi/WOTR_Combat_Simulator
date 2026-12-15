@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test'
 import { WARM_UP_TIMEOUT_MS, postSimulate, simulateOk, type Timing } from './helpers'
+import { SIM_INPUT_BOUNDS } from '../lib/aoe4-build-order/schema'
 
 test.describe.configure({ timeout: 60_000 })
+
+const STEP_CAP = SIM_INPUT_BOUNDS.steps.max
 
 const START = { rally: 'sheep', villagers: { wood: 3, sheep: 3 } }
 const VILLAGER = { action: 'produce', producer: 'capital-town-center', unit: 'villager' }
@@ -74,20 +77,21 @@ test.describe('repeat field validation', () => {
 test.describe('expanded step cap', () => {
   const filler = (count: number) => Array.from({ length: count }, () => VILLAGER)
 
-  test('an expansion of exactly 200 steps is accepted', async ({ request }) => {
-    const result = await simulateOk<Result>(request, order([...filler(199), { ...MOVE, repeat: 1 }]), 60)
-    expect(result.steps).toHaveLength(200)
-    const split = await postSimulate(request, { buildOrder: order([{ ...MOVE, repeat: 100 }, { ...MOVE, repeat: 100 }]) })
+  test('an expansion of exactly the step cap is accepted', async ({ request }) => {
+    const result = await simulateOk<Result>(request, order([...filler(STEP_CAP - 1), { ...MOVE, repeat: 1 }]), 60)
+    expect(result.steps).toHaveLength(STEP_CAP)
+    const repeats = Array.from({ length: STEP_CAP / SIM_INPUT_BOUNDS.repeat.max }, () => ({ ...MOVE, repeat: SIM_INPUT_BOUNDS.repeat.max }))
+    const split = await postSimulate(request, { buildOrder: order(repeats) })
     expect(split.status(), await split.text()).toBe(200)
   })
 
-  test('an expansion of 201 steps is one out-of-range issue on steps with no step and no line', async ({ request }) => {
-    const issues = await rejectedIssues(request, [...filler(199), { ...MOVE, repeat: 2 }])
-    expect(issues).toEqual([{ code: 'out-of-range', message: 'steps: 201 steps after repeats, more than 200' }])
+  test('an expansion of one step over the cap is one out-of-range issue on steps with no step and no line', async ({ request }) => {
+    const issues = await rejectedIssues(request, [...filler(STEP_CAP - 1), { ...MOVE, repeat: 2 }])
+    expect(issues).toEqual([{ code: 'out-of-range', message: `steps: ${STEP_CAP + 1} steps after repeats, more than ${STEP_CAP}` }])
   })
 
   test('the cap issue is not reported when another step has a field issue', async ({ request }) => {
-    const issues = await rejectedIssues(request, [...filler(198), { ...MOVE, repeat: 2 }, { ...MOVE, count: 0 }])
+    const issues = await rejectedIssues(request, [...filler(STEP_CAP - 2), { ...MOVE, repeat: 2 }, { ...MOVE, count: 0 }])
     expect(issues.map((issue) => issue.code)).toEqual(['out-of-range'])
   })
 })

@@ -33,8 +33,8 @@ function bound(min: number, max: number, integer = true): InputBound {
  * from maxPopCap so a data change cannot loosen them (Determinism, bounds and resources).
  */
 export const SIM_INPUT_BOUNDS = Object.freeze({
-  textChars: bound(0, 20000),
-  steps: bound(0, 200),
+  textChars: bound(0, 100000),
+  steps: bound(0, 1000),
   durationSeconds: bound(60, 3600),
   triggerSeconds: bound(0, 3600),
   triggerCount: bound(1, 200),

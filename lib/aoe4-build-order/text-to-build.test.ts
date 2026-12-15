@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { listBuilds } from './builds'
 import type { BuildOrderIssue } from './model'
 import { formatBuildOrderText, parseBuildOrderText } from './parse-text'
-import { buildOrderCatalog, checkBuildOrder } from './schema'
+import { SIM_INPUT_BOUNDS, buildOrderCatalog, checkBuildOrder } from './schema'
 import { ENGLISH } from './test-helpers'
 import { textToBuildOrder } from './text-to-build'
 
 const catalog = buildOrderCatalog(ENGLISH)
+const STEP_CAP = SIM_INPUT_BOUNDS.steps.max
+const TEXT_CAP = SIM_INPUT_BOUNDS.textChars.max
 
 describe('textToBuildOrder', () => {
     it('returns a checked paste with its lines', () => {
@@ -69,11 +71,11 @@ describe('textToBuildOrder', () => {
     })
 
     it('puts issues without a line before the first line', () => {
-        const text = ['start -> sheep', ...Array(201).fill('pause capital-town-center'), 'fly'].join('\n')
+        const text = ['start -> sheep', ...Array(STEP_CAP + 1).fill('pause capital-town-center'), 'fly'].join('\n')
         const result = textToBuildOrder(text, catalog)
         if (result.ok) throw new Error('expected issues')
-        expect(result.issues[0]).toStrictEqual({ code: 'out-of-range', message: 'steps: 201 steps, more than 200' } satisfies BuildOrderIssue)
-        expect(result.issues[1]).toMatchObject({ code: 'syntax', line: 203 })
+        expect(result.issues[0]).toStrictEqual({ code: 'out-of-range', message: `steps: ${STEP_CAP + 1} steps, more than ${STEP_CAP}` } satisfies BuildOrderIssue)
+        expect(result.issues[1]).toMatchObject({ code: 'syntax', line: STEP_CAP + 3 })
     })
 
     it.each([
@@ -99,17 +101,17 @@ describe('textToBuildOrder', () => {
         expect(textToBuildOrder('', catalog)).toStrictEqual({ ok: false, issues: checked.issues, lines: { steps: [] } })
     })
 
-    it('accepts text of exactly 20000 characters', () => {
+    it('accepts text of exactly the text cap', () => {
         const head = 'start -> sheep\npause capital-town-center\n#'
-        const text = head.padEnd(20000, 'x')
+        const text = head.padEnd(TEXT_CAP, 'x')
         expect(textToBuildOrder(text, catalog)).toMatchObject({ ok: true, lines: { start: 1, steps: [2] } })
     })
 
     it('rejects longer text before parsing it', () => {
-        const text = 'not a build order '.repeat(1200).slice(0, 20001)
+        const text = 'not a build order '.repeat(Math.ceil(TEXT_CAP / 10)).slice(0, TEXT_CAP + 1)
         expect(textToBuildOrder(text, catalog)).toStrictEqual({
             ok: false,
-            issues: [{ code: 'out-of-range', message: 'text: 20001 characters, more than 20000' }],
+            issues: [{ code: 'out-of-range', message: `text: ${TEXT_CAP + 1} characters, more than ${TEXT_CAP}` }],
         })
     })
 

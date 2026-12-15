@@ -6,7 +6,7 @@ import { saveBuildReply } from '../../../../lib/aoe4-build-order/builds-routes';
 import { englishCatalog } from '../../../../lib/aoe4-build-order/english-catalog';
 import { clientKey } from '../../../../lib/aoe4-build-order/save-rate-limit';
 
-export const config = { api: { bodyParser: { sizeLimit: '128kb' } } };
+export const config = { api: { bodyParser: { sizeLimit: '512kb' } } };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse<SaveBuildResponse | BuildsError | SimulateError>) {
   sendReply(res, await saveBuildReply(

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { listBuilds } from '../lib/aoe4-build-order/builds'
+import { SIM_INPUT_BOUNDS } from '../lib/aoe4-build-order/schema'
 import { AOE4_PAGE, SIMULATE_PATH, TWO_UNKNOWN_IDS, buildOrderFrom, expectInvalidNoRun, fillTwoUnknownIds, openPage, showView, waitForRun } from './helpers'
 
 const textarea = (page: Page) => page.getByTestId('build-order-text')
@@ -62,7 +63,7 @@ test.describe('AoE4 build order page checks the paste before posting', () => {
 
   test('an issue without a line has no data-line attribute', async ({ page }) => {
     await openPage(page)
-    await textarea(page).fill('x'.repeat(20001))
+    await textarea(page).fill('x'.repeat(SIM_INPUT_BOUNDS.textChars.max + 1))
     await expectInvalidNoRun(page)
     await expect(issues(page)).toHaveCount(1)
     await expect(issues(page)).not.toHaveAttribute('data-line', /.*/)

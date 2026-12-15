@@ -194,9 +194,9 @@ Checks run in three tiers:
   building with no villagers, `walkSeconds` without `rally`, research `at`, `repeat` on an action other than
   `build` and `move`) run only when that step's fields passed.
 - The cross-step rules (repeated research, a villager producer built with no rally source) and the expanded
-  step cap run only when every step's fields passed and the written order has at most 200 steps. The cap is
-  one `out-of-range` issue on `steps` (no `step`, no `line`) when the order has more than 200 steps after
-  repeats: `steps: 201 steps after repeats, more than 200`.
+  step cap run only when every step's fields passed and the written order has at most 1000 steps. The cap is
+  one `out-of-range` issue on `steps` (no `step`, no `line`) when the order has more than 1000 steps after
+  repeats: `steps: 1001 steps after repeats, more than 1000`.
 - The `start` rules (villager sum, required `start.rally`) run only when `start`'s fields passed.
 
 So an `unknown-id` step gets no second issue, and the whole order gets one round of field issues before any
@@ -216,7 +216,7 @@ property. Any issue stops the request; nothing is simulated.
 ```mermaid
 flowchart LR
   subgraph browser["browser: the page"]
-    text["paste text"] --> t2b["textToBuildOrder: 20,000-char cap, parseBuildOrderText, then checkBuildOrder with lines when the text parses, or the field and per-step checks of the parsed lines when a line fails to parse"]
+    text["paste text"] --> t2b["textToBuildOrder: 100,000-char cap, parseBuildOrderText, then checkBuildOrder with lines when the text parses, or the field and per-step checks of the parsed lines when a line fails to parse"]
     t2b -->|"issues with line"| pageIssues["page issue list"]
   end
   t2b -->|"order"| json["BuildOrder JSON"]
@@ -236,7 +236,7 @@ flowchart LR
 ## Route
 
 `POST /api/aoe4-build-order/simulate` (`operationId: simulateBuildOrder`) runs one simulation. The request
-is a `SimulateRequest` `{ buildOrder, inputs? }`: `buildOrder` (JSON, at most 200 steps, written and after repeats) is required, and
+is a `SimulateRequest` `{ buildOrder, inputs? }`: `buildOrder` (JSON, at most 1000 steps, written and after repeats) is required, and
 optional `inputs` is a `SimInputOverrides` whose absent fields take their defaults at any depth (`trips` per
 node, then per field; `influenceCoverage` and `nodeAmounts` per key). The paste-format `text` field was removed
 in API 2.0.0: a body with a `text` key (any value) is a 400 with one `syntax` issue

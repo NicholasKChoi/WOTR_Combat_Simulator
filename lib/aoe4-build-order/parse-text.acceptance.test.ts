@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BuildOrder } from './model'
 import { formatBuildOrderText, parseBuildOrderText } from './parse-text'
+import { SIM_INPUT_BOUNDS } from './schema'
 
 function parseOk(text: string) {
     const result = parseBuildOrderText(text)
@@ -151,14 +152,16 @@ describe('parseBuildOrderText start line', () => {
 })
 
 describe('parseBuildOrderText performance', () => {
-    it('parses 20,000 characters of valid lines and of one non-matching line quickly', () => {
-        const many = 'at 10 vils produce villager from capital-town-center x3 -> wood walk 4s\n'.repeat(280)
-        const long = 'a'.repeat(20000)
+    it('parses text of valid lines and of one non-matching line quickly', () => {
+        const max = SIM_INPUT_BOUNDS.textChars.max
+        const line = 'at 10 vils produce villager from capital-town-center x3 -> wood walk 4s\n'
+        const many = line.repeat(Math.ceil(max / line.length))
+        const long = 'a'.repeat(max)
         const started = performance.now()
-        expect(parseOk(many.slice(0, 20000)).order.steps.length).toBeGreaterThan(0)
+        expect(parseOk(many.slice(0, max)).order.steps.length).toBeGreaterThan(0)
         expect(parseBuildOrderText(long).ok).toBe(false)
-        expect(parseBuildOrderText(`produce ${'a-'.repeat(10000)}`).ok).toBe(false)
-        expect(parseBuildOrderText(`pause ${'a'.repeat(10000)}#${'1'.repeat(9000)}x`).ok).toBe(false)
+        expect(parseBuildOrderText(`produce ${'a-'.repeat(max / 2)}`).ok).toBe(false)
+        expect(parseBuildOrderText(`pause ${'a'.repeat(max / 2)}#${'1'.repeat((max * 9) / 20)}x`).ok).toBe(false)
         expect(performance.now() - started).toBeLessThan(100)
     })
 })

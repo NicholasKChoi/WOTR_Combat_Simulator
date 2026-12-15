@@ -3,6 +3,7 @@ import englishSnapshot from '../../data/aoe4-build-order/aoe4world/english.json'
 import openapi from '../../docs/api/openapi.json'
 import { MAX_REPORTED_ISSUES } from './api'
 import { listBuilds } from './builds'
+import { worstCaseSaveBody } from './cap-test-helpers'
 import type { BuildOrder } from './model'
 import { storedBuildSetSchema } from './build-sets'
 import { storedNamedBuildSchema } from './named-builds'
@@ -23,7 +24,7 @@ import {
     storageEnv,
     type SavedBuild,
 } from './saved-builds'
-import { buildOrderCatalog, checkBuildOrder } from './schema'
+import { SIM_INPUT_BOUNDS, buildOrderCatalog, checkBuildOrder } from './schema'
 import { ENGLISH } from './test-helpers'
 
 vi.mock('./parse-text', async (importOriginal) => {
@@ -166,12 +167,12 @@ describe('checkSaveBuildRequest', () => {
     })
 
     it('rejects a record over the byte cap by UTF-8 bytes, not characters', () => {
-        const source = '€'.repeat(30_000)
+        const source = '€'.repeat(Math.ceil(SAVED_BUILD_MAX_BYTES / 3))
         const result = failure(withOrder({ source }))
         const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, buildOrder: { ...firstBuild, source }, durationSeconds: 600, dataPatch: catalog.dataPatch })).length
         expect(bytes).toBeGreaterThan(SAVED_BUILD_MAX_BYTES)
         expect(source.length).toBeLessThan(SAVED_BUILD_MAX_BYTES)
-        expect(result).toStrictEqual({ ok: false, status: 413, error: { error: `saved build: ${bytes} bytes, more than 65536` } })
+        expect(result).toStrictEqual({ ok: false, status: 413, error: { error: `saved build: ${bytes} bytes, more than ${SAVED_BUILD_MAX_BYTES}` } })
         expect(checkSaveBuildRequest(withOrder({ source: 'short' }), catalog).ok).toBe(true)
     })
 
@@ -247,8 +248,9 @@ describe('checkSaveBuildRequest', () => {
         })
 
         it('returns the text length issue when the formatted text is too long', () => {
-            vi.mocked(formatBuildOrderText).mockReturnValueOnce('x'.repeat(20_001))
-            const message = 'text: 20001 characters, more than 20000'
+            const { max } = SIM_INPUT_BOUNDS.textChars
+            vi.mocked(formatBuildOrderText).mockReturnValueOnce('x'.repeat(max + 1))
+            const message = `text: ${max + 1} characters, more than ${max}`
             expect(failure(withOrder({}))).toStrictEqual({ ok: false, status: 400, error: { error: message, issues: [{ code: 'out-of-range', message }] } })
         })
 
@@ -264,6 +266,37 @@ describe('checkSaveBuildRequest', () => {
             const message = 'build order: reopening it as text would change the build; use whole numbers for times and counts'
             expect(failure(withOrder({}))).toStrictEqual({ ok: false, status: 400, error: { error: message, issues: [{ code: 'invalid', message }] } })
             expect(checkSaveBuildRequest(withOrder({}), catalog).ok).toBe(true)
+        })
+    })
+
+    describe('the worst-case record', () => {
+        const longestPatch = { ...catalog, dataPatch: 'p'.repeat(DATA_PATCH_MAX_CHARS) }
+        const body = worstCaseSaveBody(catalog)
+        const utf8Bytes = (text: string) => new TextEncoder().encode(text).length
+
+        function accepted(request: unknown) {
+            const result = checkSaveBuildRequest(request, longestPatch)
+            expect(result.ok ? 'ok' : JSON.stringify(result.error).slice(0, 200)).toBe('ok')
+            if (!result.ok) throw new Error('unreachable')
+            return result
+        }
+
+        it('accepts the worst-case build with its name at the cap and no source, within the byte cap', () => {
+            expect(body.buildOrder.steps).toHaveLength(SIM_INPUT_BOUNDS.steps.max)
+            expect(body.buildOrder.name).toHaveLength(SAVED_NAME_MAX_CHARS)
+            expect(body.buildOrder).not.toHaveProperty('source')
+            const { json } = accepted(body)
+            expect(utf8Bytes(json)).toBeLessThanOrEqual(SAVED_BUILD_MAX_BYTES)
+        })
+
+        it('answers 413 by UTF-8 bytes when a three-byte source pushes its bytes, but not its characters, over the cap', () => {
+            const base = accepted(body)
+            const room = SAVED_BUILD_MAX_BYTES - utf8Bytes(base.json) - utf8Bytes(',"source":""')
+            const source = '€'.repeat(Math.floor(room / 3) + 1)
+            const result = checkSaveBuildRequest({ ...body, buildOrder: { ...body.buildOrder, source } }, longestPatch)
+            const json = JSON.stringify({ version: 1, buildOrder: { ...base.record.buildOrder, source }, durationSeconds: body.durationSeconds, dataPatch: longestPatch.dataPatch })
+            expect(utf8Bytes(json)).toBeGreaterThan(SAVED_BUILD_MAX_BYTES)
+            expect(result).toStrictEqual({ ok: false, status: 413, error: { error: `saved build: ${utf8Bytes(json)} bytes, more than ${SAVED_BUILD_MAX_BYTES}` } })
         })
     })
 })
@@ -298,9 +331,9 @@ describe('the OpenAPI saved-build examples', () => {
         }
     })
 
-    it('give the 413 examples the byte count of the request example order with a 30000 three-byte source', () => {
+    it('give the 413 examples the byte count of the request example order with a 90000 three-byte source', () => {
         const order = save.requestBody.content['application/json'].examples.buildOrder.value.buildOrder
-        const checked = checkSaveBuildRequest({ buildOrder: { ...order, source: '€'.repeat(30_000) }, durationSeconds: 300 }, catalog)
+        const checked = checkSaveBuildRequest({ buildOrder: { ...order, source: '€'.repeat(90_000) }, durationSeconds: 300 }, catalog)
         if (checked.ok) throw new Error('expected a 413')
         const recordTooLarge = [save, paths['/api/aoe4-build-order/named-builds'].post, paths['/api/aoe4-build-order/named-builds/{id}'].put].map((operation) => exampleValue(operation, '413', 'recordTooLarge'))
         expect(recordTooLarge).toStrictEqual([checked.error, checked.error, checked.error])
