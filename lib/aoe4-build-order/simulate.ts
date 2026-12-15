@@ -389,7 +389,7 @@ function spawnUnit(state: EngineState, entry: SnapshotEntry, at: BuildingInstanc
 }
 
 function payUnit(state: EngineState, instance: BuildingInstance, entry: SnapshotEntry, order: ProductionOrder): void {
-  payCost(state, costOf(entry, 1), entry.baseId === VILLAGER_ID ? 'villagers' : 'military');
+  payCost(state, costOf(entry, 1, instance.baseId), entry.baseId === VILLAGER_ID ? 'villagers' : 'military');
   state.population += entry.costs.popcap;
   const last = order.remaining === 0;
   instance.paid.push({
@@ -420,7 +420,7 @@ const produce: StepHandler<'produce'> = (step, index, state) => {
   if (!hasPopulationRoom(state, popcap)) {
     return { started: false, waitingOn: 'population', detail: populationWait(state, popcap) };
   }
-  const total = costOf(entry, targets.length);
+  const total = costOf(entry, targets.length, step.producer);
   if (!canAffordHeld(state, total)) {
     return { started: false, waitingOn: 'resources', detail: resourceWait(state, heldNeed(total, [state.houseHold])), reserve: total };
   }
@@ -626,7 +626,7 @@ function payOrder(engine: Engine, instance: BuildingInstance): void {
   }
   // A non-villager payment leaves the step reserve and the house hold of each resource the unit costs. Villager
   // payments ignore both: a player keeps the Town Center busy while saving for a step.
-  const cost = costOf(entry, 1);
+  const cost = costOf(entry, 1, instance.baseId);
   const need = entry.baseId === VILLAGER_ID ? cost : heldNeed(cost, [engine.reserve, engine.houseHold]);
   if (!canAfford(engine.resources, need)) {
     engine.needs.push(need);

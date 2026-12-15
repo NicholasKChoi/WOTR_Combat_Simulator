@@ -30,6 +30,16 @@ const snapshotEffectFields = {
 };
 const snapshotEffectSchema = z.object(snapshotEffectFields);
 
+const costsSchema = z.strictObject({
+  food: z.number(),
+  wood: z.number(),
+  gold: z.number(),
+  stone: z.number(),
+  total: z.number(),
+  popcap: z.number(),
+  time: z.number(),
+});
+
 const entrySchema = z.object({
   id: z.string(),
   baseId: z.string(),
@@ -39,15 +49,8 @@ const entrySchema = z.object({
   age: z.number(),
   classes: strings,
   producedBy: strings,
-  costs: z.strictObject({
-    food: z.number(),
-    wood: z.number(),
-    gold: z.number(),
-    stone: z.number(),
-    total: z.number(),
-    popcap: z.number(),
-    time: z.number(),
-  }),
+  costs: costsSchema,
+  productionVariations: z.array(z.object({ venue: z.string(), costs: costsSchema })).optional(),
   effects: z.array(snapshotEffectSchema).optional(),
   description: z.string().optional(),
 });

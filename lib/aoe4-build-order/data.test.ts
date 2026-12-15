@@ -61,6 +61,7 @@ describe('data file schemas', () => {
         expect(unknownCostKeys(englishSnapshot)).toEqual([])
     })
 
+    const hallRow = (f: any) => f.units.find((e: any) => e.id === 'longbowman-2').productionVariations[0]
     type Defect = [string, keyof typeof files, (file: any) => void]
     const defects: Defect[] = [
         ['a 39-hex commit', 'snapshot', (f) => (f.source.commit = f.source.commit.slice(1))],
@@ -74,6 +75,9 @@ describe('data file schemas', () => {
         ['an overlay effect with an empty source', 'civ', (f) => (f.effects[0].source = '')],
         ['an extra oliveoil cost key', 'snapshot', (f) => (f.units[0].costs.oliveoil = 10)],
         ['an entry missing total', 'snapshot', (f) => delete f.units[0].costs.total],
+        ['an extra oliveoil cost key in a production variation', 'snapshot', (f) => (hallRow(f).costs.oliveoil = 10)],
+        ['a string cost in a production variation', 'snapshot', (f) => (hallRow(f).costs.food = '36')],
+        ['a production variation without a venue', 'snapshot', (f) => delete hallRow(f).venue],
     ]
 
     it.each(defects)('rejects %s', (_name, file, mutate) => {

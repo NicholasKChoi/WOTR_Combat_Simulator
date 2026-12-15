@@ -23,7 +23,23 @@ export interface SnapshotEffect {
   type: string;
 }
 
-/** One unit, building, technology or upgrade of the snapshot; upstream entries keep every field, and only the ones the simulator reads are typed (Data sources). */
+/** The resource, population and time cost of a snapshot entry. */
+export interface SnapshotCosts {
+  food: number;
+  wood: number;
+  gold: number;
+  stone: number;
+  popcap: number;
+  time: number;
+}
+
+/** The cost of a unit when produced at one building (`venue`, a baseId); the simulator reads only its food, wood, gold and stone. */
+export interface ProductionVariation {
+  venue: string;
+  costs: SnapshotCosts;
+}
+
+/** One unit, building, technology or upgrade of the snapshot; upstream entries keep every field, and only the ones the snapshot schema checks are typed (Data sources). */
 export interface SnapshotEntry {
   id: string;
   baseId: string;
@@ -33,7 +49,8 @@ export interface SnapshotEntry {
   age: number;
   classes: string[];
   producedBy: string[];
-  costs: { food: number; wood: number; gold: number; stone: number; popcap: number; time: number };
+  costs: SnapshotCosts;
+  productionVariations?: ProductionVariation[];
   effects?: SnapshotEffect[];
   description?: string;
 }
