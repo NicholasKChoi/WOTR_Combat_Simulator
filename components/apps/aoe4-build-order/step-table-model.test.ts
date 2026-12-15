@@ -110,6 +110,11 @@ describe('changeAction', () => {
         expect(changeAction(step, action, options)).toEqual({ ...defaultStep(action, options), trigger: step.trigger, reaction: true })
     })
 
+    it.each(ACTIONS)('keeps skipAfterSeconds on a change to %s and drops the fields that action does not take', (action) => {
+        const from: BuildStep = action === 'produce' ? { ...build, then: 'gold', skipAfterSeconds: 30 } : { ...produce, count: 3, rally: 'gold', skipAfterSeconds: 30 }
+        expect(changeAction(from, action, options)).toEqual({ ...defaultStep(action, options), skipAfterSeconds: 30 })
+    })
+
     it('adds no repeat key to a step without one', () => {
         expect('repeat' in changeAction(build, 'move', options)).toBe(false)
     })

@@ -52,14 +52,15 @@ later spread of outcomes is a new field beside the existing ones, not a change t
   input outside its bound is an `out-of-range` issue; nothing is simulated.
 
 A non-integer where an integer is required, and a non-finite number, are also `out-of-range`. The bounds
-apply to a pasted order too: the page converts the paste with `textToBuildOrder`, which caps it at 100,000
+apply to a pasted order too: the page converts the paste with `textToBuildOrder`, which caps it at 120,000
 characters and checks each parsed line like a JSON step. The route accepts only JSON, so the character cap is
 not a route bound.
 
 | field | type | min..max | default |
 |---|---|---|---|
-| paste text (page-side conversion) / steps | | 100,000 chars / 1000 steps, written and after repeats | |
+| paste text (page-side conversion) / steps | | 120,000 chars / 1000 steps, written and after repeats | |
 | `repeat` (`build`, `move`) | int | 1..200 | once |
+| `skipAfterSeconds` (every action) | int | 1..3600 | never skips |
 | `durationSeconds` | int | 60..3600 | 1200 |
 | `Trigger.seconds` | int | 0..3600 (the largest `durationSeconds`) | |
 | `Trigger.count` (villagers) | int | 1..200 (a request cap) | |
@@ -170,14 +171,29 @@ meaning "not before" that time), a villager count (`at N vils`, counting village
 out (`depleted`, holding from the instant that node ref's stock reaches 0) or a bank amount (`bank`,
 holding while the banked amount of one resource is at least `atLeast`; it reads the bank and never
 changes it). A non-reaction step arms when its trigger holds and every earlier non-reaction step has
-started; a step without a trigger arms as soon as those steps have started. Once armed, it waits while any check in the wait
+started or been skipped; a step without a trigger arms as soon as those steps have started or been skipped. Once armed, it waits while any check in the wait
 reasons table ([Outputs](aoe4-build-order-format.md#outputs)) fails, then starts. `waitSeconds = startedAt - armedAt`. At the horizon, a
-step that never armed is `not-reached`, and a step that armed but never started is `waiting`. Each offer
+step that never armed is `not-reached`, a step that was skipped is `skipped`, and any other step that armed but never started is `waiting`. Each offer
 runs the checks of the step's action in order (an age, then a missing building, then villagers or population, then resources,
 then a busy building) and reports the first that fails: its reason as `waitingOn` and what it waits for
 as `waitingFor`, such as the age, the building, the villagers at a node or the resources short. Each
 interval of waiting adds its seconds to `waitBreakdown` under the reason and to `waitDetails` under the
 target ([Wait details](aoe4-build-order-format.md#wait-details)). Recording them changes no timing.
+
+A step with `skipAfterSeconds` N (`skip after Ns` in paste) is skipped when it has not started N seconds
+after its `armedAt`. The timer runs from `armedAt`, so a step that never arms is never skipped and stays
+`not-reached`, and a started step (`in-progress` or `completed`, continuous production included) never
+skips. The engine wakes at exactly `armedAt + N`. An instant offers the steps twice, around the events due
+then; the first offer only tries to start the step, and the skip is decided in the instant's last offer, so
+a step that can start at exactly `armedAt + N`, even through an event due then (a villager arriving at its
+`from` node, a house completing), starts: starting wins. A step that did not start is then `skipped` with
+`skippedAt = armedAt + N`, and the next step is offered in the same instant. A skipped step spends nothing
+and its waiting stops: `waitSeconds = skippedAt - armedAt`, `waitBreakdown` and `waitDetails` sum to it,
+and `waitingOn` and `waitingFor` keep their last values. It gets a `step-skipped` warning (severity `info`,
+`at` its `skippedAt`) and no `step-stuck` warning. A step still waiting at the horizon with
+`armedAt + N` after it is `waiting`, with the `step-stuck` warning. A reaction with the field is skipped the
+same way; since reactions never block, the skip only ends its wait, and a skipped reaction is not offered
+again. Each copy of a repeated step has its own `armedAt` and timer.
 
 A step marked `reaction` (only a `depleted` step may be one) arms when its trigger holds, without waiting
 for earlier steps, and never delays a later step. Because run-outs apply first in the instant, its
@@ -196,7 +212,7 @@ next step. Each copy keeps the step's trigger and `reaction` and arms by the rul
 copy re-checks its own trigger when it is reached, after the copy before it started. Copies of a `reaction`
 step all arm when their trigger holds (a `depleted` run-out arms them at that instant) and are offered in
 copy order, each seeing what the earlier copies left. The result is the same as the step written out N
-times, apart from each `steps` entry's `source` and `copy` and the `step-stuck` message.
+times, apart from each `steps` entry's `source` and `copy` and the `step-stuck` and `step-skipped` messages.
 
 **Priority.** At most one non-reaction step is armed and not started at a time. A step waiting on
 resources reserves its cost; a reaction never reserves. A producer's order skips paying its next unit if
@@ -208,13 +224,14 @@ instance that does not exist reserves nothing; a step waiting for a busy buildin
 an instance it holds (Queues) pays nothing for its order. At one instant, steps start before orders pay,
 so a step wins a tie with an order payment: an instance whose unit or research ends at that instant is
 free for a waiting step before its order pays its next unit. A due auto-house also holds its cost back
-from steps and non-villager orders (Houses and supply).
+from steps and non-villager orders (Houses and supply). A skipped step stops reserving and holding at its
+skip instant, so a producer order its reserve held back pays at that instant.
 
 **Queues.** Each building instance has one queue, which holds its paid units and its running research. An
 instance is free for a step when nothing is paid in its queue and it is not held for another step; an
 instance whose order cannot pay right now is free. A `produce` or `research` step starts only on free
 instances; until then it waits on `prerequisite`, and a target that never frees leaves it `waiting` at the
-horizon with the `step-stuck` warning. `pause`, `rally`, `build` and `move` never wait for a building.
+horizon with the `step-stuck` warning, unless its `skipAfterSeconds` runs out first. `pause`, `rally`, `build` and `move` never wait for a building.
 `pause` clears the order. A step names a building by `baseId`, which applies to every instance, or by
 `instance` (1-based) for one.
 
@@ -511,7 +528,7 @@ when infinite) and `depletedAt` (`null` when the ref is still stocked at the hor
 | `farm-idle` | `warning` | at most once per run, at the first instant a villager arrives, or starts, at `farm` with no free farm (0 for starting farmers); `idleVillagers` adds up every such villager, including those a farm takes later. Message: `3 villagers arrived at farm from 0:50 on with no free farm and wait idle until one is built.` |
 
 Warnings are sorted by `at`; at one instant node warnings come first in node-ref order, with `node-depleted`
-before `idle-arrival` for the same ref, then `farm-idle`, then `step-stuck` by step index in the result's `steps` (after repeats).
+before `idle-arrival` for the same ref, then `farm-idle`, then `step-stuck` and `step-skipped` together by step index in the result's `steps` (after repeats).
 
 ## Severity
 
@@ -524,6 +541,7 @@ Every message the simulator returns has a severity level: `error`, `warning`, `i
 | `idle-arrival` | `warning` |
 | `farm-idle` | `warning` |
 | `step-stuck` | `warning` |
+| `step-skipped` | `info` |
 | `tech-effect-ignored`, `tech-effect-unmodeled` | `debug` |
 
 No item in a result has `error`: an invalid request is rejected before any simulation. The page lists

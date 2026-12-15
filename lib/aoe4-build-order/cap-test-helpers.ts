@@ -55,12 +55,14 @@ function actionCandidates(catalog: BuildOrderCatalog): BuildStep[] {
 }
 
 /**
- * The valid step with the longest paste line, over every trigger and every action with each catalog id; a research
- * step is left out because one tech can be researched only once, so it cannot fill an order.
+ * The valid step with the longest paste line, over every trigger and every action with each catalog id, each with
+ * skipAfterSeconds at its widest; a research step is left out because one tech can be researched only once, so it
+ * cannot fill an order.
  */
 export function worstCaseStep(catalog: BuildOrderCatalog): BuildStep {
   const actions = actionCandidates(catalog).filter((step) => step.action !== 'research');
-  const steps = triggerCandidates(catalog).flatMap((trigger) => actions.map((action): BuildStep => ({ ...trigger, ...action })));
+  const skipAfterSeconds = widestNumber('skipAfterSeconds');
+  const steps = triggerCandidates(catalog).flatMap((trigger) => actions.map((action): BuildStep => ({ ...trigger, ...action, skipAfterSeconds })));
   return longest(steps, (step) => formatBuildStep(step).length);
 }
 

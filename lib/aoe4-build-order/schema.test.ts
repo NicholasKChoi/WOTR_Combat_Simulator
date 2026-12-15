@@ -615,6 +615,35 @@ describe('checkBuildOrder cross-field and start rules', () => {
     })
 })
 
+describe('checkBuildOrder skipAfterSeconds', () => {
+    const shift = { action: 'move', count: 1, from: 'sheep', to: 'wood' }
+
+    it.each<[string, object]>([
+        ['produce', { action: 'produce', producer: TC, unit: 'villager' }],
+        ['pause', pause],
+        ['build', { action: 'build', building: 'house', from: 'wood' }],
+        ['research', { action: 'research', tech: 'wheelbarrow' }],
+        ['move', shift],
+        ['rally', { action: 'rally', producer: TC, to: 'wood' }],
+        ['a reaction move', { ...shift, trigger: { kind: 'depleted', node: 'sheep' }, reaction: true }],
+    ])('keeps 1 and 3600 on %s and reports 0 as out-of-range', (_, step) => {
+        for (const skipAfterSeconds of [1, 3600]) {
+            const value = order([{ ...step, skipAfterSeconds }])
+            expect(checkBuildOrder(value, catalog)).toStrictEqual({ ok: true, order: value })
+        }
+        expect(onlyIssue(order([{ ...step, skipAfterSeconds: 0 }]))).toStrictEqual({ code: 'out-of-range', message: 'steps[0]: skipAfterSeconds: 0 is outside 1..3600', step: 0 })
+    })
+
+    it.each<[unknown, BuildOrderIssue['code'], string]>([
+        [3601, 'out-of-range', 'steps[0]: skipAfterSeconds: 3601 is outside 1..3600'],
+        [1.5, 'out-of-range', 'steps[0]: skipAfterSeconds: 1.5 is not an integer'],
+        ['30', 'syntax', 'steps[0]: skipAfterSeconds must be a number'],
+        [null, 'syntax', 'steps[0]: skipAfterSeconds must be a number'],
+    ])('reports skipAfterSeconds %j as one %s issue on the step', (skipAfterSeconds, code, message) => {
+        expect(onlyIssue(order([{ ...shift, skipAfterSeconds }]))).toStrictEqual({ code, message, step: 0 })
+    })
+})
+
 describe('checkBuildOrder repeated research', () => {
     const tech = (id: string, more: object = {}) => ({ action: 'research', tech: id, ...more })
 
@@ -1022,7 +1051,7 @@ describe('checkSimInputs fields', () => {
 describe('bounds and defaults', () => {
     it('keeps the request bounds', () => {
         const rows = [
-            'textChars 0 100000 int',
+            'textChars 0 120000 int',
             'steps 0 1000 int',
             'durationSeconds 60 3600 int',
             'triggerSeconds 0 3600 int',
@@ -1030,6 +1059,7 @@ describe('bounds and defaults', () => {
             'triggerAtLeast 0 100000 int',
             'count 1 200 int',
             'repeat 1 200 int',
+            'skipAfterSeconds 1 3600 int',
             'builders 1 200 int',
             'houseBuilders 1 200 int',
             'instance 1 200 int',

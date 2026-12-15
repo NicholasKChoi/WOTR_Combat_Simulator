@@ -71,6 +71,7 @@ export function changeAction(step: BuildStep, action: Action, options: StepOptio
     const next: BuildStep = defaultStep(action, options)
     if (step.trigger !== undefined) next.trigger = step.trigger
     if (step.reaction !== undefined) next.reaction = step.reaction
+    if (step.skipAfterSeconds !== undefined) next.skipAfterSeconds = step.skipAfterSeconds
     if (step.repeat !== undefined && REPEATABLE_ACTIONS.includes(action)) next.repeat = step.repeat
     return next
 }

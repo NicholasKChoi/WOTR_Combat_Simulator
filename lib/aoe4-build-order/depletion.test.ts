@@ -220,6 +220,12 @@ describe('sortWarnings', () => {
         expect(sortWarnings(given).map((w) => w.code)).toEqual(['node-depleted', 'idle-arrival', 'farm-idle', 'step-stuck'])
     })
 
+    it('sorts step-skipped by at, and at one instant after farm-idle and with step-stuck by step', () => {
+        const skipped = (step: number, at: number): SimWarning => ({ code: 'step-skipped', severity: 'info', message: '', step, waitingOn: 'villagers', at })
+        const given = [skipped(3, 10), stuck(5, 10), farmIdle(10), skipped(1, 10), stuck(2, 10), node('node-depleted', 'sheep', 10), skipped(0, 12), skipped(6, 5)]
+        expect(sortWarnings(given)).toEqual([skipped(6, 5), node('node-depleted', 'sheep', 10), farmIdle(10), skipped(1, 10), stuck(2, 10), skipped(3, 10), stuck(5, 10), skipped(0, 12)])
+    })
+
     it('returns a new array, leaves its input alone and is idempotent', () => {
         const input = [...shuffled]
         const once = sortWarnings(input)

@@ -549,6 +549,52 @@ describe('start line', () => {
     })
 })
 
+describe('skip after', () => {
+    it.each<[string, BuildStep]>([
+        [
+            'at 12 vils produce villager from capital-town-center#2 x3 -> gold#2 walk 4s skip after 30s',
+            { trigger: { kind: 'villagers', count: 12 }, action: 'produce', producer: 'capital-town-center', instance: 2, unit: 'villager', count: 3, rally: 'gold#2', walkSeconds: 4, skipAfterSeconds: 30 },
+        ],
+        ['@1:30 pause barracks#2 skip after 10s', { trigger: { kind: 'time', seconds: 90 }, action: 'pause', producer: 'barracks', instance: 2, skipAfterSeconds: 10 }],
+        [
+            'when wood >= 150 build barracks with 2 from wood then gold walk 5s x3 skip after 60s',
+            { trigger: { kind: 'bank', resource: 'wood', atLeast: 150 }, action: 'build', building: 'barracks', builders: 2, from: 'wood', then: 'gold', walkSeconds: 5, repeat: 3, skipAfterSeconds: 60 },
+        ],
+        ['research wheelbarrow at mill skip after 45s', { action: 'research', tech: 'wheelbarrow', at: 'mill', skipAfterSeconds: 45 }],
+        [
+            'whenever sheep runs out move all sheep to wood walk 3s x2 skip after 30s',
+            { trigger: { kind: 'depleted', node: 'sheep' }, reaction: true, action: 'move', count: 'all', from: 'sheep', to: 'wood', walkSeconds: 3, repeat: 2, skipAfterSeconds: 30 },
+        ],
+        ['rally capital-town-center -> gold walk 2s skip after 20s', { action: 'rally', producer: 'capital-town-center', to: 'gold', walkSeconds: 2, skipAfterSeconds: 20 }],
+    ])('parses %j and prints it back in the same place', (text, expected) => {
+        expect(step(text)).toStrictEqual(expected)
+        expect(formatBuildStep(step(text))).toBe(text)
+    })
+
+    it.each([
+        ['move 2 sheep to wood skip after 30s walk 4s', "unexpected token 'walk'"],
+        ['build farm from wood skip after 30s x3', "unexpected token 'x3'"],
+        ['produce villager from capital-town-center skip after 30s x3', "unexpected token 'x3'"],
+        ['move 2 sheep to wood skip after 30s now', "unexpected token 'now'"],
+        ['move 2 sheep to wood skip after', 'expected skip seconds like 30s, got end of line'],
+        ['move 2 sheep to wood skip after 30', "expected skip seconds like 30s, got '30'"],
+        ['move 2 sheep to wood skip after 1.5s', "expected skip seconds like 30s, got '1.5s'"],
+        ['move 2 sheep to wood skip 30s', "expected 'after', got '30s'"],
+    ])('rejects %j on its line', (line, reason) => {
+        expect(onlyIssue(`start -> sheep\n${line}`)).toStrictEqual({ code: 'syntax', message: `line 2: ${reason}`, line: 2 })
+    })
+
+    it.each([0, 3601])('parses skip after %is and validation reports out-of-range', (seconds) => {
+        const text = `move 2 sheep to wood skip after ${seconds}s`
+        expect(step(text).skipAfterSeconds).toBe(seconds)
+        expect(validationCode(text)).toBe('out-of-range')
+    })
+
+    it('rejects it on a start line', () => {
+        expect(onlyIssue('start 6 sheep -> sheep skip after 30s')).toStrictEqual({ code: 'syntax', message: "line 1: 'start' takes no 'skip after'", line: 1 })
+    })
+})
+
 describe('multiple issues', () => {
     it('reports one issue per bad line in line order', () => {
         const found = issues('pause a\nbogus\n@1:61 pause a\n\npause B extra\nmove 1 sheep to wood\nstart -> sheep')

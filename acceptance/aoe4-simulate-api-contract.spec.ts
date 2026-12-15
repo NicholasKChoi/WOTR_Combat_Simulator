@@ -109,7 +109,7 @@ test.describe('spec structure', () => {
 
   test('every SimWarning variant is closed, requires every property and is tagged by a code const', () => {
     const variants: Schema[] = schemas.SimWarning.oneOf
-    expect(variants.map((v) => (v.properties!.code as { const?: string }).const)).toEqual(['node-depleted', 'idle-arrival', 'farm-idle', 'step-stuck'])
+    expect(variants.map((v) => (v.properties!.code as { const?: string }).const)).toEqual(['node-depleted', 'idle-arrival', 'farm-idle', 'step-stuck', 'step-skipped'])
     for (const variant of variants) {
       expect(variant.additionalProperties).toBe(false)
       expect([...variant.required!].sort()).toEqual(keys(variant.properties!))
@@ -211,6 +211,7 @@ test.describe('bounds match SIM_INPUT_BOUNDS', () => {
     triggerAtLeast: () => [trigger('bank').properties.atLeast],
     count: () => [variant('produce').properties.count, variant('move').properties.count.oneOf[0]],
     repeat: () => ['produce', 'rally', 'pause', 'build', 'research', 'move'].map((a) => variant(a).properties.repeat),
+    skipAfterSeconds: () => ['produce', 'rally', 'pause', 'build', 'research', 'move'].map((a) => variant(a).properties.skipAfterSeconds),
     builders: () => [variant('build').properties.builders],
     houseBuilders: () => [overrides.houseBuilders],
     instance: () => ['produce', 'rally', 'pause'].map((a) => variant(a).properties.instance),
@@ -345,6 +346,17 @@ test.describe('real responses against the schemas', () => {
     const extra = structuredClone(body)
     extra.productionBuildings[0].extra = 1
     expectInvalid('SimulationResult', extra)
+  })
+
+  test('a real 200 with a skipped step validates; a skipped status without skippedAt does not', async ({ request }) => {
+    const move = { action: 'move', count: 1, from: 'gold', to: 'wood', skipAfterSeconds: 30 }
+    const body = await expect200(request, buildOrderBody([move, PRODUCE]))
+    expect(body.steps[0]).toMatchObject({ status: 'skipped', armedAt: 0, skippedAt: 30 })
+    expect(body.warnings.filter((w: SimWarning) => w.code === 'step-skipped')).toHaveLength(1)
+
+    const { skippedAt, ...withoutSkippedAt } = body.steps[0]
+    expect(skippedAt).toBe(30)
+    expectInvalid('SimulationResult', { ...body, steps: [withoutSkippedAt, ...body.steps.slice(1)] })
   })
 
   test('a real 400 validates; an issue with an extra property does not', async ({ request }) => {
@@ -510,15 +522,17 @@ test.describe('exported types match the spec', () => {
     WarningKeys<'idle-arrival'>,
     WarningKeys<'farm-idle'>,
     WarningKeys<'step-stuck'>,
+    WarningKeys<'step-skipped'>,
   ] = [
     nodeWarning,
     nodeWarning,
     { code: true, severity: true, message: true, at: true, idleVillagers: true },
     { code: true, severity: true, message: true, step: true, waitingOn: true, at: true },
+    { code: true, severity: true, message: true, step: true, waitingOn: true, at: true },
   ]
   const unitSeries: Record<keyof UnitSeries, true> = { unitId: true, baseId: true, name: true, lineName: true, tier: true, counts: true }
   const buildingSeries: Record<keyof BuildingSeries, true> = { baseId: true, name: true, counts: true }
-  const stepTiming: Record<keyof StepTiming, true> = { step: true, source: true, copy: true, status: true, armedAt: true, startedAt: true, completedAt: true, waitSeconds: true, waitingOn: true, waitBreakdown: true, waitingFor: true, waitDetails: true }
+  const stepTiming: Record<keyof StepTiming, true> = { step: true, source: true, copy: true, status: true, armedAt: true, startedAt: true, completedAt: true, skippedAt: true, waitSeconds: true, waitingOn: true, waitBreakdown: true, waitingFor: true, waitDetails: true }
   const stepWaitEntry: Record<keyof StepWaitEntry, true> = { detail: true, seconds: true }
   type DetailKeys<K extends StepWaitDetail['kind']> = Record<keyof Extract<StepWaitDetail, { kind: K }>, true>
   const stepWaitDetailVariants: [

@@ -236,6 +236,10 @@ function parseAction(t: Tokens, { trigger, reaction }: ParsedTrigger): BuildStep
   if (repeat) {
     step.repeat = Number(repeat[1]);
   }
+  if (t.accept('skip')) {
+    t.keyword('after');
+    step.skipAfterSeconds = Number(t.take('skip seconds like 30s', SECONDS)[1]);
+  }
   if (!trigger) {
     return step;
   }
@@ -293,6 +297,9 @@ export function parseBuildOrderText(text: string): ParseTextResult {
           throw new LineError(`'start' must come before every step`);
         }
         const parsed = parseStart(t);
+        if (t.peek() === 'skip') {
+          throw new LineError(`'start' takes no 'skip after'`);
+        }
         t.end();
         start = parsed;
         lines.start = line;
@@ -399,9 +406,10 @@ function formatAction(step: BuildStep): string {
   }
 }
 
-/** Formats one step as its paste line, trigger first (Build order input). */
+/** Formats one step as its paste line, trigger first and any `skip after` last (Build order input). */
 export function formatBuildStep(step: BuildStep): string {
-  return words(formatTrigger(step), formatAction(step));
+  const skip = step.skipAfterSeconds === undefined ? undefined : `skip after ${step.skipAfterSeconds}s`;
+  return words(formatTrigger(step), formatAction(step), skip);
 }
 
 /** Formats a BuildOrder as paste text, one line per step. Total: never throws. Numbers print as String(n), so only non-negative integer orders re-parse equal (Build order input). */

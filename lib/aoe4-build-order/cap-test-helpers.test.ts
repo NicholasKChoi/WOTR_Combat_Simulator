@@ -20,7 +20,8 @@ function longestValid(candidates: BuildStep[], measure: (step: BuildStep) => num
     return measure(found)
 }
 
-// Every value each field can take from the catalog, numbers at their bound max, checked only by checkBuildOrder.
+// Every value each field can take from the catalog, numbers at their bound max, checked only by checkBuildOrder; every
+// step carries skipAfterSeconds, which any action takes.
 function everyAction(): BuildStep[] {
     const { buildings, units, techs } = catalog
     const walkSeconds = top('walkSeconds')
@@ -38,7 +39,7 @@ function everyAction(): BuildStep[] {
         ...buildings.flatMap((producer) => NODE_REFS.map((to) => ({ action: 'rally', producer, instance, to, walkSeconds }))),
         ...techs.flatMap((tech) => [{ action: 'research', tech }, ...buildings.map((at) => ({ action: 'research', tech, at }))]),
     ]
-    return steps as BuildStep[]
+    return steps.map((step) => ({ ...step, skipAfterSeconds: top('skipAfterSeconds') })) as BuildStep[]
 }
 
 function everyTrigger(): BuildStep[] {
@@ -93,6 +94,12 @@ describe('worstCaseStep', () => {
         const actionLength = longestValid(everyAction(), (found) => formatBuildStep(found).length)
         expect(passes(step)).toBe(true)
         expect(formatBuildStep(step).length).toBe(triggerLength + actionLength)
+    })
+
+    it('carries skipAfterSeconds at its widest, written last on its paste line', () => {
+        const step = worstCaseStep(catalog)
+        expect(step.skipAfterSeconds).toBe(top('skipAfterSeconds'))
+        expect(formatBuildStep(step).endsWith(` skip after ${top('skipAfterSeconds')}s`)).toBe(true)
     })
 })
 

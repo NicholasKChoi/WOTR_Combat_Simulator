@@ -144,14 +144,19 @@ then repeats until the last sample time is reached.
    house pass.
 - The series are sampled for every sample time up to the current time (`sampleTimes` lays them out).
 - `nextWake` picks the next time anything can change: the next sample, the next run-out, the next scheduled
-   event, the wake time of the armed step's trigger, and the time each waiting need becomes affordable.
+   event, the wake time of the armed step's trigger, the time each waiting need becomes affordable, and the
+   skip instant (`armedAt + skipAfterSeconds`) of each waiting step with `skipAfterSeconds`.
 - Income is credited up to that time, wait time is accrued to the steps still waiting, and the clock moves.
 
 Where the pieces plug in:
 
 - `offerSteps` offers reaction steps, then the step at the cursor. Each step goes to its handler in
   `stepHandlers` (`produce`, `pause`, `rally`, `research`, `build`, `move`); `research` is
-  `researchHandler` from `research.ts`.
+  `researchHandler` from `research.ts`. In the instant's last `offerSteps` only (the one after
+  `applyDueEvents`), `offerStep` skips a step that did not start once `skipAfterSeconds` have passed since its
+  `armedAt`: it sets `skippedAt`, sets no reserve or hold for it, and the cursor moves on in the same pass; a
+  skipped reaction is not offered again. Rules:
+  [Ordering and triggers](../../docs/aoe4-build-order.md#model-rules).
 - A handler that cannot start a step returns what the step waits for as a wait detail built with `wait-detail.ts`.
   `offerStep` stores it as `waitingFor`, and `accrueWait` adds each waiting interval's seconds to `waitBreakdown`
   by reason and to `waitDetails` by target. Rules:
@@ -168,8 +173,9 @@ Where the pieces plug in:
 - Effects and rates: `gather.ts` and the production time calculation read `modifiedValue` from `effects.ts`;
   `civ-rules.ts` hooks are called through the engine's rules.
 - Houses: `runHousePass` calls `planAutoHouse` in `houses.ts`.
-- Result assembly, after the loop ends: each step gets its final status, then the depletion results, the
-  step-stuck warnings and the farm idle warnings are sorted into `warnings`, and the series, markers, notes and
+- Result assembly, after the loop ends: each step gets its final status (`skipped` when it has a `skippedAt`),
+  then the depletion results, the step-stuck warnings, the step-skipped warnings and the farm idle warnings
+  are sorted into `warnings`, and the series, markers, notes and
   step timings are returned as the `SimulationResult`. `unitSeries` builds `unitsProduced` with `unitLineName`.
 
 ## Where to change what

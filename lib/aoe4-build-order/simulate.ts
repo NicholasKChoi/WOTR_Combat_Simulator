@@ -149,7 +149,7 @@ interface Engine extends EngineState {
   readonly gathered: Resources;
   // Sorted by time; ties keep schedule order.
   readonly events: ScheduledEvent[];
-  // First non-reaction step not yet started; every earlier non-reaction step has started.
+  // First non-reaction step not yet started or skipped; every earlier non-reaction step has started or been skipped.
   cursor: number;
   // What the armed cursor step reserves while it waits on resources or a busy building.
   reserve: Readonly<Resources> | undefined;
@@ -554,8 +554,14 @@ const move: StepHandler<'move'> = (step, index, state) => {
 /** The step handler of each action (Extension points). */
 export const stepHandlers: { [A in BuildStep['action']]?: StepHandler<A> } = { produce, pause, rally, research: researchHandler, build, move };
 
-// Arms the step if its trigger holds, then tries to start it; null while it stays unarmed.
-function offerStep(engine: Engine, index: number): StepStart | null {
+// The instant a step with skipAfterSeconds is skipped if it has not started; nextWake wakes at this same sum.
+function skipDueAt(step: BuildStep, timing: StepTiming): number | null {
+  return step.skipAfterSeconds === undefined || timing.armedAt === null ? null : timing.armedAt + step.skipAfterSeconds;
+}
+
+// Arms the step if its trigger holds, then tries to start it; null while it stays unarmed. Only the instant's last
+// offer pass skips a step that did not start, so an event due at the skip instant can still let it start.
+function offerStep(engine: Engine, index: number, lastPass: boolean): StepStart | 'skipped' | null {
   const step = engine.order.steps[index];
   const timing = engine.steps[index];
   if (timing.armedAt === null) {
@@ -569,6 +575,12 @@ function offerStep(engine: Engine, index: number): StepStart | null {
   if (outcome.started === false) {
     timing.waitingOn = outcome.waitingOn;
     timing.waitingFor = outcome.detail;
+    const skipAt = skipDueAt(step, timing);
+    if (lastPass && skipAt !== null && engine.time >= skipAt) {
+      timing.skippedAt = engine.time;
+      timing.waitSeconds = timing.skippedAt - timing.armedAt;
+      return 'skipped';
+    }
     return outcome;
   }
   timing.waitingOn = null;
@@ -578,33 +590,35 @@ function offerStep(engine: Engine, index: number): StepStart | null {
   return outcome;
 }
 
-function offerReactions(engine: Engine): void {
+function offerReactions(engine: Engine, lastPass: boolean): void {
   engine.reactionNeeds = [];
   engine.order.steps.forEach((step, index) => {
-    if (!isReaction(step) || engine.steps[index].startedAt !== null) {
+    const timing = engine.steps[index];
+    if (!isReaction(step) || timing.startedAt !== null || timing.skippedAt !== null) {
       return;
     }
-    const outcome = offerStep(engine, index);
-    if (outcome?.started === false && outcome.reserve) {
+    const outcome = offerStep(engine, index, lastPass);
+    if (outcome !== null && outcome !== 'skipped' && outcome.started === false && outcome.reserve) {
       engine.reactionNeeds.push({ step: index, cost: outcome.reserve });
     }
   });
 }
 
-function offerSteps(engine: Engine): void {
+// A skipped step sets no reserve or hold, so what it held is free in the same instant.
+function offerSteps(engine: Engine, lastPass: boolean): void {
   engine.reserve = undefined;
-  offerReactions(engine);
+  offerReactions(engine, lastPass);
   engine.held = null;
   const steps = engine.order.steps;
   for (; engine.cursor < steps.length; engine.cursor += 1) {
     if (isReaction(steps[engine.cursor])) {
       continue;
     }
-    const outcome = offerStep(engine, engine.cursor);
+    const outcome = offerStep(engine, engine.cursor, lastPass);
     if (outcome === null) {
       return;
     }
-    if (outcome.started === false) {
+    if (outcome !== 'skipped' && outcome.started === false) {
       engine.reserve = outcome.reserve;
       engine.held = outcome.hold?.length ? { step: engine.cursor, instances: new Set(outcome.hold) } : null;
       return;
@@ -754,12 +768,12 @@ function recordRunOuts(engine: Engine): void {
 function runInstant(engine: Engine): void {
   collectRunOuts(engine);
   runHousePass(engine);
-  offerSteps(engine);
+  offerSteps(engine, false);
   applyDueEvents(engine);
   // Events change population, supply and builders, so the hold is recomputed before steps are offered again; a
   // step refused for supply in the first pass is offered again after this instant's houses complete.
   runHousePass(engine);
-  offerSteps(engine);
+  offerSteps(engine, true);
   startProduction(engine);
   runHousePass(engine);
 }
@@ -844,9 +858,16 @@ function affordableAt(engine: Engine, need: Readonly<Resources>, income: Resourc
   return at;
 }
 
-// Events due now are handled by the caller; this is the next later time anything can change.
-function nextWake(engine: Engine, income: Resources, rateOf: RefRate, nextSample: number): number {
+// Events due now are handled by the caller; this is the next later time anything can change, including the skip
+// instant of each waiting step with skipAfterSeconds.
+function nextWake(engine: Engine, income: Resources, rateOf: RefRate, nextSample: number, waiting: readonly number[]): number {
   const candidates = [nextSample];
+  for (const index of waiting) {
+    const skipAt = skipDueAt(engine.order.steps[index], engine.steps[index]);
+    if (skipAt !== null) {
+      candidates.push(skipAt);
+    }
+  }
   const runOut = nextRunOut(engine.stock, engine.gatherers, rateOf, engine.time);
   if (runOut !== null) {
     candidates.push(runOut);
@@ -924,7 +945,7 @@ function createEngine({ order, copies }: ExpandedOrder, data: GameData, inputs: 
     walking: 0,
     population: 0,
     supply: 0,
-    steps: copies.map(({ source, copy }, step) => ({ step, source, copy, status: 'not-reached', armedAt: null, startedAt: null, completedAt: null, waitSeconds: 0, waitingOn: null, waitBreakdown: {}, waitingFor: null, waitDetails: [] })),
+    steps: copies.map(({ source, copy }, step) => ({ step, source, copy, status: 'not-reached', armedAt: null, startedAt: null, completedAt: null, skippedAt: null, waitSeconds: 0, waitingOn: null, waitBreakdown: {}, waitingFor: null, waitDetails: [] })),
     spent: { villagers: 0, military: 0, buildings: 0, research: 0 },
     spawnedPopulation: 0,
     populationCapReachedAt: null,
@@ -991,29 +1012,48 @@ export function accrueWait(engine: Pick<Engine, 'steps'>, stepIndexes: readonly 
   }
 }
 
-// The armed cursor step and every armed reaction not yet started.
+// The armed cursor step and every armed reaction not yet started; a skipped step no longer waits.
 function waitingSteps(engine: Engine): number[] {
-  return engine.steps.filter((timing) => timing.armedAt !== null && timing.startedAt === null).map((timing) => timing.step);
+  return engine.steps.filter((timing) => timing.armedAt !== null && timing.startedAt === null && timing.skippedAt === null).map((timing) => timing.step);
+}
+
+// The submitted step number and action, with the copy for a step with two or more copies.
+function stepLabel(timing: StepTiming, engine: Engine): string {
+  const action = engine.order.steps[timing.step].action;
+  const copies = engine.steps.filter((other) => other.source === timing.source).length;
+  return `step ${timing.source + 1} (${copies > 1 ? `${action}, copy ${timing.copy} of ${copies}` : action})`;
 }
 
 function stepStuckWarning(timing: StepTiming, engine: Engine): SimWarning {
   const { waitingOn, armedAt } = timing;
-  const action = engine.order.steps[timing.step].action;
-  const copies = engine.steps.filter((other) => other.source === timing.source).length;
-  const label = copies > 1 ? `${action}, copy ${timing.copy} of ${copies}` : action;
   return {
     code: 'step-stuck',
     severity: 'warning',
-    message: `step ${timing.source + 1} (${label}) was still waiting on ${waitingOn} at ${formatMinSec(engine.inputs.durationSeconds)}, from ${formatMinSec(armedAt!)}.`,
+    message: `${stepLabel(timing, engine)} was still waiting on ${waitingOn} at ${formatMinSec(engine.inputs.durationSeconds)}, from ${formatMinSec(armedAt!)}.`,
     step: timing.step,
     waitingOn: waitingOn!,
     at: armedAt!,
   };
 }
 
+function stepSkippedWarning(timing: StepTiming, engine: Engine): SimWarning {
+  const { waitingOn, armedAt, skippedAt } = timing;
+  return {
+    code: 'step-skipped',
+    severity: 'info',
+    message: `${stepLabel(timing, engine)} was skipped at ${formatMinSec(skippedAt!)} while waiting on ${waitingOn}, from ${formatMinSec(armedAt!)}.`,
+    step: timing.step,
+    waitingOn: waitingOn!,
+    at: skippedAt!,
+  };
+}
+
 function finalStatus(timing: StepTiming): StepTiming['status'] {
   if (timing.armedAt === null) {
     return 'not-reached';
+  }
+  if (timing.skippedAt !== null) {
+    return 'skipped';
   }
   if (timing.startedAt === null) {
     return 'waiting';
@@ -1088,9 +1128,10 @@ export function simulateBuildOrder(submitted: BuildOrder, data: GameData, inputs
     if (sample === times.length) {
       break;
     }
-    const next = nextWake(engine, income, rateOf, times[sample]);
+    const waiting = waitingSteps(engine);
+    const next = nextWake(engine, income, rateOf, times[sample], waiting);
     creditIncome(engine, rateOf, next - engine.time);
-    accrueWait(engine, waitingSteps(engine), next - engine.time);
+    accrueWait(engine, waiting, next - engine.time);
     engine.time = next;
   }
   engine.steps.forEach((timing) => {
@@ -1101,7 +1142,8 @@ export function simulateBuildOrder(submitted: BuildOrder, data: GameData, inputs
   });
   const nodeResults = depletionResults(engine.stock);
   const stuck = engine.steps.filter((timing) => timing.status === 'waiting').map((timing) => stepStuckWarning(timing, engine));
-  const warnings = sortWarnings([...nodeResults.warnings, ...stuck, ...farmIdleWarnings(engine.farmIdle)]);
+  const skipped = engine.steps.filter((timing) => timing.status === 'skipped').map((timing) => stepSkippedWarning(timing, engine));
+  const warnings = sortWarnings([...nodeResults.warnings, ...stuck, ...skipped, ...farmIdleWarnings(engine.farmIdle)]);
   const { depletions } = nodeResults;
   return {
     civ: order.civ,

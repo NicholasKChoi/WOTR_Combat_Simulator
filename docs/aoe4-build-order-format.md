@@ -30,8 +30,10 @@ A trigger is a tagged object of one of four kinds: `{ "kind": "time", "seconds":
 `{ "kind": "villagers", "count": 17 }`, `{ "kind": "depleted", "node": "gold" }` (`node` is a finite node
 ref: `wood`, `farm` and `gold#1` are `invalid`) or `{ "kind": "bank", "resource": "wood", "atLeast": 400 }`
 (`resource` is a `ResourceKind`). Any other `kind` is an `unknown-trigger-kind` issue. Every step also takes
-an optional `"reaction": true`, allowed only beside a `depleted` trigger (any other value is `syntax`), and an
-optional `repeat`, valid only on `build` and `move`. Gather nodes (`GatherNodeId`) are `sheep`, `berry`,
+an optional `"reaction": true`, allowed only beside a `depleted` trigger (any other value is `syntax`), an
+optional `repeat`, valid only on `build` and `move`, and an optional `skipAfterSeconds` (an integer 1..3600) on
+every action, reactions included: the engine skips the step when it has not started that many seconds after it
+was armed ([Ordering and triggers](aoe4-build-order.md#model-rules) has the rule); absent, the step never skips. Gather nodes (`GatherNodeId`) are `sheep`, `berry`,
 `deer`, `boar`, `farm`, `wood`, `gold` and `stone`. A node field takes a node ref (`NodeRef`): a gather
 node, or a numbered gold deposit `gold#2`..`gold#8` (see Node references). The paste format writes the same
 forms (see Paste format).
@@ -75,6 +77,8 @@ prefix comes first, then the action:
 | `when <resource> >= N ` | bank | |
 | (no prefix) | no condition | `build <building> [with N] from <node> [then <node>] [walk Ns] [xN]`; `research <tech> [at <building>] [xN]`; `move <N or all> <node> to <node> [walk Ns] [xN]`; `rally <producer>[#k] -> <node> [walk Ns] [xN]` |
 
+Any action line may end with `[skip after Ns]`, which sets `skipAfterSeconds` to N.
+
 One example per action; each line is a separate example:
 
 ```text
@@ -91,6 +95,7 @@ produce longbowman from archery-range#1 x5
 research veteran-longbowmen
 pause capital-town-center#1
 rally capital-town-center#1 -> wood walk 3s
+when food >= 400 move 6 sheep to wood skip after 30s
 ```
 
 Grammar details:
@@ -98,21 +103,29 @@ Grammar details:
 - `@m:ss` is `@\d+:\d\d`: any number of minute digits and exactly two seconds digits, `00` to `59`.
   `@1:61` is a `syntax` issue; `@75:00` parses, then fails the 3600 s bound as `out-of-range`; `@60:00`
   is valid.
-- On a `produce` line the suffixes are ordered `[xN]`, `[-> node]`, `[walk Ns]`; any other order is a
-  `syntax` issue.
+- On a `produce` line the suffixes are ordered `[xN]`, `[-> node]`, `[walk Ns]`, `[skip after Ns]`; any
+  other order is a `syntax` issue.
 - `walk Ns` is the keyword `walk`, a space, an integer, and `s` with no space (`walk 6s`). On a `produce`
-  line it is always last. On a `build`, `move` or `rally` line it is last except for a trailing `xN`.
+  line it is last except for `skip after Ns`. On a `build`, `move` or `rally` line it is last except for a
+  trailing `xN` and `skip after Ns`.
 - A `produce` walk without `-> node` (in JSON, `walkSeconds` without `rally`) is an `invalid` issue.
 - Walk values in paste text are integers; JSON may use decimals.
 - A trailing `xN` after a `build`, `move`, `research`, `pause` or `rally` line sets `repeat` to N (`build farm
-  from wood x9`, `build farm from wood walk 3s x9`). It is the last token of the line, after `walk Ns` when
-  both are present; anything after it is a `syntax` issue (`build farm from wood x9 walk 3s`,
-  `build farm from wood x9 x2`). `repeat` on `research`, `pause` and `rally` parses and is then an `invalid`
+  from wood x9`, `build farm from wood walk 3s x9`). It is the last token of the line but for
+  `skip after Ns`, after `walk Ns` when both are present; anything else after it is a `syntax` issue
+  (`build farm from wood x9 walk 3s`, `build farm from wood x9 x2`). `repeat` on `research`, `pause` and `rally` parses and is then an `invalid`
   issue at validation. `x0` and `x201` parse and fail validation as `out-of-range`; `x09` parses as 9 and
   prints `x9`. `xN` is a repeat only in that last position: elsewhere it is a node or id (`move 3 sheep to x9`
   names the node `x9`, an `unknown-id` at validation). On a `produce` line `xN` stays the count in its place,
   and a second `xN`, or an `xN` after `-> node` or `walk Ns`, is a `syntax` issue; `produce` has no paste
   form of `repeat`.
+- `skip after Ns` is the words `skip after`, a space, an integer, and `s` with no space (`skip after 30s`). It
+  is the last token group of any action line, after `walk Ns` and after a trailing `xN` (`build farm from wood
+  x6 skip after 60s`, `produce villager from capital-town-center x3 -> sheep walk 4s skip after 30s`). A
+  token after it, the suffix before `walk Ns` or a trailing `xN`, and a malformed suffix (`skip after`,
+  `skip after 30`, `skip after 1.5s`) are `syntax` issues on that line; `skip after 0s` and
+  `skip after 3601s` parse and fail validation as `out-of-range`. A `start` line with it is a `syntax`
+  issue: `'start' takes no 'skip after'`.
 - `xN` takes no space (`x5`), `#k` follows the producer with no space (`capital-town-center#1`), and `->` is
   delimited by whitespace.
 - Whitespace between tokens is any run of spaces, tabs, `\r`, U+00A0 (no-break space) and U+202F (narrow
@@ -131,7 +144,8 @@ Grammar details:
 - A `when` or `whenever` line that does not match these forms is a `syntax` issue, and so is either prefix
   on the `start` line.
 - `formatBuildOrderText` and `formatBuildStep` print exactly these forms: `formatBuildStep` is one step as
-  one line, and `reaction` prints (as `whenever`) only beside a `depleted` trigger.
+  one line, `reaction` prints (as `whenever`) only beside a `depleted` trigger, and `skipAfterSeconds` prints
+  as `skip after Ns` at the end of the line.
 - Keywords are lowercase. Numbers are unsigned decimal integers, with no sign and no decimals.
 - The `start` line is `start [N <node>]... [-> <node>]` with at least one part, for example
   `start 4 sheep 2 wood -> sheep`. There is at most one, before every step line, with no trigger prefix. A
@@ -216,7 +230,7 @@ property. Any issue stops the request; nothing is simulated.
 ```mermaid
 flowchart LR
   subgraph browser["browser: the page"]
-    text["paste text"] --> t2b["textToBuildOrder: 100,000-char cap, parseBuildOrderText, then checkBuildOrder with lines when the text parses, or the field and per-step checks of the parsed lines when a line fails to parse"]
+    text["paste text"] --> t2b["textToBuildOrder: 120,000-char cap, parseBuildOrderText, then checkBuildOrder with lines when the text parses, or the field and per-step checks of the parsed lines when a line fails to parse"]
     t2b -->|"issues with line"| pageIssues["page issue list"]
   end
   t2b -->|"order"| json["BuildOrder JSON"]
@@ -473,16 +487,20 @@ A `SimulationResult` holds:
 - `steps`: one `StepTiming` per step after repeats, in that order (a step with `repeat` n gives n consecutive
   entries), with `step` (its index in this list), `source` (the index of the submitted step it copies in
   `buildOrder.steps`), `copy` (1..n within that source; 1 for a step without `repeat`), `status`, `armedAt`, `startedAt`, `completedAt`,
-  `waitSeconds`, `waitingOn`, `waitBreakdown`, `waitingFor` and `waitDetails`. `status` is one of `completed`, `in-progress`, `waiting` or
-  `not-reached`. `waitingOn` is why the step has not started: `null` once it has started, the reason of its
-  last failed check while `waiting`, `trigger` for a `not-reached` step whose own trigger never held (every
+  `skippedAt`, `waitSeconds`, `waitingOn`, `waitBreakdown`, `waitingFor` and `waitDetails`. `status` is one of `completed`, `in-progress`, `waiting`,
+  `not-reached` or `skipped`; `skipped` is a step with `skipAfterSeconds` that had not started that many seconds
+  after `armedAt`, and `skippedAt` is when it was skipped (`armedAt + skipAfterSeconds`), `null` for every other
+  status. `waitSeconds` is `startedAt - armedAt` for a started step, `skippedAt - armedAt` for a skipped one and
+  0 otherwise. `waitingOn` is why the step has not started: `null` once it has started, the reason of its
+  last failed check while `waiting`, the reason of its last failed check before the skip for a `skipped` step, `trigger` for a `not-reached` step whose own trigger never held (every
   unarmed reaction, and the first unstarted non-reaction step), and `earlier-step` for a `not-reached`
   non-reaction step behind an unstarted non-reaction step; a reaction is never `earlier-step`. `waitBreakdown` is the seconds from
   `armedAt` spent on each of `resources`, `villagers`, `population` and `prerequisite`; the values sum to
-  `waitSeconds` for a started step and to the time from `armedAt` to the horizon for a `waiting` one, and a
-  reason with 0 seconds is absent. `waitingFor` is what the last failed check waits for, a `StepWaitDetail`
-  (below): it is set at each offer the step fails, `null` once the step starts, so at the horizon a `waiting`
-  step has the detail of its last failed offer and every other step has `null`. A step offered more than
+  `waitSeconds` for a started or skipped step (a skipped step accrues nothing after `skippedAt`) and to the
+  time from `armedAt` to the horizon for a `waiting` one, and a reason with 0 seconds is absent. `waitingFor`
+  is what the last failed check waits for, a `StepWaitDetail` (below): it is set at each offer the step fails,
+  `null` once the step starts, so at the horizon a `waiting` or `skipped` step has the detail of its last
+  failed offer and every other step has `null`. A step offered more than
   once at one instant keeps the detail of the last offer, which the next waiting interval accrues. `waitDetails` lists the
   seconds waited per target ([Wait details](#wait-details)).
 - `ages`: each age reached and its `reachedAt` time.
@@ -509,7 +527,7 @@ A `SimulationResult` holds:
   `nodeAmounts` the six start at their `rules/base.json` amounts, so a default run can emit `node-depleted`
   and `idle-arrival` warnings.
 - `warnings`: non-fatal `SimWarning`s, each with a `code` (`node-depleted`, `idle-arrival`, `farm-idle`,
-  `step-stuck`), a `severity` (one of `error`, `warning`,
+  `step-stuck`, `step-skipped`), a `severity` (one of `error`, `warning`,
   `info`, `debug`), a `message` and an `at` time. They hold the node warnings when a finite node runs out, at most one
   `farm-idle` warning (severity `warning`, with `idleVillagers`) when villagers wait idle at `farm` for lack of a
   built farm, message `1 villager arrived at farm from 0:50 on with no free farm and waits idle until one is
@@ -518,9 +536,13 @@ A `SimulationResult` holds:
   (build) was still waiting on prerequisite at 60:00, from 11:40.` (the 1-based number of the submitted
   step; `at` is the step's `armedAt`). A copy of a step with two or more copies reads `step 12 (build, copy 2
   of 9) was still waiting on ...`; a step with one copy (no `repeat`, or `repeat: 1`) keeps the plain form.
+  A skipped step gets no `step-stuck` warning; it gets one `step-skipped` warning (severity `info`, with `step`
+  and `waitingOn`, the reason it last waited on), whose `at` is its `skippedAt` and whose message reads
+  `step 4 (move, copy 1 of 3) was skipped at 0:40 while waiting on villagers, from 0:10.` (the same step and
+  copy wording; the times are `skippedAt` and `armedAt`).
   The warning's `step` is the index in `steps` (after repeats). They are sorted by `at`; at the same `at`,
   node warnings come first in node-ref order with `node-depleted` before `idle-arrival` for one node, then
-  `farm-idle`, then `step-stuck` by step index in `steps`. See
+  `farm-idle`, then `step-stuck` and `step-skipped` together by step index in `steps`. See
   [Severity](aoe4-build-order.md#severity).
 
 The page draws five graphs over time from it, with the chart markers (see the [page doc](aoe4-build-order-ui.md#page); the warnings are lists beside them): units produced (one
@@ -538,7 +560,9 @@ stateDiagram-v2
   Waiting --> Started: every check passes (startedAt)
   Armed --> Started: every check passes (startedAt)
   Started --> Completed: work done (completedAt)
+  Waiting --> Skipped: skipAfterSeconds after armedAt, not started (skippedAt)
   Completed --> [*]
+  Skipped --> [*]
 ```
 
 | state at the horizon | `StepTiming.status` |
@@ -547,6 +571,7 @@ stateDiagram-v2
 | Armed or Waiting, not started | `waiting` |
 | Started, not completed | `in-progress` |
 | Completed | `completed` |
+| Skipped | `skipped` |
 
 A reaction skips the earlier-step condition: it is `not-reached` only while its node has not run out, and
 otherwise follows the same states.
