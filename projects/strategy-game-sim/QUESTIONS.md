@@ -25,23 +25,7 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q177
-
-## Q175: SGS-245 follow-up: refresh script misses cost keys in productionVariations. Fix it?
-kind: decision
-blocks: SGS-245 (Apply the Council Hall unit discount from the snapshot)
-options: A) Fix as a standalone bug: guard covers productionVariations rows, with a test | B) Standalone chore: same fix, filed as a chore | C) Drop it: the zod test already catches it
-recommendation: A: M15.2 promises the refresh script fails on unknown cost keys; the fix is small
-priority: low
-thread: 1582217036459679885
-
-SGS-245 left one out-of-scope finding in BACKLOG.md. It is a defect, not a nit: the refresh script can accept a snapshot it should reject.
-- data/aoe4-build-order/snapshot-source.mjs:14 `unknownCostKeys` checks only `entry.costs`, not cost rows inside `productionVariations`.
-- An unknown cost key in a variation row passes the refresh script; the zod schema test in data.test.ts still catches it before merge.
-- M15.2 says refresh-snapshot.mjs must fail on an unknown cost key, so this is a small gap against that criterion.
-- Severity low. English 17.1 data has no such key today.
-
-### Answer
+next: Q178
 
 ## Q176: M15.6: check AoE4 patch 17.1 changes on production, then confirm
 kind: handoff
@@ -53,5 +37,21 @@ thread: 1582217291939057806
 All M15 code criteria are integrated (patch 17.1 snapshot, cost-key guard, patch shown and older-patch notice, docs). Only the owner evidence check M15.6 is left.
 - Check the AoE4 build-order page on the PR previews, then production: patch shown on results, older-patch notice on an old save.
 - Nothing else waits on it; the milestone closes once you confirm.
+
+### Answer
+
+## Q177: Make builds read like a guide: worker split per step, age-up summary, chart-to-step click?
+kind: decision
+options: A) Standalone bug: no, nothing is wrong | B) Standalone chore: no, it changes what you see | C) Debug: no, cause is known | D) Milestone: add the worker split per step, the age-up summary and two-way chart links | E) Docs: no | F) Drop it
+recommendation: D: visible new behavior that needs a design
+priority: low
+thread: 1582249342939562136
+
+Only you can say whether this is worth a milestone: it is a design choice, and your reference page was inspiration, not a spec.
+- Today the step table shows each step's start, finish and wait reason, but not how many workers are on food, wood, gold and stone.
+- The simulator already computes that split over time; it just is not shown per step.
+- Guide sites and the AoE2 tool IdleTC show it on every step, plus the time and villager count at each age-up.
+- Hovering a step shades the charts, but clicking a chart point does not select a step.
+Recommendation: D, because it adds visible behavior and needs a layout design.
 
 ### Answer
