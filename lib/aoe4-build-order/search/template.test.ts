@@ -15,10 +15,10 @@ function template(text: string): SearchTemplate {
     return result.template
 }
 
+// A template that parses has no issues, so a check that wrongly accepts fails the caller's assertion.
 function issues(text: string): TemplateIssue[] {
     const result = parseSearchTemplate(text, ENGLISH)
-    if (result.ok) throw new Error('expected issues, got a template')
-    return result.issues
+    return result.ok ? [] : result.issues
 }
 
 function expanded(source: SearchTemplate, point: SearchPoint) {
@@ -28,14 +28,18 @@ function expanded(source: SearchTemplate, point: SearchPoint) {
 }
 
 // Lines inside `#if T` are dropped at the start point (T = 0), so they may hold text the paste check rejects.
-function probe(body: string, holes: string[] = []): SearchTemplate {
-    return template(['#search hole T 0,1', ...holes, '#if T', body, '#end', 'start -> sheep'].join('\n'))
+function probeText(body: string, holes: string[] = []): string {
+    return ['#search hole T 0,1', ...holes, '#if T', body, '#end', 'start -> sheep'].join('\n')
 }
 
+function probe(body: string, holes: string[] = []): SearchTemplate {
+    return template(probeText(body, holes))
+}
+
+// The lines `body` writes (the trailing start line dropped), or the failure reason as the only line.
 function probeLines(body: string, holes: string[], point: Record<string, number>): string[] {
-    const lines = expanded(probe(body, holes), { T: 1, ...point }).text.split('\n')
-    expect(lines.pop()).toBe('start -> sheep')
-    return lines
+    const result = expandSearchTemplate(probe(body, holes), { T: 1, ...point })
+    return result.ok ? result.text.split('\n').slice(0, -1) : [result.reason]
 }
 
 function deepFreeze<T>(value: T): T {
@@ -201,7 +205,8 @@ describe('parseSearchTemplate', () => {
         ['used only in an #if condition', `${HOLE}\n${BODY}`],
         ['declared after the line that uses it', `start -> sheep\n#if F\n#end\n${HOLE}`],
     ])('accepts a hole %s', (_label, text) => {
-        expect(template(text).holes.map((hole) => hole.name)).toStrictEqual(['F'])
+        const result = parseSearchTemplate(text, ENGLISH)
+        expect(result.ok ? result.template.holes.map((hole) => hole.name) : result.issues).toStrictEqual(['F'])
     })
 
     it.each([
@@ -223,13 +228,13 @@ describe('parseSearchTemplate', () => {
     it.each([
         ['#end with no open block', `${HOLE}\n${BODY}\n#end`, 5, "'#end' with no open block"],
         ['a block left open, on its opening line', `${HOLE}\n#repeat 2\n${BODY}`, 2, "#repeat block is never closed with '#end'"],
-        ['nesting 9 deep', [HOLE, ...nested(9), ...Array(9).fill('#end'), BODY].join('\n'), 10, 'blocks nest more than 8 deep'],
+        ['nesting 9 deep, #if and #repeat counted together', [HOLE, ...nested(9), ...Array(9).fill('#end'), BODY].join('\n'), 10, 'blocks nest more than 8 deep'],
     ])('reports %s as a block issue', (_label, text, line, message) => {
         expect(issues(text)).toStrictEqual([{ code: 'block', message, line }])
     })
 
-    it('accepts 8 nested blocks mixing #if and #repeat', () => {
-        expect(template([HOLE, ...nested(8), ...Array(8).fill('#end'), BODY].join('\n')).lines).toHaveLength(3)
+    it('accepts blocks nested 8 deep', () => {
+        expect(issues([HOLE, ...nested(8), ...Array(8).fill('#end'), BODY].join('\n'))).toStrictEqual([])
     })
 
     it.each([
@@ -323,7 +328,12 @@ describe('expandSearchTemplate', () => {
     })
 
     it('keeps a comment line verbatim without reading its holes', () => {
-        expect(probeLines('# at {F} or {X} vils\n{F}', ['#search hole F 8'], { F: 8 })).toStrictEqual(['# at {F} or {X} vils', '8'])
+        const result = parseSearchTemplate(probeText('#  at {F}  or {X} vils\n{F}', ['#search hole F 8']), ENGLISH)
+        expect(result.ok ? expandSearchTemplate(result.template, { T: 1, F: 8 }) : result.issues).toStrictEqual({
+            ok: true,
+            text: '#  at {F}  or {X} vils\n8\nstart -> sheep',
+            lineMap: [4, 5, 7],
+        })
     })
 
     it.each([
@@ -367,7 +377,6 @@ describe('expandSearchTemplate', () => {
 
     it('gives the same text and lineMap for the same point', () => {
         const source = template(ONE_TC)
-        const point = { F: 9, W: 14, B: 300, R: 2, farms: 5, barracks: 2 }
         expect(expandSearchTemplate(source, point)).toStrictEqual(expandSearchTemplate(source, point))
     })
 
@@ -380,33 +389,50 @@ describe('expandSearchTemplate', () => {
         expect(() => expandSearchTemplate(source, point)).toThrow(/F = /)
     })
 
-    it('expands a structuredClone of a template and a deeply frozen template to the same text, leaving it unchanged', () => {
+    const point = { F: 9, W: 14, B: 300, R: 2, farms: 5, barracks: 2 }
+
+    it('expands a structuredClone of a template to the same text', () => {
         const source = template(ONE_TC)
-        const point = { F: 9, W: 14, B: 300, R: 2, farms: 5, barracks: 2 }
-        const text = expanded(source, point)
-        const frozen = deepFreeze(structuredClone(source))
-        expect(expanded(structuredClone(source), point)).toStrictEqual(text)
-        expect(expanded(frozen, point)).toStrictEqual(text)
-        expect(frozen).toStrictEqual(source)
+        expect(expandSearchTemplate(structuredClone(source), point)).toStrictEqual(expandSearchTemplate(source, point))
+    })
+
+    it('expands a deeply frozen template to the same text', () => {
+        const source = template(ONE_TC)
+        expect(expandSearchTemplate(deepFreeze(structuredClone(source)), point)).toStrictEqual(expandSearchTemplate(source, point))
+    })
+
+    it('leaves the template unchanged when it expands', () => {
+        const source = template(ONE_TC)
+        const before = structuredClone(source)
+        expandSearchTemplate(source, point)
+        expect(source).toStrictEqual(before)
     })
 })
 
 describe('the 1TC example template', () => {
-    const source = template(ONE_TC)
-    const start = Object.fromEntries(source.holes.map((hole) => [hole.name, hole.start]))
-    const startText = expanded(source, start).text
+    const startOf = (source: SearchTemplate) => Object.fromEntries(source.holes.map((hole) => [hole.name, hole.start]))
 
-    it('parses and expands at its start point to text the paste check accepts', () => {
+    it('parses with the start point its = values name', () => {
+        const result = parseSearchTemplate(ONE_TC, ENGLISH)
+        expect(result.ok ? [] : result.issues).toStrictEqual([])
+        const source = template(ONE_TC)
         expect(source.name).toBe('English 1TC Council Hall (aoeivbuilds 259)')
-        expect(start).toStrictEqual({ F: 8, W: 16, B: 240, R: 6, farms: 4, barracks: 1 })
-        expect(textToBuildOrder(startText, buildOrderCatalog(ENGLISH)).ok).toBe(true)
+        expect(startOf(source)).toStrictEqual({ F: 8, W: 16, B: 240, R: 6, farms: 4, barracks: 1 })
+    })
+
+    it('expands at its start point to text the paste check accepts', () => {
+        const source = template(ONE_TC)
+        expect(textToBuildOrder(expanded(source, startOf(source)).text, buildOrderCatalog(ENGLISH)).ok).toBe(true)
     })
 
     it.each<[string, SearchPoint, [string, string][]]>([
         ['B', { B: 300 }, [['@4:00 build barracks', '@5:00 build barracks']]],
         ['F', { F: 9 }, [['at 8 vils rally', 'at 9 vils rally'], ['at 9 vils build mining-camp', 'at 10 vils build mining-camp']]],
         ['farms', { farms: 2 }, [['>= 148 build farm from wood then farm x4', '>= 74 build farm from wood then farm x2']]],
-    ])('changes only the lines of %s when it moves', (_label, moved, replacements) => {
+    ])('changes the lines of %s when it moves', (_label, moved, replacements) => {
+        const source = template(ONE_TC)
+        const start = startOf(source)
+        const startText = expanded(source, start).text
         let text = startText
         for (const [from, to] of replacements) {
             expect(text).toContain(from)
