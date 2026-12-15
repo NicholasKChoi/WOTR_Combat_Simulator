@@ -25,4 +25,19 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q179
+next: Q180
+
+## Q179: Unowned build sets: how to triage 'browse/search unowned sets' item?
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone: design the list route and browse UI first | E) docs | F) drop
+recommendation: D: new public API contract and privacy decision, needs design
+research: reports/SGS-251-ticket-1.md
+thread: 1582520688634241025
+
+The ticket agent says this is new behavior, not a bug fix: build sets have only create and by-id routes, and no store can list sets.
+- Listing every set publicly exposes all random set ids, which act as capabilities.
+- Needs a list route, a store method for memory, file and Blob stores, and a browse/search UI (about 350-500 lines).
+- Owner call: list all sets, only sets marked public, or exact-name search only? Same gap for named builds?
+
+### Answer
