@@ -2,11 +2,12 @@ import { vi } from 'vitest'
 import type { ReplyTarget } from './api-route'
 import type { BuildStore } from './build-store'
 import { listBuilds } from './builds'
+import { SAVED_BUILD_MAX_BYTES } from './saved-builds'
 
 const [firstBuild] = listBuilds()
 const VALID_DURATION_SECONDS = 600
 
-export const bigSource = { ...firstBuild, source: '€'.repeat(30_000) }
+export const bigSource = { ...firstBuild, source: '€'.repeat(Math.ceil(SAVED_BUILD_MAX_BYTES / 3)) }
 
 export const getterFor = (store: BuildStore) => vi.fn(() => Promise.resolve(store))
 export const rejectingGetter = () => vi.fn(() => Promise.reject(new Error('no blob')))

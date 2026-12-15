@@ -43,6 +43,8 @@ function onlyIssue(value: unknown) {
 
 const pause = { action: 'pause', producer: TC }
 
+const STEP_CAP = SIM_INPUT_BOUNDS.steps.max
+
 describe('checkBuildOrder shape', () => {
     it.each([
         [null, 'build order: must be an object'],
@@ -101,9 +103,9 @@ describe('checkBuildOrder shape', () => {
         expect(result).toStrictEqual({ ok: true, order: order([{ ...pause, trigger: { kind: 'time', seconds: 5 } }]) })
     })
 
-    it('caps the step count at 200', () => {
-        expect(checkBuildOrder(order(Array(200).fill(pause)), catalog).ok).toBe(true)
-        expect(onlyIssue(order(Array(201).fill(pause)))).toStrictEqual({ code: 'out-of-range', message: 'steps: 201 steps, more than 200' })
+    it('caps the step count at the steps bound', () => {
+        expect(checkBuildOrder(order(Array(STEP_CAP).fill(pause)), catalog).ok).toBe(true)
+        expect(onlyIssue(order(Array(STEP_CAP + 1).fill(pause)))).toStrictEqual({ code: 'out-of-range', message: `steps: ${STEP_CAP + 1} steps, more than ${STEP_CAP}` })
     })
 
     it('keeps the shape free of game data', () => {
@@ -464,8 +466,8 @@ describe('checkBuildOrder step bounds', () => {
         expect(found.message).toContain('start.villagers.wood')
     })
 
-    it('reports only the step cap when 201 steps are also bad', () => {
-        expect(onlyIssue(order(Array(201).fill({ action: 'pause', producer: 'nowhere' }))).message).toBe('steps: 201 steps, more than 200')
+    it('reports only the step cap when the steps over the cap are also bad', () => {
+        expect(onlyIssue(order(Array(STEP_CAP + 1).fill({ action: 'pause', producer: 'nowhere' }))).message).toBe(`steps: ${STEP_CAP + 1} steps, more than ${STEP_CAP}`)
     })
 
     it('freezes the bounds table', () => {
@@ -478,7 +480,7 @@ describe('checkBuildOrder repeat', () => {
     const shift = (fields: object = {}) => ({ action: 'move', count: 1, from: 'sheep', to: 'wood', ...fields })
     const research = (fields: object = {}) => ({ action: 'research', tech: 'wheelbarrow', ...fields })
     const pauses = (count: number) => Array<object>(count).fill(pause)
-    const capMessage = (expanded: number) => `steps: ${expanded} steps after repeats, more than 200`
+    const capMessage = (expanded: number) => `steps: ${expanded} steps after repeats, more than ${STEP_CAP}`
 
     it.each([
         ['absent', house()],
@@ -525,33 +527,33 @@ describe('checkBuildOrder repeat', () => {
         })
     })
 
-    it('accepts 200 written steps that expand to 200 and caps an expansion of 201', () => {
-        expect(checkBuildOrder(order([...pauses(199), house({ repeat: 1 })]), catalog).ok).toBe(true)
-        expect(checkBuildOrder(order([...pauses(100), house({ repeat: 100 })]), catalog).ok).toBe(true)
-        const over = order([...pauses(199), house({ repeat: 2 })])
-        expect(checkBuildOrder(over, catalog, { steps: Array.from({ length: 200 }, (_, i) => i + 1) })).toStrictEqual({
+    it('accepts written steps at the cap that expand to the cap and caps an expansion of one more', () => {
+        expect(checkBuildOrder(order([...pauses(STEP_CAP - 1), house({ repeat: 1 })]), catalog).ok).toBe(true)
+        expect(checkBuildOrder(order([...pauses(STEP_CAP - 100), house({ repeat: 100 })]), catalog).ok).toBe(true)
+        const over = order([...pauses(STEP_CAP - 1), house({ repeat: 2 })])
+        expect(checkBuildOrder(over, catalog, { steps: Array.from({ length: STEP_CAP }, (_, i) => i + 1) })).toStrictEqual({
             ok: false,
-            issues: [{ code: 'out-of-range', message: capMessage(201) }],
+            issues: [{ code: 'out-of-range', message: capMessage(STEP_CAP + 1) }],
         })
     })
 
     it('sorts the expanded cap where the step-count cap sorts, before every step issue', () => {
-        const value = { ...order([...pauses(198), research({ repeat: 2 }), house({ repeat: 2 })]), civ: 'french' }
-        expect(messages(value)).toEqual(['civ: unknown civ "french"', capMessage(202), 'steps[198]: repeat on research; only build and move steps repeat'])
+        const value = { ...order([...pauses(STEP_CAP - 2), research({ repeat: 2 }), house({ repeat: 2 })]), civ: 'french' }
+        expect(messages(value)).toEqual(['civ: unknown civ "french"', capMessage(STEP_CAP + 2), `steps[${STEP_CAP - 2}]: repeat on research; only build and move steps repeat`])
     })
 
     it('still reports the expanded cap beside a start issue', () => {
-        const value = order([...pauses(199), house({ repeat: 2 })], { rally: 'sheep', villagers: { sheep: 5 } })
-        expect(messages(value)).toEqual([capMessage(201), 'start: start.villagers sums to 5, the civ starts with 6'])
+        const value = order([...pauses(STEP_CAP - 1), house({ repeat: 2 })], { rally: 'sheep', villagers: { sheep: 5 } })
+        expect(messages(value)).toEqual([capMessage(STEP_CAP + 1), 'start: start.villagers sums to 5, the civ starts with 6'])
     })
 
     it('skips the expanded cap when a step has a field issue, or when the whole-order rules are skipped', () => {
-        expect(messages(order([...pauses(198), { ...pause, producer: 'nowhere' }, house({ repeat: 2 })]))).toEqual(['steps[198]: unknown building "nowhere" in producer'])
-        expect(checkBuildOrder(order([...pauses(199), house({ repeat: 2 })]), catalog, undefined, true).ok).toBe(true)
+        expect(messages(order([...pauses(STEP_CAP - 2), { ...pause, producer: 'nowhere' }, house({ repeat: 2 })]))).toEqual([`steps[${STEP_CAP - 2}]: unknown building "nowhere" in producer`])
+        expect(checkBuildOrder(order([...pauses(STEP_CAP - 1), house({ repeat: 2 })]), catalog, undefined, true).ok).toBe(true)
     })
 
-    it('reports only the written step count when more than 200 steps are written', () => {
-        expect(onlyIssue(order([...pauses(200), house({ repeat: 2 })]))).toStrictEqual({ code: 'out-of-range', message: 'steps: 201 steps, more than 200' })
+    it('reports only the written step count when more steps than the cap are written', () => {
+        expect(onlyIssue(order([...pauses(STEP_CAP), house({ repeat: 2 })]))).toStrictEqual({ code: 'out-of-range', message: `steps: ${STEP_CAP + 1} steps, more than ${STEP_CAP}` })
     })
 })
 
@@ -1020,8 +1022,8 @@ describe('checkSimInputs fields', () => {
 describe('bounds and defaults', () => {
     it('keeps the request bounds', () => {
         const rows = [
-            'textChars 0 20000 int',
-            'steps 0 200 int',
+            'textChars 0 100000 int',
+            'steps 0 1000 int',
             'durationSeconds 60 3600 int',
             'triggerSeconds 0 3600 int',
             'triggerCount 1 200 int',

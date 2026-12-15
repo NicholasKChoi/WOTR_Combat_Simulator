@@ -33,8 +33,8 @@ test.describe('create', () => {
     expectValid('SimulateError', await response.json())
   })
 
-  test('a body over the 128 kb limit gives 413', async ({ request }) => {
-    const raw = Buffer.from(JSON.stringify({ filler: 'x'.repeat(200 * 1024) }))
+  test('a body over the 512 kb limit gives 413', async ({ request }) => {
+    const raw = Buffer.from(JSON.stringify({ filler: 'x'.repeat(600 * 1024) }))
     const response = await request.post(NAMED_BUILDS_PATH, { data: raw, headers: { 'Content-Type': 'application/json', 'x-forwarded-for': client }, timeout: 10_000 })
     expect(response.status()).toBe(413)
   })

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { SIMULATE_PATH, buildOrderFrom, postSimulate, postSimulateRaw } from './helpers'
 import { schemas } from './openapi-schemas'
+import { SIM_INPUT_BOUNDS } from '../lib/aoe4-build-order/schema'
 
 // next dev compiles the route on its first request, which can take longer than a simulation.
 const WARM_UP_TIMEOUT_MS = 60_000
@@ -166,10 +167,10 @@ test.describe('request shape', () => {
     expect(issues[0].message).toContain('french')
   })
 
-  test('a JSON order with exactly 200 steps is accepted', async ({ request }) => {
-    const steps = Array.from({ length: 200 }, () => ({ action: 'rally', producer: 'capital-town-center', to: 'wood' }))
+  test('a JSON order with exactly the step cap of steps is accepted', async ({ request }) => {
+    const steps = Array.from({ length: SIM_INPUT_BOUNDS.steps.max }, () => ({ action: 'rally', producer: 'capital-town-center', to: 'wood' }))
     const body = await okBody(request, { buildOrder: { ...RESEARCH_ORDER, steps } })
-    expect(body.steps).toHaveLength(200)
+    expect(body.steps).toHaveLength(SIM_INPUT_BOUNDS.steps.max)
   })
 
   test('a non-JSON content type is a one-issue syntax rejection, not a server error', async ({ request }) => {

@@ -52,13 +52,13 @@ later spread of outcomes is a new field beside the existing ones, not a change t
   input outside its bound is an `out-of-range` issue; nothing is simulated.
 
 A non-integer where an integer is required, and a non-finite number, are also `out-of-range`. The bounds
-apply to a pasted order too: the page converts the paste with `textToBuildOrder`, which caps it at 20,000
+apply to a pasted order too: the page converts the paste with `textToBuildOrder`, which caps it at 100,000
 characters and checks each parsed line like a JSON step. The route accepts only JSON, so the character cap is
 not a route bound.
 
 | field | type | min..max | default |
 |---|---|---|---|
-| paste text (page-side conversion) / steps | | 20,000 chars / 200 steps, written and after repeats | |
+| paste text (page-side conversion) / steps | | 100,000 chars / 1000 steps, written and after repeats | |
 | `repeat` (`build`, `move`) | int | 1..200 | once |
 | `durationSeconds` | int | 60..3600 | 1200 |
 | `Trigger.seconds` | int | 0..3600 (the largest `durationSeconds`) | |
@@ -77,8 +77,8 @@ not a route bound.
 Unknown extra properties on a build order, its `start`, its steps, their triggers and `inputs` are
 ignored. Every omitted `inputs` field takes its default at any depth: `trips` merges per node and then
 per field, and `influenceCoverage` and `nodeAmounts` per key, so `{ trips: { farm: { walkSecondsCamp: 3 } } }`
-changes only that one value and `{ nodeAmounts: { berry: 500 } }` leaves the other nodes at their defaults. A build order with more than 200 written steps is one `out-of-range` issue, and its steps are not
-checked. When every step's fields pass, an order of at most 200 written steps that has more than 200 steps after
+changes only that one value and `{ nodeAmounts: { berry: 500 } }` leaves the other nodes at their defaults. A build order with more than 1000 written steps is one `out-of-range` issue, and its steps are not
+checked. When every step's fields pass, an order of at most 1000 written steps that has more than 1000 steps after
 repeats is also one `out-of-range` issue on `steps`. A hole in a `steps` array (index `i` with no element) is the same `syntax` issue on step `i` as a step
 that is not an object; only library callers can send one, since JSON cannot carry holes.
 

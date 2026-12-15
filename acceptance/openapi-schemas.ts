@@ -14,6 +14,14 @@ export function routeFilePaths(): string[] {
     .sort()
 }
 
+// The body parser limit a route file under pages/api sets, in bytes; Next counts a kb as 1024 bytes.
+export function routeBodyLimitBytes(routeFile: string): number {
+  const source = readFileSync(join(__dirname, '..', 'pages', 'api', routeFile), 'utf8')
+  const kb = /sizeLimit: '(\d+)kb'/.exec(source)?.[1]
+  if (kb === undefined) throw new Error(`no kb sizeLimit in pages/api/${routeFile}`)
+  return Number(kb) * 1024
+}
+
 const ajv = new Ajv2020({ strict: false })
 ajv.addSchema(spec, 'openapi.json')
 

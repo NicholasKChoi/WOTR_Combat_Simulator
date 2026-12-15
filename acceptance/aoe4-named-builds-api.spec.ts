@@ -79,8 +79,8 @@ test.describe.serial('create, read, update and delete', () => {
     expect(response.status(), await response.text()).toBe(412)
   })
 
-  test('a PUT body over the 128 kb limit gives 413 and a plain-text body', async ({ request }) => {
-    const raw = Buffer.from(JSON.stringify({ filler: 'x'.repeat(200 * 1024) }))
+  test('a PUT body over the 512 kb limit gives 413 and a plain-text body', async ({ request }) => {
+    const raw = Buffer.from(JSON.stringify({ filler: 'x'.repeat(600 * 1024) }))
     const response = await putNamedBuild(request, id, raw, client, owner('"2"'))
     expect(response.status()).toBe(413)
     const text = await response.text()

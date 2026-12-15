@@ -7,7 +7,7 @@ import type { CreateNamedBuildResponse } from '../../../../lib/aoe4-build-order/
 import { createNamedBuildReply } from '../../../../lib/aoe4-build-order/named-builds-routes';
 import { clientKey } from '../../../../lib/aoe4-build-order/save-rate-limit';
 
-export const config = { api: { bodyParser: { sizeLimit: '128kb' } } };
+export const config = { api: { bodyParser: { sizeLimit: '512kb' } } };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse<CreateNamedBuildResponse | BuildsError | SimulateError>) {
   sendReply(res, await createNamedBuildReply(
