@@ -8,7 +8,7 @@ import { textToBuildOrder } from '../text-to-build';
 /** One value per declared hole, keyed by hole name. */
 export type SearchPoint = Readonly<Record<string, number>>;
 
-/** A declared hole: the values it may take, in the order searched, and its starting value. */
+/** A declared hole: the values it may take, in the order written, and its starting value. */
 export interface SearchHole {
   name: string;
   values: number[];
@@ -102,7 +102,7 @@ class ExpandFailure extends Error {}
 const quote = (token: string | undefined) => (token === undefined ? 'end of line' : `'${token}'`);
 const directiveError = (message: string) => new LineIssue('directive', message);
 
-/** Reads `#search` arguments in order, throwing a `directive` issue for a missing or extra one. */
+/** Reads `#search` arguments in order, throwing a `directive` issue for a missing, wrong or extra one. */
 class Args {
   private at = 0;
 
@@ -455,7 +455,7 @@ function pasteIssues(template: SearchTemplate, data: GameData): TemplateIssue[] 
     .sort((a, b) => a.line - b.line);
 }
 
-/** Parses a search template in one pass, returning it or every issue sorted by template line; `data` gives the catalog for the start-point paste check. */
+/** Parses a search template in one pass, returning it or its issues sorted by template line; `data` gives the catalog for the start-point paste check, which runs only when no other issue was found. */
 export function parseSearchTemplate(text: string, data: GameData): { ok: true; template: SearchTemplate } | { ok: false; issues: TemplateIssue[] } {
   const state: ParseState = {
     issues: [],
