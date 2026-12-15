@@ -138,7 +138,7 @@ describe('prebuilt builds before the population cap', () => {
         ['ENG 1TC', 1065.776980373077, '6b3fdf97658b4d28'],
         ['ENG 1TC Council Hall', 1152.4554673084108, 'e72209fa557b350b'],
         ["ENG Knight/Longbow (King's Palace)", 1247.0055555555555, 'd4acfe9d43a88bf0'],
-    ])('%s matches its pinned timeline up to its cap instant',(name, reachedAt, pinned) => {
+    ])('%s matches its pinned timeline up to its cap instant', (name, reachedAt, pinned) => {
         expect(simulate(name, 1800).populationCapReachedAt).toBe(reachedAt)
         const below = simulate(name, Math.floor(reachedAt))
         expect(below.populationCapReachedAt).toBeNull()
