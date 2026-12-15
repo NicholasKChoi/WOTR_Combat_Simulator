@@ -70,3 +70,15 @@ none
 - Underspecified: the worst-case `start` line gave every node ref a count at its bound, which `checkBuildOrder` rejects (the counts must sum to the catalog's start total); the S3 time decision had no threshold, as the route test's bound came from the same run it checked.
 - Changed: Scope 2 states the start rule (every `NODE_REFS` entry, counts summing to the start total, a rally, the longest `formatStart` line among them); Scope 6 sets a 5 s route ceiling (half the smallest Vercel default duration) and a 5x scaling factor between the 200-step cut and the 1000-step build, either exceeded being the stop-and-report condition; criteria 3 and 6 rewritten and a unit scaling criterion added.
 - No branch exists; no work to keep.
+
+## Rework 1 - 2026-12-14 (review, text)
+
+Source: reports/SGS-243-review-8.md; passed tips: none; bounced tip: fbb88482fc54162472e91b0f8bbfbde3a1c2f127
+
+### Findings
+
+- `lib/aoe4-build-order/README.md:109`: the module map omits the new `cap-test-helpers.ts`.
+
+### Required fixes
+
+- [x] lib/aoe4-build-order/README.md:109 - (text) Replace the "Test support" paragraph (lines 109-111) with exactly: "`test-helpers.ts`, `route-test-support.ts`, `blob-fake-test-helpers.ts`, `cap-test-helpers.ts` and `production-floors.ts` are used only by tests and acceptance specs: engine run helpers, route reply fakes, the in-memory Blob fake, the orders at the request caps (the build with the longest paste text and saved record, and a costly build for the simulate time limits), and the production floor checks for the prebuilt orders."
