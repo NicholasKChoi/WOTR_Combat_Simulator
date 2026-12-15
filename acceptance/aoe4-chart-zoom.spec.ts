@@ -730,7 +730,7 @@ interface SetMember {
   result: SimulationResult
 }
 
-// Age-ups at 262 and 776 s (Knight/Longbow), 379 and 680 s (Spear/Longbow), 269 and 923 s (Council Hall) in a 1200 s run.
+// Age-ups at 262 and 776 s (Knight/Longbow), 379 and 680 s (Spear/Longbow), 269 and 920 s (Council Hall) in a 1200 s run.
 const SET_BUILD_NAMES = ["ENG Knight/Longbow (King's Palace)", 'ENG Spear/Longbow into MAA/Crossbow', 'ENG 1TC Council Hall']
 
 const ageUps = (member: SetMember) => member.result.markers.filter((m) => m.kind === 'age-up')

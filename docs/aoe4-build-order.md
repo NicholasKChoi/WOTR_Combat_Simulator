@@ -94,6 +94,11 @@ snapshot of aoe4world data (github.com/aoe4world/data), committed as
 `committedAt`, since upstream files carry none) and `patchSource` (the URL stating that patch). The refresh
 script and the data test reject an entry whose `costs` has a key outside food, wood, gold, stone, total,
 popcap and time, because the engine pays only food, wood, gold and stone, so a new resource cost would go unpaid; the runtime loader does not check it.
+A unit entry's optional `productionVariations` rows each name a producing building (`venue`, a `baseId`) and
+a `costs` object with the same keys as the entry's `costs`; the data test rejects a row whose `costs` has
+another key or a non-numeric value. A unit paid at a building that has a row pays that row's food, wood,
+gold and stone (the snapshot's Council Hall rows are its 10% discount); at any other building it pays its
+entry's `costs`. Its production time and population always come from the entry's `costs`, never from a row.
 
 **Hand-entered rules.** Values the snapshot lacks are entered by hand in two files:
 
@@ -455,7 +460,8 @@ The English farm bonus near a mill is four rows, one per age, with the wiki valu
 - farms (cost, one villager per built farm, extra farmers idle until a farm is built, mill coverage as an input, English farm bonus near a mill, wiki
   values +20/25/30/30% by age);
 - generic military production: any production building queues any unit from the data, with continuous,
-  pause and switch orders, and no combat;
+  pause and switch orders, and no combat; units produced at the Council Hall pay its discounted cost from
+  the snapshot's `productionVariations`;
 - age-ups to all four ages via any landmark;
 - every English technology whose effects use supported properties (gather rate, carry capacity, move
   speed, production speed);
@@ -602,7 +608,7 @@ fields and results unchanged.
 | New step kinds (holding villagers idle, sacred sites, trade) | `BuildStep` is tagged on `action`; one handler per action |
 | Military rally points, more `start` fields (resources, units) | an optional `unit` on the `rally` step; new optional `BuildStart` fields |
 | More technology effects (`buildTime`, `influence`), unit combat stats and combat | move a property into `SUPPORTED_EFFECT_PROPERTIES` and the interpreter; `IGNORED_EFFECT_PROPERTIES` shrinks; combat stats also need a combat model, which does not exist |
-| More English bonuses (Council Hall, Network of Castles, Abbey of Kings) | `OverlayEffect` rows in `rules/english.json`; no code |
+| More English bonuses (Council Hall production speed, Network of Castles, Abbey of Kings) | `OverlayEffect` rows in `rules/english.json`; no code (the Council Hall unit discount is the snapshot's `productionVariations` rows, not an overlay row) |
 | Node positions, per-deposit trips | `TripInputs` (stock and run-outs already in `depletion.ts`); rates live only in `gather.ts` |
 | More series or notes (rates by node, idle villagers over time) | new `SimulationResult` fields; new `BuildOrderNote` codes |
 | Community build order formats | a new parser beside `parseBuildOrderText` that produces a `BuildOrder` |

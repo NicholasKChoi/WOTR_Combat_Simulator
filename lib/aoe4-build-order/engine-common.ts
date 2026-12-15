@@ -19,11 +19,15 @@ export const HOUSE_ID = 'house';
 /** An amount of each resource kind. */
 export type Resources = Record<ResourceKind, number>;
 
-/** The cost of a number of units of a snapshot entry, per resource. */
-export function costOf(entry: SnapshotEntry, units: number): Resources {
+/**
+ * The cost of a number of units of a snapshot entry, per resource: the entry's `productionVariations` row whose venue
+ * is the producing building's baseId when there is one, else the entry's own `costs`.
+ */
+export function costOf(entry: SnapshotEntry, units: number, producer?: string): Resources {
+  const costs = entry.productionVariations?.find((row) => row.venue === producer)?.costs ?? entry.costs;
   const cost = {} as Resources;
   for (const kind of RESOURCE_KINDS) {
-    cost[kind] = entry.costs[kind] * units;
+    cost[kind] = costs[kind] * units;
   }
   return cost;
 }

@@ -45,6 +45,16 @@ describe('costOf', () => {
         const { food, wood, gold, stone } = villager.costs
         expect(costOf(villager, 3)).toEqual({ food: food * 3, wood: wood * 3, gold: gold * 3, stone: stone * 3 })
     })
+
+    const longbowman = ENGLISH.byId.get('longbowman-2')!
+    const hallRow = longbowman.productionVariations!.find((row) => row.venue === 'council-hall')!.costs
+    it.each([
+        ['the producer row', 'council-hall', hallRow],
+        ['the entry costs for a producer without a row', 'archery-range', longbowman.costs],
+        ['the entry costs with no producer', undefined, longbowman.costs],
+    ])('takes %s', (_, producer, costs) => {
+        expect(costOf(longbowman, 2, producer)).toEqual({ food: costs.food * 2, wood: costs.wood * 2, gold: costs.gold * 2, stone: costs.stone * 2 })
+    })
 })
 
 describe('payCost', () => {

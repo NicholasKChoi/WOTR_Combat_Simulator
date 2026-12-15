@@ -15,7 +15,7 @@ const CLASS_CHANGES = [
 ] as const
 
 // Fields no engine code reads; stripping them must leave every result unchanged.
-const UNREAD_FIELDS = ['productionVariations', 'weapons', 'description']
+const UNREAD_FIELDS = ['weapons', 'description']
 
 const AGES = [1, 2, 3, 4]
 
@@ -70,15 +70,12 @@ describe('the snapshot refresh', () => {
     })
 
     it('moves no prebuilt build result through the fields no reader consumes', () => {
-        const variations = (entry('longbowman-2') as unknown as { productionVariations: { venue: string; costs: { food: number; wood: number } }[] })
-            .productionVariations
-        expect(variations.find((v) => v.venue === 'council-hall')?.costs).toMatchObject({ food: 36, wood: 45 })
+        expect(Object.keys(entry('longbowman-2'))).toEqual(expect.arrayContaining(UNREAD_FIELDS))
         const stripped = editGameData((parts) => {
             for (const e of [...parts.snapshot.units, ...parts.snapshot.buildings, ...parts.snapshot.technologies, ...parts.snapshot.upgrades]) {
                 UNREAD_FIELDS.forEach((field) => delete (e as unknown as Record<string, unknown>)[field])
             }
         })
-        expect(Object.keys(stripped.byId.get('longbowman-2')!)).not.toContain('productionVariations')
         const builds = listBuilds()
         expect(builds.length).toBeGreaterThan(0)
         for (const build of builds) {

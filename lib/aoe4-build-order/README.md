@@ -51,7 +51,8 @@ Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
 
 - `simulate.ts`: `simulateBuildOrder`, the event loop, the engine state, the step handlers for `produce`,
   `pause`, `rally`, `build` and `move`, production queues and result assembly. See [The event loop](#the-event-loop).
-- `engine-common.ts`: cost and payment helpers (`costOf`, `canAfford`, `canAffordHeld`, `payCost`), the
+- `engine-common.ts`: cost and payment helpers (`costOf`, which takes a unit's cost from the snapshot's
+  `productionVariations` row for its producing building when there is one, `canAfford`, `canAffordHeld`, `payCost`), the
   resource tolerance, `instanceFree`, the one test of whether a building instance is free for a step, and small
   bookkeeping shared by handlers.
 - `gather.ts`: `effectiveGatherRate`, the per-villager rate for a node.
