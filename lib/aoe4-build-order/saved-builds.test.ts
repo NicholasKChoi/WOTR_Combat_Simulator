@@ -290,10 +290,11 @@ describe('checkSaveBuildRequest', () => {
         })
 
         it('answers 413 by UTF-8 bytes when a three-byte source pushes its bytes, but not its characters, over the cap', () => {
-            const room = SAVED_BUILD_MAX_BYTES - utf8Bytes(accepted(body).json) - utf8Bytes(',"source":""')
+            const base = accepted(body)
+            const room = SAVED_BUILD_MAX_BYTES - utf8Bytes(base.json) - utf8Bytes(',"source":""')
             const source = '€'.repeat(Math.floor(room / 3) + 1)
             const result = checkSaveBuildRequest({ ...body, buildOrder: { ...body.buildOrder, source } }, longestPatch)
-            const json = JSON.stringify({ version: 1, buildOrder: { ...accepted(body).record.buildOrder, source }, durationSeconds: body.durationSeconds, dataPatch: longestPatch.dataPatch })
+            const json = JSON.stringify({ version: 1, buildOrder: { ...base.record.buildOrder, source }, durationSeconds: body.durationSeconds, dataPatch: longestPatch.dataPatch })
             expect(utf8Bytes(json)).toBeGreaterThan(SAVED_BUILD_MAX_BYTES)
             expect(result).toStrictEqual({ ok: false, status: 413, error: { error: `saved build: ${utf8Bytes(json)} bytes, more than ${SAVED_BUILD_MAX_BYTES}` } })
         })
