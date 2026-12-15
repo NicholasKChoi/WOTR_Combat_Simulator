@@ -1,4 +1,6 @@
 import { randomUUID } from 'crypto'
+import { readFileSync, writeFileSync } from 'fs'
+import { join } from 'path'
 import { test as base, expect, type APIRequestContext, type Locator, type Page, type Request, type Response, type Route } from '@playwright/test'
 import { RESULT_CHART_IDS } from '../components/apps/aoe4-build-order/chart-layout'
 import { memberLabel, type RunPosition } from '../components/apps/aoe4-build-order/chart-rows'
@@ -511,4 +513,17 @@ export function postBuildRaw(request: APIRequestContext, raw: string, client: st
     headers: { 'Content-Type': 'application/json', 'x-forwarded-for': client },
     timeout,
   })
+}
+
+const STORE_DIR = join(__dirname, '..', 'test-results', 'builds-local', 'development')
+
+export type StoredKind = 'builds' | 'named-builds' | 'build-sets'
+
+// Rewrites a stored record as an older deployment left it; `undefined` removes the field.
+export function setStoredPatch(kind: StoredKind, id: string, dataPatch: string | undefined) {
+  const file = join(STORE_DIR, kind, `${id}.json`)
+  const record = JSON.parse(readFileSync(file, 'utf8'))
+  if (dataPatch === undefined) delete record.dataPatch
+  else record.dataPatch = dataPatch
+  writeFileSync(file, JSON.stringify(record))
 }

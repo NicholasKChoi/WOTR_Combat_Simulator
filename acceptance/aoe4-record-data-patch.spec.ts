@@ -1,28 +1,15 @@
-import { readFileSync, writeFileSync } from 'fs'
-import { join } from 'path'
 import { expect } from '@playwright/test'
-import { buildPath, buildSetUrl, gatedTest, namedBuildUrl, patchNamedBuild, postBuild, postBuildSet, postNamedBuild, putBuildSet, putNamedBuild, saveBody } from './helpers'
+import { buildPath, buildSetUrl, gatedTest, namedBuildUrl, patchNamedBuild, postBuild, postBuildSet, postNamedBuild, putBuildSet, putNamedBuild, saveBody, setStoredPatch } from './helpers'
 import snapshot from '../data/aoe4-build-order/aoe4world/english.json'
 
 const test = gatedTest('record-data-patch')
 
 const WARM_UP_TIMEOUT_MS = 60_000
-const STORE_DIR = join(__dirname, '..', 'test-results', 'builds-local', 'development')
 const OLDER_PATCH = '1.0.0'
 const A = 'AAAAAAAAAAAAAAAAAAAAAA'
 const B = 'BBBBBBBBBBBBBBBBBBBBBB'
 
 test.describe.configure({ timeout: 90_000 })
-
-const storedPath = (kind: 'named-builds' | 'build-sets', id: string) => join(STORE_DIR, kind, `${id}.json`)
-
-// Rewrites a stored record as an older deployment left it; `undefined` removes the field.
-function setStoredPatch(kind: 'named-builds' | 'build-sets', id: string, dataPatch: string | undefined) {
-  const record = JSON.parse(readFileSync(storedPath(kind, id), 'utf8'))
-  if (dataPatch === undefined) delete record.dataPatch
-  else record.dataPatch = dataPatch
-  writeFileSync(storedPath(kind, id), JSON.stringify(record))
-}
 
 const owner = (editSecret: string, revision: number) => ({ Authorization: `Bearer ${editSecret}`, 'If-Match': `"${revision}"` })
 

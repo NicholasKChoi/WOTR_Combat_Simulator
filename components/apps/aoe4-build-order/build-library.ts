@@ -10,6 +10,8 @@ export interface LoadedVersion {
     text: string
     duration: string | null
     revision: number | null
+    // The game patch the record was saved on; absent when the record has none (a template, or one saved before patches were recorded).
+    dataPatch?: string
 }
 
 export interface LibraryEntry {
@@ -54,13 +56,17 @@ export function mineEntries(stored: readonly MyBuildEntry[]): LibraryEntry[] {
     return stored.map((entry) => ({ key: entryKey.named(entry.id), kind: 'mine', name: entry.name, id: entry.id, loaded: null }))
 }
 
+function patchOf(record: { dataPatch?: string }): { dataPatch?: string } {
+    return record.dataPatch === undefined ? {} : { dataPatch: record.dataPatch }
+}
+
 export function linkEntry(id: string, saved: SavedBuild): LibraryEntry {
     return {
         key: entryKey.link(id),
         kind: 'link',
         name: saved.buildOrder.name,
         id,
-        loaded: { text: formatBuildOrderText(saved.buildOrder), duration: String(saved.durationSeconds), revision: null },
+        loaded: { text: formatBuildOrderText(saved.buildOrder), duration: String(saved.durationSeconds), revision: null, ...patchOf(saved) },
     }
 }
 
@@ -70,7 +76,7 @@ export function namedEntry(kind: 'mine' | 'shared', build: NamedBuild): LibraryE
         kind,
         name: build.buildOrder.name,
         id: build.id,
-        loaded: { text: formatBuildOrderText(build.buildOrder), duration: String(build.durationSeconds), revision: build.revision },
+        loaded: { text: formatBuildOrderText(build.buildOrder), duration: String(build.durationSeconds), revision: build.revision, ...patchOf(build) },
     }
 }
 
@@ -82,8 +88,8 @@ export function mySetEntries(stored: readonly MySetEntry[]): LibraryEntry[] {
     return stored.map((entry) => setEntry(entry, true))
 }
 
-export function savedMineEntry(id: string, name: string, input: { text: string; duration: string }, revision: number): LibraryEntry {
-    return { key: entryKey.named(id), kind: 'mine', name, id, loaded: { text: input.text, duration: input.duration, revision } }
+export function savedMineEntry(id: string, name: string, input: { text: string; duration: string }, revision: number, dataPatch?: string): LibraryEntry {
+    return { key: entryKey.named(id), kind: 'mine', name, id, loaded: { text: input.text, duration: input.duration, revision, ...patchOf({ dataPatch }) } }
 }
 
 export function withMyBuilds(list: readonly LibraryEntry[], mine: readonly LibraryEntry[]): LibraryEntry[] {
