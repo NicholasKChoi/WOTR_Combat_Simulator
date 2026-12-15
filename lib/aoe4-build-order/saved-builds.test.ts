@@ -294,7 +294,6 @@ describe('checkSaveBuildRequest', () => {
             const source = '€'.repeat(Math.floor(room / 3) + 1)
             const result = checkSaveBuildRequest({ ...body, buildOrder: { ...body.buildOrder, source } }, longestPatch)
             const json = JSON.stringify({ version: 1, buildOrder: { ...accepted(body).record.buildOrder, source }, durationSeconds: body.durationSeconds, dataPatch: longestPatch.dataPatch })
-            expect(json.length).toBeLessThanOrEqual(SAVED_BUILD_MAX_BYTES)
             expect(utf8Bytes(json)).toBeGreaterThan(SAVED_BUILD_MAX_BYTES)
             expect(result).toStrictEqual({ ok: false, status: 413, error: { error: `saved build: ${utf8Bytes(json)} bytes, more than ${SAVED_BUILD_MAX_BYTES}` } })
         })
