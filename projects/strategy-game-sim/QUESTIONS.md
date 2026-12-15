@@ -25,7 +25,7 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q176
+next: Q177
 
 ## Q175: SGS-245 follow-up: refresh script misses cost keys in productionVariations. Fix it?
 kind: decision
@@ -40,5 +40,17 @@ SGS-245 left one out-of-scope finding in BACKLOG.md. It is a defect, not a nit: 
 - An unknown cost key in a variation row passes the refresh script; the zod schema test in data.test.ts still catches it before merge.
 - M15.2 says refresh-snapshot.mjs must fail on an unknown cost key, so this is a small gap against that criterion.
 - Severity low. English 17.1 data has no such key today.
+
+### Answer
+
+## Q176: M15.6: check AoE4 patch 17.1 changes on production, then confirm
+kind: handoff
+blocks: M15 (AoE4 on patch 17.1, with the game patch shown and tracked o…)
+options: A) Done | B) Not now
+recommendation: A: when checked
+
+All M15 code criteria are integrated (patch 17.1 snapshot, cost-key guard, patch shown and older-patch notice, docs). Only the owner evidence check M15.6 is left.
+- Check the AoE4 build-order page on the PR previews, then production: patch shown on results, older-patch notice on an old save.
+- Nothing else waits on it; the milestone closes once you confirm.
 
 ### Answer
