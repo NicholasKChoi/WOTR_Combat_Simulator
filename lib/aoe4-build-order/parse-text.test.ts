@@ -699,7 +699,7 @@ describe('bounded work on long input', () => {
         return performance.now() - begin
     }
 
-    it('parses a paste at the text cap quickly', () => {
+    it('parses a long valid paste quickly', () => {
         const line = 'produce villager from capital-town-center x3 -> sheep walk 4s\n'
         const valid = line.repeat(Math.floor(TEXT_CAP / line.length))
         expect(parsed(valid).order.steps.length).toBeGreaterThan(300)

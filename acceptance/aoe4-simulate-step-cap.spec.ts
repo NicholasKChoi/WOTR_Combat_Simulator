@@ -25,7 +25,9 @@ test('the costly build at the step cap and the longest duration answers 200 with
   const response = await postSimulate(request, { buildOrder: order, inputs: { durationSeconds: SIM_INPUT_BOUNDS.durationSeconds.max } }, WARM_UP_TIMEOUT_MS)
   const elapsed = Date.now() - started
   expect(response.status(), (await response.text()).slice(0, 300)).toBe(200)
-  const steps: Timing[] = (await response.json()).steps
+  const result: { durationSeconds: number; steps: Timing[] } = await response.json()
+  expect(result.durationSeconds).toBe(SIM_INPUT_BOUNDS.durationSeconds.max)
+  const { steps } = result
   expect(steps).toHaveLength(SIM_INPUT_BOUNDS.steps.max)
   const isReaction = (timing: Timing) => order.steps[timing.source].reaction === true
   expect(steps.some((timing) => !isReaction(timing) && timing.waitSeconds > 0)).toBe(true)

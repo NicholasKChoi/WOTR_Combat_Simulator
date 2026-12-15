@@ -38,7 +38,7 @@ describe('the costly build at the step cap', () => {
         expect(order.steps.some((step) => step.action === 'produce')).toBe(true)
     })
 
-    it(`takes at most ${STEP_CAP / CUT} times as long as its ${CUT}-step cut, the step ratio`, () => {
+    it('takes at most the step ratio times as long as the cut', () => {
         const ratio = fastestMs(full) / fastestMs(cut)
         expect(ratio).toBeLessThanOrEqual(STEP_CAP / CUT)
     }, 60_000)

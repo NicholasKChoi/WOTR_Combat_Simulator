@@ -152,7 +152,7 @@ describe('parseBuildOrderText start line', () => {
 })
 
 describe('parseBuildOrderText performance', () => {
-    it('parses text of the text cap of valid lines and of one non-matching line quickly', () => {
+    it('parses text of valid lines and of one non-matching line quickly', () => {
         const max = SIM_INPUT_BOUNDS.textChars.max
         const line = 'at 10 vils produce villager from capital-town-center x3 -> wood walk 4s\n'
         const many = line.repeat(Math.ceil(max / line.length))

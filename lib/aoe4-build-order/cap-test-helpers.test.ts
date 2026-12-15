@@ -36,6 +36,7 @@ function everyAction(): BuildStep[] {
         ...buildings.flatMap((building) => NODE_REFS.flatMap((from) => NODE_REFS.map((then) => ({ action: 'build', building, builders: top('builders'), from, then, walkSeconds })))),
         ...NODE_REFS.flatMap((from) => NODE_REFS.flatMap((to) => [top('count'), 'all'].map((count) => ({ action: 'move', count, from, to, walkSeconds })))),
         ...buildings.flatMap((producer) => NODE_REFS.map((to) => ({ action: 'rally', producer, instance, to, walkSeconds }))),
+        ...techs.flatMap((tech) => [{ action: 'research', tech }, ...buildings.map((at) => ({ action: 'research', tech, at }))]),
     ]
     return steps as BuildStep[]
 }
@@ -85,7 +86,7 @@ describe('the worst-case build', () => {
 })
 
 describe('worstCaseStep', () => {
-    it('is the longest valid paste line of any trigger and any action but research', () => {
+    it('is the longest valid paste line of any trigger and any action', () => {
         const step = worstCaseStep(catalog)
         const pauseLength = formatBuildStep({ action: 'pause', producer: 'capital-town-center' }).length
         const triggerLength = longestValid(everyTrigger(), (found) => formatBuildStep(found).length - pauseLength)

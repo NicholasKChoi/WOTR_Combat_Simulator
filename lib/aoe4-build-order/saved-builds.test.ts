@@ -276,7 +276,8 @@ describe('checkSaveBuildRequest', () => {
 
         function accepted(request: unknown) {
             const result = checkSaveBuildRequest(request, longestPatch)
-            if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error).slice(0, 200)}`)
+            expect(result.ok ? 'ok' : JSON.stringify(result.error).slice(0, 200)).toBe('ok')
+            if (!result.ok) throw new Error('unreachable')
             return result
         }
 
