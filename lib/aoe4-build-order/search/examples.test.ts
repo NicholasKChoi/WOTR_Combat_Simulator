@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildOrderCatalog, resolveSimInputs } from '../schema'
+import { buildOrderCatalog } from '../schema'
 import { simulateBuildOrder } from '../simulate'
-import { ENGLISH } from '../test-helpers'
+import { ENGLISH, inputsFor } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
 import { searchBuilds } from './optimize'
 import type { SearchOutcome } from './optimize'
@@ -23,7 +23,7 @@ interface Example {
     handBest: SearchPoint
     // The guide build's values, which the template starts from.
     start: SearchPoint
-    // Latest Feudal time in seconds the template allows: the guide's, plus its tolerance when the guide gives one.
+    // Latest Feudal time in seconds the template's '#search age 2 by' line allows.
     feudalDeadline: number
     budget: number
 }
@@ -86,9 +86,7 @@ function scoreAt(template: SearchTemplate, point: SearchPoint) {
 function simulatedText(text: string) {
     const order = textToBuildOrder(text, catalog)
     if (order.ok === false) throw new Error(JSON.stringify(order.issues))
-    const resolved = resolveSimInputs({ durationSeconds: 1200 }, ENGLISH)
-    if (resolved.ok === false) throw new Error(JSON.stringify(resolved.issues))
-    return { order: order.order, result: simulateBuildOrder(order.order, ENGLISH, resolved.inputs) }
+    return { order: order.order, result: simulateBuildOrder(order.order, ENGLISH, inputsFor(ENGLISH, { durationSeconds: 1200 })) }
 }
 
 function simulatedAt(template: SearchTemplate, point: SearchPoint) {

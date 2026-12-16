@@ -204,7 +204,7 @@ whenever the engine or a template is tuned.
   guide's rally to gold after 7 villagers (the mining camp at 8 and the rally to wood at 10 follow from it),
   and the guide has no villager count for the farm batch, the barracks, the rebalance or the tail, so those
   holes start at the hand search's values. Not expressed: the guide's push and attack notes and houses (as in
-  the prebuilt build), and the guide steps after 7:30.
+  the prebuilt build), and the guide's Castle tech `fertilization`.
 - `english-2tc-abbey.search.txt`, https://macromindgg.com/build-orders/english-2-tc (Patch 17.0, updated
   30 Nov 2026). Start `F 10, S 4, D 8, B 420, W 14, R 6, farms 6, barracks 1, R2 4`: `F 10` puts the first
   stone villager at the guide's 13th, `S 4` and `D 8` are the guide's four stone miners and eight villagers
