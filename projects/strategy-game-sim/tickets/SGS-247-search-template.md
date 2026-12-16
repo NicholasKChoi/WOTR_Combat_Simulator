@@ -88,6 +88,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] (respec 2) A `directive` issue whose message quotes a token longer than the cap `model.ts` `shortText` applies quotes it shortened the same way paste-text issues do (a test fails if the whole token is quoted, as a local quoting copy without the cap would).
 - [ ] `npx tsc --noEmit` and `npm run lint:dup` pass; every new test is in `template.test.ts`; existing tests keep their expected values.
 - [ ] No INVARIANTS.md regressions
+- [ ] (rework 1) An explicit hole value list whose values are separated by whitespace instead of a comma (`#search hole G 1 2`) is a `directive` issue on its line, not one merged value; a comma followed by a space (`6, 8`) still gives two values.
 
 ## Open questions
 
@@ -104,3 +105,15 @@ none
 - Underspecified: Scope said "new files only" with an import list that left out `parse-text.ts`, so review's copied-helper checklist rule could not be met (`quote`, already drifted without the `shortText` cap, and the stall pattern equal to `SECONDS`); the work bound counted visited lines but not expression cost; finiteness of stored `#search` numbers was unstated (a 400-digit float weight gave `Infinity`, and an `age by` time has no duration bound to catch a huge value).
 - Changed: `parse-text.ts` exports `quote` and `SECONDS` and `template.ts` imports them; the work count charges evaluated expression items; every stored `#search` number must be finite and every time a safe integer; three `(respec 2)` criteria cover the long-expression bound (expand and parse), the non-finite weight and age time, and the capped quote.
 - Branch work: everything at `166d634` on `sgs-247-search-template` stands; rework replaces the local `quote` and `STALL` with the imports, adds expression cost to `visit` and renames `MAX_LINE_VISITS`, adds the finiteness checks in `readFloat` and the time reader, and adds the test rows. Depends on is now SGS-246, which also edits `parse-text.ts`, so the rework waits for it and adds the two exports on top of its end state.
+
+## Rework 1 - 2026-12-15 (review)
+
+Source: reports/SGS-247-review-10.md; passed tips: none; bounced tip: 7f20c1251f5e693e4d422c7f92d0fe93716648eb
+
+### Findings
+
+- `lib/aoe4-build-order/search/template.ts:168`: `listValues` joins value tokens with `spec.join('')`, so `#search hole F 6 8` parses as `[68]` with no issue.
+
+### Required fixes
+
+- [ ] lib/aoe4-build-order/search/template.ts:168 - In `listValues`, keep token boundaries when splitting the value list, for example `spec.join(' ').split(',').map((token) => token.trim())`. A whitespace-only separator then reaches `integer` and becomes a `directive` issue instead of merging two numbers into one. Add the directive-table row `['a list with values separated by spaces', '#search hole G 1 2', 2, "a hole value must be an integer, got '1 2'"]` to `template.test.ts:159-202`. After the fix it gets the single `directive` issue on line 2.
