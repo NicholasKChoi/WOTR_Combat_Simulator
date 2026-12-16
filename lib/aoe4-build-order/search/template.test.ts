@@ -4,16 +4,11 @@ import { ENGLISH } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
 import { expandSearchTemplate, parseSearchTemplate } from './template'
 import type { SearchPoint, SearchTemplate, TemplateIssue } from './template'
+import { templateOf } from './test-helpers'
 
 const HOLE = '#search hole F 6..10'
 // Uses F only in an #if condition, so the start-point paste check sees nothing but the start line.
 const BODY = 'start -> sheep\n#if F\n#end'
-
-function template(text: string): SearchTemplate {
-    const result = parseSearchTemplate(text, ENGLISH)
-    if (!result.ok) throw new Error(`expected a template, got ${JSON.stringify(result.issues)}`)
-    return result.template
-}
 
 // A template that parses has no issues, so a check that wrongly accepts fails the caller's assertion.
 function issues(text: string): TemplateIssue[] {
@@ -33,7 +28,7 @@ function probeText(body: string, holes: string[] = []): string {
 }
 
 function probe(body: string, holes: string[] = []): SearchTemplate {
-    return template(probeText(body, holes))
+    return templateOf(probeText(body, holes))
 }
 
 // The lines `body` writes (the trailing start line dropped), or the failure reason as the only line.
@@ -103,7 +98,7 @@ const ONE_TC = [
 
 describe('parseSearchTemplate', () => {
     it('fills every field the template does not set with the design default', () => {
-        const parsed = template(`${HOLE}\n#search hole G 1,2,3 = 2\nstart -> sheep\n#if F + G\n#end`)
+        const parsed = templateOf(`${HOLE}\n#search hole G 1,2,3 = 2\nstart -> sheep\n#if F + G\n#end`)
         const { lines: _lines, ...fields } = parsed
         expect(fields).toStrictEqual({
             name: '',
@@ -149,7 +144,7 @@ describe('parseSearchTemplate', () => {
         ['seed', `${HOLE}\n#search seed 42`, (t) => t.seed, 42],
         ['name with spaces', `${HOLE}\n#search name English 1TC  Council Hall`, (t) => t.name, 'English 1TC  Council Hall'],
     ])('reads %s', (_label, header, field, expected) => {
-        expect(field(template(`${header}\n${BODY}`))).toStrictEqual(expected)
+        expect(field(templateOf(`${header}\n${BODY}`))).toStrictEqual(expected)
     })
 
     it('accepts 16 holes', () => {
@@ -370,7 +365,7 @@ describe('expandSearchTemplate', () => {
 
     it('maps each output line to its template line, without directive lines', () => {
         const text = '#search hole N 1..3\n# note\nstart -> sheep\n#repeat N\npause capital-town-center\n#end\n#if N > 1\nresearch wheelbarrow\n#end'
-        expect(expanded(template(text), { N: 2 })).toStrictEqual({
+        expect(expanded(templateOf(text), { N: 2 })).toStrictEqual({
             ok: true,
             text: '# note\nstart -> sheep\npause capital-town-center\npause capital-town-center\nresearch wheelbarrow',
             lineMap: [2, 3, 5, 5, 8],
@@ -383,7 +378,7 @@ describe('expandSearchTemplate', () => {
         ['an #if summing 20000 hole terms in #repeat N and three #repeat 200', repeat200(3, [SUM_20000, '#end']), WORK_REASON],
         ['an #if summing 20000 hole terms evaluated 200 times, counting its expression items', [SUM_20000, '#end'], WORK_REASON],
     ])('returns a reason for %s', (_label, inner, reason) => {
-        expect(expandSearchTemplate(template(repeatNText(inner, 0)), { N: 200 })).toStrictEqual({ ok: false, reason })
+        expect(expandSearchTemplate(templateOf(repeatNText(inner, 0)), { N: 200 })).toStrictEqual({ ok: false, reason })
     })
 
     it.each<[string, string, string[], Record<string, number>, string]>([
@@ -397,7 +392,7 @@ describe('expandSearchTemplate', () => {
     })
 
     it('gives the same text and lineMap for the same point', () => {
-        const source = template(ONE_TC)
+        const source = templateOf(ONE_TC)
         expect(expandSearchTemplate(source, point)).toStrictEqual(expandSearchTemplate(source, point))
     })
 
@@ -413,17 +408,17 @@ describe('expandSearchTemplate', () => {
     const point = { F: 9, W: 14, B: 300, R: 2, farms: 5, barracks: 2 }
 
     it('expands a structuredClone of a template to the same text', () => {
-        const source = template(ONE_TC)
+        const source = templateOf(ONE_TC)
         expect(expandSearchTemplate(structuredClone(source), point)).toStrictEqual(expandSearchTemplate(source, point))
     })
 
     it('expands a deeply frozen template to the same text', () => {
-        const source = template(ONE_TC)
+        const source = templateOf(ONE_TC)
         expect(expandSearchTemplate(deepFreeze(structuredClone(source)), point)).toStrictEqual(expandSearchTemplate(source, point))
     })
 
     it('leaves the template unchanged when it expands', () => {
-        const source = template(ONE_TC)
+        const source = templateOf(ONE_TC)
         const before = structuredClone(source)
         expandSearchTemplate(source, point)
         expect(source).toStrictEqual(before)
@@ -434,13 +429,13 @@ describe('the 1TC example template', () => {
     const startOf = (source: SearchTemplate) => Object.fromEntries(source.holes.map((hole) => [hole.name, hole.start]))
 
     it('parses with the start point its = values name', () => {
-        const source = template(ONE_TC)
+        const source = templateOf(ONE_TC)
         expect(source.name).toBe('English 1TC Council Hall (aoeivbuilds 259)')
         expect(startOf(source)).toStrictEqual({ F: 8, W: 16, B: 240, R: 6, farms: 4, barracks: 1 })
     })
 
     it('expands at its start point to text the paste check accepts', () => {
-        const source = template(ONE_TC)
+        const source = templateOf(ONE_TC)
         expect(textToBuildOrder(expanded(source, startOf(source)).text, buildOrderCatalog(ENGLISH)).ok).toBe(true)
     })
 
@@ -449,7 +444,7 @@ describe('the 1TC example template', () => {
         ['F', { F: 9 }, [['at 8 vils rally', 'at 9 vils rally'], ['at 9 vils build mining-camp', 'at 10 vils build mining-camp']]],
         ['farms', { farms: 2 }, [['>= 148 build farm from wood then farm x4', '>= 74 build farm from wood then farm x2']]],
     ])('changes the lines of %s when it moves', (_label, moved, replacements) => {
-        const source = template(ONE_TC)
+        const source = templateOf(ONE_TC)
         const start = startOf(source)
         const startText = expanded(source, start).text
         let text = startText

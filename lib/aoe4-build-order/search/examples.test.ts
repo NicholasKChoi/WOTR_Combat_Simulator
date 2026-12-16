@@ -6,8 +6,9 @@ import { ENGLISH, inputsFor } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
 import { searchBuilds } from './optimize'
 import type { SearchOutcome } from './optimize'
-import { expandSearchTemplate, parseSearchTemplate } from './template'
+import { expandSearchTemplate } from './template'
 import type { SearchPoint, SearchTemplate } from './template'
+import { templateOf } from './test-helpers'
 
 const SEARCH_DIR = new URL('../../../data/aoe4-build-order/search/', import.meta.url)
 const SEARCH_TIMEOUT_MS = 60_000
@@ -65,9 +66,7 @@ const EXAMPLES: Example[] = [
 ]
 
 function load(example: Example): SearchTemplate {
-    const parsed = parseSearchTemplate(readFileSync(new URL(example.file, SEARCH_DIR), 'utf8'), ENGLISH)
-    if (parsed.ok === false) throw new Error(JSON.stringify(parsed.issues))
-    return parsed.template
+    return templateOf(readFileSync(new URL(example.file, SEARCH_DIR), 'utf8'))
 }
 
 function withStart(template: SearchTemplate, point: SearchPoint): SearchTemplate {

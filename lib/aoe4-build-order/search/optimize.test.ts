@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { ENGLISH } from '../test-helpers'
 import { drawRestartPoint, searchBuilds } from './optimize'
 import type { SearchCandidate, SearchOptions, SearchOutcome } from './optimize'
-import { expandSearchTemplate, parseSearchTemplate } from './template'
+import { expandSearchTemplate } from './template'
 import type { SearchPoint, SearchTemplate } from './template'
+import { templateOf } from './test-helpers'
 
 const engine = vi.hoisted(() => ({ fail: false }))
 
@@ -33,17 +34,11 @@ function cellLines(condition: string, cell: Cell): string[] {
     return [`#if ${condition}`, `#repeat ${count}`, HOUSE, '#end', '#end']
 }
 
-function parsed(text: string): SearchTemplate {
-    const result = parseSearchTemplate(text, ENGLISH)
-    if (!result.ok) throw new Error(`expected a template, got ${JSON.stringify(result.issues)}`)
-    return result.template
-}
-
 // `holes` are `#search hole` arguments; every hole is used by the last `#if`, which never holds. A `#search float`
 // directive replaces the default weight-0 window, since a template allows only one.
 function landscape(holes: string[], cells: [string, Cell][], directives: string[] = []): SearchTemplate {
     const names = holes.map((hole) => hole.split(' ')[0])
-    return parsed(
+    return templateOf(
         [
             ...holes.map((hole) => `#search hole ${hole}`),
             '#search duration 5:00',
