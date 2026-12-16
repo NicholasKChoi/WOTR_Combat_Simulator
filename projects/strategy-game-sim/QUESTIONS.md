@@ -27,18 +27,3 @@ Detail goes in the research report. Each item has this shape:
     <the owner's answer; empty while open>
 
 next: Q181
-
-## Q180: Restart the question bot service
-kind: handoff
-blocks: none
-options: A) Done | B) Not now
-recommendation: A: restart so new board items post
-thread: 1582541380184449088
-answered: 2026-12-16T03:45Z discord
-
-The question bot runs an old build and a drive pass cannot restart it.
-- Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
-- Board posts to Discord wait on it; drive work proceeds without it.
-
-### Answer
-A) Done
