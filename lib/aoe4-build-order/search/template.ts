@@ -2,6 +2,7 @@
 import type { GameData } from '../data';
 import { formatMinSec } from '../format-time';
 import type { SpendCategory } from '../model';
+import { SECONDS, quote } from '../parse-text';
 import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../schema';
 import { textToBuildOrder } from '../text-to-build';
 
@@ -70,8 +71,9 @@ const SPEND_CATEGORIES: readonly string[] = Object.keys({
 const LIMITS = { holes: 16, values: 100, depth: 8, scoreTimes: 8, budget: { min: 1, max: 20000 } };
 const DEFAULT_DURATION = 1200;
 const DEFAULT_SCORE: Readonly<ScoreSpec> = { category: 'military', times: [900, 1200], floatWeight: 4, floatFrom: 480, floatTo: 960 };
-// Visits count lines that write nothing too, so nested `#repeat` blocks with empty bodies stay bounded.
-const MAX_LINE_VISITS = 10 * SIM_INPUT_BOUNDS.textChars.max;
+// Lines that write nothing count too, so nested `#repeat` blocks with empty bodies stay bounded; expression
+// items count because the template text has no length cap, so one visit can cost as much as its expression.
+const MAX_EXPANSION_WORK = 10 * SIM_INPUT_BOUNDS.textChars.max;
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 const KEYWORDS = new Set(['and', 'or']);
@@ -79,7 +81,6 @@ const INTEGER = /^-?\d+$/;
 const DECIMAL = /^\d+(\.\d+)?$/;
 const TIME = /^(\d+):(\d\d)$/;
 const RANGE = /^(-?\d+)\.\.(-?\d+)$/;
-const STALL = /^(\d+)s$/;
 const EXPR_TOKENS = /\d+|[A-Za-z][A-Za-z0-9]*|==|!=|<=|>=|[-+*/()<>]|\S/g;
 // A Map, not an object, so a hole-shaped token like `constructor` is never read as an operator.
 const PRECEDENCE: ReadonlyMap<string, number> = new Map([
@@ -99,7 +100,6 @@ class LineIssue extends Error {
 
 class ExpandFailure extends Error {}
 
-const quote = (token: string | undefined) => (token === undefined ? 'end of line' : `'${token}'`);
 const directiveError = (message: string) => new LineIssue('directive', message);
 
 /** Reads `#search` arguments in order, throwing a `directive` issue for a missing, wrong or extra one. */
@@ -139,7 +139,9 @@ function integer(token: string | undefined, what: string): number {
 function seconds(token: string | undefined): number {
   const match = TIME.exec(token ?? '');
   if (match === null || Number(match[2]) >= 60) throw directiveError(`expected a time as m:ss, got ${quote(token)}`);
-  return Number(match[1]) * 60 + Number(match[2]);
+  const total = Number(match[1]) * 60 + Number(match[2]);
+  if (!Number.isSafeInteger(total)) throw directiveError(`time ${quote(token)} is past the safe integer range`);
+  return total;
 }
 
 function within(value: number, min: number, max: number, what: string): number {
@@ -185,7 +187,7 @@ function compileExpr(source: string, arithmetic: boolean): ExprItem[] {
   const output: ExprItem[] = [];
   const pending: string[] = [];
   let wantOperand = true;
-  const fail = (message: string) => new LineIssue('expr', `${message} in '${source.trim()}'`);
+  const fail = (message: string) => new LineIssue('expr', `${message} in ${quote(source.trim())}`);
   if (source.trim() === '') throw new LineIssue('expr', 'missing expression');
   for (const token of source.match(EXPR_TOKENS) ?? []) {
     if (wantOperand) {
@@ -277,7 +279,7 @@ function textParts(state: ParseState, raw: string, line: number): TextPart[] {
   let at = 0;
   for (let open = raw.indexOf('{'); open >= 0; open = raw.indexOf('{', at)) {
     const close = raw.indexOf('}', open + 1);
-    if (close < 0) throw new LineIssue('expr', `unclosed '{' in '${raw.trim()}'`);
+    if (close < 0) throw new LineIssue('expr', `unclosed '{' in ${quote(raw.trim())}`);
     if (open > at) parts.push(raw.slice(at, open));
     parts.push({ expr: useNames(state, compileExpr(raw.slice(open + 1, close), true), line), time: raw[open - 1] === '@' });
     at = close + 1;
@@ -289,7 +291,7 @@ function textParts(state: ParseState, raw: string, line: number): TextPart[] {
 function readHole(state: ParseState, args: Args, line: number): void {
   const name = args.next('a hole name');
   if (!NAME.test(name) || KEYWORDS.has(name)) throw directiveError(`hole name ${quote(name)} must be a letter then letters or digits, and not 'and' or 'or'`);
-  if (state.names.has(name)) throw directiveError(`hole '${name}' is already declared on line ${state.holeLines.get(name)}`);
+  if (state.names.has(name)) throw directiveError(`hole ${quote(name)} is already declared on line ${state.holeLines.get(name)}`);
   state.names.add(name);
   state.holeLines.set(name, line);
   const rest = args.rest();
@@ -299,7 +301,7 @@ function readHole(state: ParseState, args: Args, line: number): void {
   if (equals >= 0) {
     if (rest.length !== equals + 2) throw directiveError(`expected one start value after '=', got ${quote(rest.slice(equals + 1).join(' ') || undefined)}`);
     start = integer(rest[equals + 1], 'the start value');
-    if (!values.includes(start)) throw directiveError(`start value ${start} is not one of the values of '${name}'`);
+    if (!values.includes(start)) throw directiveError(`start value ${start} is not one of the values of ${quote(name)}`);
   }
   if (state.holes.length >= LIMITS.holes) throw directiveError(`more than ${LIMITS.holes} holes`);
   state.holes.push({ name, values, start });
@@ -317,7 +319,7 @@ function readScore(state: ParseState, args: Args): void {
 function readFloat(state: ParseState, args: Args): void {
   args.word('weight');
   const weight = args.next('a float weight');
-  if (!DECIMAL.test(weight)) throw directiveError(`float weight must be a number of at least 0, got ${quote(weight)}`);
+  if (!DECIMAL.test(weight) || !Number.isFinite(Number(weight))) throw directiveError(`float weight must be a number of at least 0, got ${quote(weight)}`);
   args.word('from');
   const from = seconds(args.next('a time'));
   args.word('to');
@@ -344,7 +346,7 @@ function readSetting(state: ParseState, word: string, args: Args, raw: string): 
     const { min, max } = SIM_INPUT_BOUNDS.durationSeconds;
     template.durationSeconds = within(seconds(args.next('a time')), min, max, 'duration');
   } else if (word === 'stall') {
-    const match = STALL.exec(args.next('a stall time'));
+    const match = SECONDS.exec(args.next('a stall time'));
     if (match === null) throw directiveError(`stall must be whole seconds like '120s'`);
     template.constraints.stallSeconds = integer(match[1], 'stall');
   } else if (word === 'budget') {
@@ -429,11 +431,11 @@ function holeIssues(state: ParseState): TemplateIssue[] {
   for (const { name, line } of state.uses) {
     if (state.names.has(name) || reported.has(`${line} ${name}`)) continue;
     reported.add(`${line} ${name}`);
-    found.push({ code: 'hole', message: `'${name}' is not a declared hole`, line });
+    found.push({ code: 'hole', message: `${quote(name)} is not a declared hole`, line });
   }
   const used = new Set(state.uses.map((use) => use.name));
   for (const hole of state.holes) {
-    if (!used.has(hole.name)) found.push({ code: 'hole', message: `hole '${hole.name}' is used nowhere`, line: state.holeLines.get(hole.name) as number });
+    if (!used.has(hole.name)) found.push({ code: 'hole', message: `hole ${quote(hole.name)} is used nowhere`, line: state.holeLines.get(hole.name) as number });
   }
   return found;
 }
@@ -500,17 +502,24 @@ interface Output {
   lines: string[];
   lineMap: number[];
   chars: number;
-  visits: number;
+  work: number;
 }
 
-function visit(out: Output): void {
-  out.visits += 1;
-  if (out.visits > MAX_LINE_VISITS) throw new ExpandFailure(`expansion visits more than ${MAX_LINE_VISITS} template lines`);
+function charge(out: Output, cost: number): void {
+  out.work += cost;
+  if (out.work > MAX_EXPANSION_WORK) {
+    throw new ExpandFailure(`expansion work passes ${MAX_EXPANSION_WORK} (template lines visited plus expression items evaluated)`);
+  }
 }
 
-function partText(part: TextPart, point: SearchPoint, line: number): string {
+function chargedValue(expr: readonly ExprItem[], point: SearchPoint, out: Output): number {
+  charge(out, expr.length);
+  return evaluate(expr, point);
+}
+
+function partText(part: TextPart, point: SearchPoint, line: number, out: Output): string {
   if (typeof part === 'string') return part;
-  const value = evaluate(part.expr, point);
+  const value = chargedValue(part.expr, point, out);
   if (!part.time) return String(value);
   if (value < 0) throw new ExpandFailure(`time ${value} on line ${line} is negative`);
   return formatMinSec(value);
@@ -518,21 +527,21 @@ function partText(part: TextPart, point: SearchPoint, line: number): string {
 
 function writeNodes(nodes: readonly TemplateNode[], point: SearchPoint, out: Output): void {
   for (const node of nodes) {
-    visit(out);
+    charge(out, 1);
     if (node.kind === 'text') {
-      const text = node.parts.map((part) => partText(part, point, node.line)).join('');
+      const text = node.parts.map((part) => partText(part, point, node.line, out)).join('');
       out.chars += text.length + (out.lines.length > 0 ? 1 : 0);
       if (out.chars > SIM_INPUT_BOUNDS.textChars.max) throw new ExpandFailure(`expanded text passes ${SIM_INPUT_BOUNDS.textChars.max} characters`);
       out.lines.push(text);
       out.lineMap.push(node.line);
     } else if (node.kind === 'if') {
-      if (evaluate(node.expr, point) !== 0) writeNodes(node.body, point, out);
+      if (chargedValue(node.expr, point, out) !== 0) writeNodes(node.body, point, out);
     } else {
-      const count = evaluate(node.expr, point);
+      const count = chargedValue(node.expr, point, out);
       const { max } = SIM_INPUT_BOUNDS.repeat;
       if (count < 0 || count > max) throw new ExpandFailure(`#repeat count ${count} on line ${node.line} is outside 0..${max}`);
       for (let copy = 0; copy < count; copy += 1) {
-        visit(out);
+        charge(out, 1);
         writeNodes(node.body, point, out);
       }
     }
@@ -545,7 +554,7 @@ export function expandSearchTemplate(template: SearchTemplate, point: SearchPoin
     const value = Object.hasOwn(point, hole.name) ? point[hole.name] : undefined;
     if (value === undefined || !hole.values.includes(value)) throw new Error(`point gives ${hole.name} = ${value}, not one of its values`);
   }
-  const out: Output = { lines: [], lineMap: [], chars: 0, visits: 0 };
+  const out: Output = { lines: [], lineMap: [], chars: 0, work: 0 };
   try {
     writeNodes(template.lines, point, out);
   } catch (error) {

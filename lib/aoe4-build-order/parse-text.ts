@@ -19,14 +19,14 @@ const INSTANCE_REF = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?:#(\d+))?$/;
 const NUMBER = /^\d+$/;
 const TIME = /^@(\d+):(\d\d)$/;
 const COUNT = /^x(\d+)$/;
-const SECONDS = /^(\d+)s$/;
+export const SECONDS = /^(\d+)s$/;
 // \r is whitespace, so a CRLF break needs no separate split and a stray \r never joins a token.
 // U+00A0 and U+202F (no-break spaces) arrive from copied web text.
 const WHITESPACE = /[ \t\r\u00a0\u202f]+/;
 
 class LineError extends Error {}
 
-function quote(token: string | undefined): string {
+export function quote(token: string | undefined): string {
   if (token === undefined) {
     return 'end of line';
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildOrderCatalog } from '../schema'
+import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../schema'
 import { ENGLISH } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
 import { expandSearchTemplate, parseSearchTemplate } from './template'
@@ -53,6 +53,18 @@ function deepFreeze<T>(value: T): T {
 function holesUsedInIf(count: number): string {
     const names = Array.from({ length: count }, (_, index) => `H${index + 1}`)
     return [...names.map((name) => `#search hole ${name} 1..2`), 'start -> sheep', `#if ${names.join(' + ')}`, '#end'].join('\n')
+}
+
+const SUM_20000 = `#if ${Array(20000).fill('N').join(' + ')}`
+const WORK_REASON = expect.stringMatching(/^expansion work passes \d+ \(template lines visited plus expression items evaluated\)$/)
+
+function repeat200(depth: number, body: string[]): string[] {
+    return [...Array(depth).fill('#repeat 200'), ...body, ...Array(depth).fill('#end')]
+}
+
+// The outer count is the hole N, so a start point of N = 0 writes no copies.
+function repeatNText(inner: string[], start: number): string {
+    return [`#search hole N 0,200 = ${start}`, 'start -> sheep', '#repeat N', ...inner, '#end'].join('\n')
 }
 
 const ONE_TC = [
@@ -184,6 +196,9 @@ describe('parseSearchTemplate', () => {
         ['a negative float weight', '#search float weight -1 from 8:00 to 9:00', 2, "float weight must be a number of at least 0, got '-1'"],
         ['age 1', '#search age 1 by 4:00', 2, 'age 1 must be 2, 3 or 4'],
         ['age 5', '#search age 5 by 4:00', 2, 'age 5 must be 2, 3 or 4'],
+        ['a float weight too long to be finite', `#search float weight ${'9'.repeat(400)} from 8:00 to 9:00`, 2, 'float weight must be a number of at least 0'],
+        ['an age time past the safe integer range', `#search age 2 by ${'9'.repeat(20)}:00`, 2, 'is past the safe integer range'],
+        ['a token longer than the quote cap, shortened', `#search ${'x'.repeat(60)}`, 2, `unknown '#search' word '${'x'.repeat(40)}...'`],
     ])('reports %s as a directive issue on its line', (_label, directives, line, message) => {
         expect(issues(`${HOLE}\n${directives}\n${BODY}`)).toStrictEqual([{ code: 'directive', message: expect.stringContaining(message), line }])
     })
@@ -275,6 +290,12 @@ describe('parseSearchTemplate', () => {
         expect(issues(`${HOLE}\n${BODY}\nat {F/0} vils research wheelbarrow`)).toStrictEqual([{ code: 'paste', message: 'at start point: division by zero', line: 1 }])
     })
 
+    it('reports a start point that passes the expansion work bound as a paste issue on line 1', () => {
+        expect(issues(repeatNText(repeat200(3, [SUM_20000, '#end']), 200))).toStrictEqual([
+            { code: 'paste', message: expect.stringMatching(/^at start point: expansion work passes/), line: 1 },
+        ])
+    })
+
     it('gives deeply equal results for the same text', () => {
         expect(parseSearchTemplate(ONE_TC, ENGLISH)).toStrictEqual(parseSearchTemplate(ONE_TC, ENGLISH))
     })
@@ -357,13 +378,13 @@ describe('expandSearchTemplate', () => {
         })
     })
 
-    it.each<[string, string[], string]>([
-        ['with a body line', ['x'], 'expanded text passes 100000 characters'],
-        ['with a body that writes nothing', [], 'expansion visits more than 1000000 template lines'],
-    ])('returns a reason for eight nested #repeat 200 %s', (_label, body, reason) => {
-        // The outer count is a hole starting at 0, so the start-point paste check writes no copies.
-        const text = ['#search hole N 0,200', 'start -> sheep', '#repeat N', ...Array(7).fill('#repeat 200'), ...body, ...Array(8).fill('#end')].join('\n')
-        expect(expandSearchTemplate(template(text), { N: 200 })).toStrictEqual({ ok: false, reason })
+    it.each<[string, string[], unknown]>([
+        ['eight nested #repeat 200 with a body line', repeat200(7, ['x']), `expanded text passes ${SIM_INPUT_BOUNDS.textChars.max} characters`],
+        ['eight nested #repeat 200 with a body that writes nothing', repeat200(7, []), WORK_REASON],
+        ['an #if summing 20000 hole terms in #repeat N and three #repeat 200', repeat200(3, [SUM_20000, '#end']), WORK_REASON],
+        ['an #if summing 20000 hole terms evaluated 200 times, counting its expression items', [SUM_20000, '#end'], WORK_REASON],
+    ])('returns a reason for %s', (_label, inner, reason) => {
+        expect(expandSearchTemplate(template(repeatNText(inner, 0)), { N: 200 })).toStrictEqual({ ok: false, reason })
     })
 
     it.each<[string, string, string[], Record<string, number>, string]>([
