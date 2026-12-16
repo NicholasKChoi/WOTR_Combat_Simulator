@@ -15,6 +15,7 @@ function run(overrides: Partial<StepRun> = {}): StepRun {
         status: 'completed',
         startedAt: 65,
         completedAt: 125,
+        skippedAt: null,
         waitSeconds: 0,
         waits: [],
         waitingForText: null,
@@ -53,6 +54,8 @@ describe('annotationToneClass', () => {
         ['waiting, stale', run({ status: 'waiting' }), true, `${styles.warn} ${styles.stale}`],
         ['flagged, stale', run({ flagged: true }), true, `${styles.warn} ${styles.stale}`],
         ['long wait, stale', run({ longWait: true }), true, `${styles.warn} ${styles.stale}`],
+        ['skipped with a long wait', run({ status: 'skipped', longWait: true }), false, ''],
+        ['skipped with a long wait, stale', run({ status: 'skipped', longWait: true }), true, styles.stale],
     ])('%s', (_name, input, stale, expected) => {
         expect(annotationToneClass(input, stale)).toBe(expected)
     })
@@ -66,6 +69,11 @@ describe('StepRunCell copies', () => {
     it.each<[string, StepRun[], string]>([
         ['one of two completed', two, '1 of 2 done'],
         ['both completed', [run(), run({ runStep: 1 })], '2 of 2 done'],
+        [
+            'a completed and a skipped copy of three',
+            [run(), run({ runStep: 1, status: 'skipped', startedAt: null, completedAt: null, skippedAt: 30 }), run({ runStep: 2, status: 'waiting', startedAt: null, completedAt: null })],
+            '2 of 3 done',
+        ],
     ])('reads %s', (_name, copies, expected) => {
         expect(textOf(cell(repeated(copies)), 'step-copies')).toBe(expected)
     })
@@ -122,6 +130,14 @@ describe('StepRunCell', () => {
     it('marks the cell stale only while stale', () => {
         expect(has(cell({ kind: 'villager', run: run(), copies: [] }, true), 'data-stale="true"')).toBe(true)
         expect(has(cell({ kind: 'villager', run: run(), copies: [] }, false), 'data-stale')).toBe(false)
+    })
+
+    it('renders a skipped run with its wait and skip text and no warning background, however long it waited', () => {
+        const skipped = run({ status: 'skipped', startedAt: null, completedAt: null, skippedAt: 95, waitSeconds: 75, longWait: true, blockedBy: 'skipped at 1:35 (villagers)' })
+        const html = cell({ kind: 'villager', run: skipped, copies: [] })
+        expect([textOf(html, 'step-finished'), textOf(html, 'step-waited'), textOf(html, 'step-blocked-by')]).toEqual(['–', '1:15', 'skipped at 1:35 (villagers)'])
+        expect(html).not.toContain(styles.warn)
+        expect(cell({ kind: 'villager', run: { ...skipped, status: 'waiting' }, copies: [] })).toContain(styles.warn)
     })
 
     it('takes its tone classes from annotationToneClass', () => {

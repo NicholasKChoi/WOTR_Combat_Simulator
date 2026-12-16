@@ -188,18 +188,18 @@ export function depletionResults(stock: NodeStock): { depletions: NodeDepletion[
 }
 
 // At one instant: node warnings by FINITE_NODE_REFS order, node-depleted before idle-arrival, then farm-idle, then
-// step-stuck by step.
+// step-stuck and step-skipped by step.
 function tieRank(warning: SimWarning): number[] {
   if (warning.code === 'farm-idle') {
     return [0, FINITE_NODE_REFS.length, 0];
   }
-  if (warning.code === 'step-stuck') {
+  if (warning.code === 'step-stuck' || warning.code === 'step-skipped') {
     return [1, warning.step, 0];
   }
   return [0, FINITE_NODE_REFS.indexOf(warning.node), warning.code === 'node-depleted' ? 0 : 1];
 }
 
-/** Orders warnings by time; at one instant node warnings come first, then farm-idle, then step-stuck by step. */
+/** Orders warnings by time; at one instant node warnings come first, then farm-idle, then step-stuck and step-skipped by step. */
 export function sortWarnings(warnings: readonly SimWarning[]): SimWarning[] {
   return [...warnings].sort((a, b) => {
     if (a.at !== b.at) {

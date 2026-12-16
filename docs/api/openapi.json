@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Strategy Game Simulator API",
-    "version": "2.10.0",
+    "version": "2.11.0",
     "description": "HTTP API of the strategy game simulator site."
   },
   "paths": {
@@ -692,6 +692,7 @@
                           "armedAt": 0,
                           "startedAt": 0,
                           "completedAt": 40,
+                          "skippedAt": null,
                           "waitSeconds": 0,
                           "waitingOn": null,
                           "waitBreakdown": {},
@@ -706,6 +707,7 @@
                           "armedAt": 30,
                           "startedAt": 30,
                           "completedAt": 30,
+                          "skippedAt": null,
                           "waitSeconds": 0,
                           "waitingOn": null,
                           "waitBreakdown": {},
@@ -1733,6 +1735,7 @@
                           "armedAt": 0,
                           "startedAt": 0,
                           "completedAt": 25,
+                          "skippedAt": null,
                           "waitSeconds": 0,
                           "waitingOn": null,
                           "waitBreakdown": {},
@@ -1747,6 +1750,7 @@
                           "armedAt": 0,
                           "startedAt": 25,
                           "completedAt": 50,
+                          "skippedAt": null,
                           "waitSeconds": 25,
                           "waitingOn": null,
                           "waitBreakdown": {
@@ -1777,6 +1781,7 @@
                           "armedAt": 37.42666666666666,
                           "startedAt": 37.42666666666666,
                           "completedAt": 42.42666666666666,
+                          "skippedAt": null,
                           "waitSeconds": 0,
                           "waitingOn": null,
                           "waitBreakdown": {},
@@ -4857,6 +4862,12 @@
                 "maximum": 200,
                 "description": "Run the step this many times in a row, 1..200; omitted or 1 runs it once. Only build and move steps repeat: on any other action it is an invalid issue. Each repeat is a separate copy in the result steps, and the 1000-step cap counts the steps after repeats."
               },
+              "skipAfterSeconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600,
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, and a reaction's skip only after the skip of a non-reaction step due then and the events that skip leads to, so a step that can start then, even through such an event (a zero-second walk started in that instant, one started after another step's skip included), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+              },
               "producer": {
                 "type": "string",
                 "minLength": 1,
@@ -4918,6 +4929,12 @@
                 "maximum": 200,
                 "description": "Run the step this many times in a row, 1..200; omitted or 1 runs it once. Only build and move steps repeat: on any other action it is an invalid issue. Each repeat is a separate copy in the result steps, and the 1000-step cap counts the steps after repeats."
               },
+              "skipAfterSeconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600,
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, and a reaction's skip only after the skip of a non-reaction step due then and the events that skip leads to, so a step that can start then, even through such an event (a zero-second walk started in that instant, one started after another step's skip included), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+              },
               "producer": {
                 "type": "string",
                 "minLength": 1,
@@ -4967,6 +4984,12 @@
                 "maximum": 200,
                 "description": "Run the step this many times in a row, 1..200; omitted or 1 runs it once. Only build and move steps repeat: on any other action it is an invalid issue. Each repeat is a separate copy in the result steps, and the 1000-step cap counts the steps after repeats."
               },
+              "skipAfterSeconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600,
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, and a reaction's skip only after the skip of a non-reaction step due then and the events that skip leads to, so a step that can start then, even through such an event (a zero-second walk started in that instant, one started after another step's skip included), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+              },
               "producer": {
                 "type": "string",
                 "minLength": 1,
@@ -5006,6 +5029,12 @@
                 "minimum": 1,
                 "maximum": 200,
                 "description": "Run the step this many times in a row, 1..200; omitted or 1 runs it once. Only build and move steps repeat: on any other action it is an invalid issue. Each repeat is a separate copy in the result steps, and the 1000-step cap counts the steps after repeats."
+              },
+              "skipAfterSeconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600,
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, and a reaction's skip only after the skip of a non-reaction step due then and the events that skip leads to, so a step that can start then, even through such an event (a zero-second walk started in that instant, one started after another step's skip included), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
               },
               "building": {
                 "type": "string",
@@ -5060,6 +5089,12 @@
                 "maximum": 200,
                 "description": "Run the step this many times in a row, 1..200; omitted or 1 runs it once. Only build and move steps repeat: on any other action it is an invalid issue. Each repeat is a separate copy in the result steps, and the 1000-step cap counts the steps after repeats."
               },
+              "skipAfterSeconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600,
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, and a reaction's skip only after the skip of a non-reaction step due then and the events that skip leads to, so a step that can start then, even through such an event (a zero-second walk started in that instant, one started after another step's skip included), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
+              },
               "tech": {
                 "type": "string",
                 "minLength": 1,
@@ -5099,6 +5134,12 @@
                 "minimum": 1,
                 "maximum": 200,
                 "description": "Run the step this many times in a row, 1..200; omitted or 1 runs it once. Only build and move steps repeat: on any other action it is an invalid issue. Each repeat is a separate copy in the result steps, and the 1000-step cap counts the steps after repeats."
+              },
+              "skipAfterSeconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600,
+                "description": "Skip the step when it has not started this many seconds after it was armed, 1..3600; omitted, the step never skips. Starting wins: the skip is decided only once no event is left due at armedAt + skipAfterSeconds, and a reaction's skip only after the skip of a non-reaction step due then and the events that skip leads to, so a step that can start then, even through such an event (a zero-second walk started in that instant, one started after another step's skip included), starts. A skipped step spends nothing, stops holding anything back for itself, and the next step is offered in the same instant. Each repeat copy has its own timer."
               },
               "count": {
                 "oneOf": [
@@ -5735,7 +5776,7 @@
             "items": {
               "$ref": "#/components/schemas/SimWarning"
             },
-            "description": "Non-fatal warnings sorted by at; at equal at, node warnings come first in node-ref order with node-depleted before idle-arrival for one ref, then farm-idle, then step-stuck by step (the index in the result steps). Holds node-depleted and idle-arrival warnings when a finite node runs out (see nodeAmounts), at most one farm-idle warning when villagers wait idle at farm with every built farm taken, and a step-stuck warning for each step still waiting at durationSeconds."
+            "description": "Non-fatal warnings sorted by at; at equal at, node warnings come first in node-ref order with node-depleted before idle-arrival for one ref, then farm-idle, then step-stuck and step-skipped by step (the index in the result steps). Holds node-depleted and idle-arrival warnings when a finite node runs out (see nodeAmounts), at most one farm-idle warning when villagers wait idle at farm with every built farm taken, a step-stuck warning for each step still waiting at durationSeconds, and a step-skipped warning for each skipped step."
           },
           "markers": {
             "type": "array",
@@ -5829,6 +5870,7 @@
           "armedAt",
           "startedAt",
           "completedAt",
+          "skippedAt",
           "waitSeconds",
           "waitingOn",
           "waitBreakdown",
@@ -5858,9 +5900,10 @@
               "completed",
               "in-progress",
               "waiting",
-              "not-reached"
+              "not-reached",
+              "skipped"
             ],
-            "description": "State of the step at durationSeconds."
+            "description": "State of the step at durationSeconds; skipped when skipAfterSeconds ran out before it started."
           },
           "armedAt": {
             "type": [
@@ -5886,10 +5929,18 @@
             "minimum": 0,
             "description": "When the step finished; null if not by durationSeconds."
           },
+          "skippedAt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "When the step was skipped (armedAt + skipAfterSeconds); null unless status is skipped."
+          },
           "waitSeconds": {
             "type": "number",
             "minimum": 0,
-            "description": "startedAt - armedAt once the step has started; 0 before it starts."
+            "description": "startedAt - armedAt once the step has started, skippedAt - armedAt once it was skipped; 0 before either."
           },
           "waitingOn": {
             "oneOf": [
@@ -5900,7 +5951,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the step has not started: the reason of its last failed check while waiting, trigger or earlier-step when not-reached, null once started."
+            "description": "Why the step has not started: the reason of its last failed check while waiting, and the last reason before the skip for a skipped step; trigger or earlier-step when not-reached; null once started."
           },
           "waitBreakdown": {
             "type": "object",
@@ -5923,7 +5974,7 @@
                 "minimum": 0
               }
             },
-            "description": "Seconds from armedAt spent on each reason; a reason with 0 seconds is absent. Sums to waitSeconds once started, and to the time from armedAt to durationSeconds while waiting."
+            "description": "Seconds from armedAt spent on each reason; a reason with 0 seconds is absent. Sums to waitSeconds once started or skipped, and to the time from armedAt to durationSeconds while waiting."
           },
           "waitingFor": {
             "oneOf": [
@@ -5934,7 +5985,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the step's last failed check waits for while waiting; null once started, while not-reached, and for a check with no detail."
+            "description": "What the step's last failed check waits for while waiting, and before the skip for a skipped step; null once started, while not-reached, and for a check with no detail."
           },
           "waitDetails": {
             "type": "array",
@@ -6531,6 +6582,48 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Game time in seconds the step was armed."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A step with skipAfterSeconds was skipped; severity is info.",
+            "required": [
+              "code",
+              "severity",
+              "message",
+              "step",
+              "waitingOn",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "const": "step-skipped",
+                "description": "Warning code: step-skipped."
+              },
+              "severity": {
+                "$ref": "#/components/schemas/Severity",
+                "description": "Severity of this warning."
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Human-readable warning naming the submitted step (1-based) and its action, plus \"copy k of n\" when the step has two or more copies, the skip time, what it waited on and the arm time."
+              },
+              "step": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "0-based index of the skipped step in the result steps (the order after repeats)."
+              },
+              "waitingOn": {
+                "$ref": "#/components/schemas/StepWait",
+                "description": "What the step was waiting on when it was skipped."
+              },
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Game time in seconds the step was skipped (its skippedAt)."
               }
             }
           }

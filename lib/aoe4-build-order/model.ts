@@ -125,7 +125,7 @@ export interface BuildingSeries {
   counts: number[];
 }
 
-/** When one step was armed, started and completed, and what it waited on (Outputs). */
+/** When one step was armed, started, completed or skipped, and what it waited on (Outputs). */
 export interface StepTiming {
   // Index into result.steps, the order with each repeat written out.
   step: number;
@@ -133,14 +133,17 @@ export interface StepTiming {
   source: number;
   // 1-based copy number within the source; 1 for a step without repeat.
   copy: number;
-  status: 'completed' | 'in-progress' | 'waiting' | 'not-reached';
+  status: 'completed' | 'in-progress' | 'waiting' | 'not-reached' | 'skipped';
   armedAt: number | null;
   startedAt: number | null;
   completedAt: number | null;
+  // Non-null only when the status is skipped.
+  skippedAt: number | null;
   waitSeconds: number;
   waitingOn: StepWait | null;
   waitBreakdown: Partial<Record<BreakdownReason, number>>;
-  // The detail of the last failed offer while the step waits; null once it starts and on a step never offered.
+  // The detail of the last failed offer while the step waits; null once it starts and on a step never offered. A
+  // skipped step keeps the detail it had when it was skipped.
   waitingFor: StepWaitDetail | null;
   // Seconds waited per distinct target, in first-accrued order.
   waitDetails: StepWaitEntry[];
@@ -230,12 +233,16 @@ export interface NodeDepletion {
   depletedAt: number | null;
 }
 
-/** A warning of a result: a node ran out, villagers idle at a depleted node or with no free farm, or a step is stuck (Severity). */
+/**
+ * A warning of a result: a node ran out, villagers idle at a depleted node or with no free farm, a step is stuck, or a
+ * step was skipped (Severity). A step-skipped warning's at is the skip time and waitingOn what the step last waited on.
+ */
 export type SimWarning =
   | { code: 'node-depleted'; severity: Severity; message: string; node: FiniteNodeRef; at: number; idleVillagers: number }
   | { code: 'idle-arrival'; severity: Severity; message: string; node: FiniteNodeRef; at: number; idleVillagers: number }
   | { code: 'farm-idle'; severity: Severity; message: string; at: number; idleVillagers: number }
-  | { code: 'step-stuck'; severity: Severity; message: string; step: number; waitingOn: StepWait; at: number };
+  | { code: 'step-stuck'; severity: Severity; message: string; step: number; waitingOn: StepWait; at: number }
+  | { code: 'step-skipped'; severity: Severity; message: string; step: number; waitingOn: StepWait; at: number };
 
 /** A problem with the input: a code, a message and where it is (Build order input). */
 export interface BuildOrderIssue {

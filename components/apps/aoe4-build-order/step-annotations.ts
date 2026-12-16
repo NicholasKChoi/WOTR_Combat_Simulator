@@ -29,6 +29,7 @@ export interface StepRun {
     status: StepTiming['status']
     startedAt: number | null
     completedAt: number | null
+    skippedAt: number | null
     waitSeconds: number
     waits: { text: string; seconds: number }[]
     waitingForText: string | null
@@ -53,16 +54,19 @@ export const annotationDetailText = (run: Pick<StepRun, 'status' | 'waitSeconds'
     return `${waited === STILL_WAITING ? 'Still waiting' : `Waited ${waited}`}. Blocked by: ${run.blockedBy === '' ? 'nothing' : run.blockedBy}`
 }
 
-function causeText(status: StepTiming['status'], waitingOn: StepWait | null, waitingForText: string | null): string | null {
+type CauseInput = Pick<StepRun, 'status' | 'waitingOn' | 'waitingForText' | 'skippedAt'>
+
+function causeText({ status, waitingOn, waitingForText, skippedAt }: CauseInput): string | null {
     if (status === 'not-reached') return `not reached (${waitingOn})`
     if (status === 'waiting') return waitingForText === null ? `still waiting on ${waitingOn}` : `still waiting for ${waitingForText}`
+    if (status === 'skipped') return `skipped at ${formatStepTime(skippedAt)} (${waitingOn})`
     return null
 }
 
 const waitListText = (waits: StepRun['waits']): string[] => waits.map((w) => `${w.text} ${formatMinSec(w.seconds)}`)
 
 function blockedByText(timing: StepTiming, waits: StepRun['waits'], waitingForText: string | null): string {
-    const cause = causeText(timing.status, timing.waitingOn, waitingForText)
+    const cause = causeText({ ...timing, waitingForText })
     return [...(timing.status === 'not-reached' ? [] : waitListText(waits)), ...(cause === null ? [] : [cause])].join(', ')
 }
 
@@ -74,6 +78,7 @@ function stepRun(timing: StepTiming): StepRun {
         status: timing.status,
         startedAt: timing.startedAt,
         completedAt: timing.completedAt,
+        skippedAt: timing.skippedAt,
         waitSeconds: timing.waitSeconds,
         waits,
         waitingForText,
@@ -90,7 +95,11 @@ export function groupBySource(steps: readonly StepTiming[]): StepTiming[][] {
     return groups.map((copies) => copies.sort((a, b) => a.copy - b.copy))
 }
 
-const ADVANCE: Record<StepTiming['status'], number> = { 'not-reached': 0, waiting: 1, 'in-progress': 2, completed: 3 }
+// A skipped copy counts as passed, the same as a completed one.
+const ADVANCE: Record<StepTiming['status'], number> = { 'not-reached': 0, waiting: 1, 'in-progress': 2, completed: 3, skipped: 3 }
+
+/** Whether a copy counts as done: completed or skipped. */
+export const isDone = (run: Pick<StepRun, 'status'>): boolean => run.status === 'completed' || run.status === 'skipped'
 
 function mergeWaits(copies: readonly StepRun[]): StepRun['waits'] {
     const merged = new Map<string, number>()
@@ -105,13 +114,14 @@ export function combineRuns(copies: readonly StepRun[]): StepRun {
     const completed = copies.flatMap((c) => (c.completedAt === null ? [] : [c.completedAt]))
     const waitSeconds = copies.reduce((sum, c) => sum + c.waitSeconds, 0)
     const waits = mergeWaits(copies)
-    const cause = status === 'waiting' || status === 'not-reached' ? copies.find((c) => c.status === status) : undefined
-    const causeLine = cause === undefined ? null : causeText(status, cause.waitingOn, cause.waitingForText)
+    const cause = status === 'completed' || status === 'in-progress' ? undefined : copies.find((c) => c.status === status)
+    const causeLine = cause === undefined ? null : causeText(cause)
     return {
         runStep: copies[0].runStep,
         status,
         startedAt: started.length === 0 ? null : Math.min(...started),
-        completedAt: status === 'completed' && completed.length > 0 ? Math.max(...completed) : null,
+        completedAt: isDone({ status }) && completed.length > 0 ? Math.max(...completed) : null,
+        skippedAt: cause?.skippedAt ?? null,
         waitSeconds,
         waits,
         waitingForText: cause?.waitingForText ?? null,

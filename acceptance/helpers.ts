@@ -62,9 +62,10 @@ export type Timing = {
   step: number
   source: number
   copy: number
-  status: 'completed' | 'in-progress' | 'waiting' | 'not-reached'
+  status: 'completed' | 'in-progress' | 'waiting' | 'not-reached' | 'skipped'
   armedAt: number | null
   startedAt: number | null
+  skippedAt: number | null
   waitSeconds: number
   waitingOn: Reason | 'trigger' | 'earlier-step' | null
   waitBreakdown: Partial<Record<Reason, number>>

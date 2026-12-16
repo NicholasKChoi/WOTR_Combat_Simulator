@@ -1,7 +1,7 @@
 import cn from 'classnames'
 
 import styles from './step-annotation.module.css'
-import { STEP_KINDS, STILL_WAITING, copyLineText, finishedText, formatStepTime, waitedText, type StepAnnotation, type StepKind, type StepRun } from './step-annotations'
+import { STEP_KINDS, STILL_WAITING, copyLineText, finishedText, formatStepTime, isDone, waitedText, type StepAnnotation, type StepKind, type StepRun } from './step-annotations'
 
 export const KIND_CLASS: Record<StepKind, string> = {
     'age-up': styles.kindAgeUp,
@@ -36,8 +36,9 @@ export function StepKindLegend() {
     )
 }
 
+// A skipped step gave up on purpose, so its wait, however long, is not a warning.
 export function annotationToneClass(run: StepRun | undefined, stale: boolean): string {
-    const warn = run !== undefined && (run.status === 'not-reached' || run.status === 'waiting' || run.flagged || run.longWait)
+    const warn = run !== undefined && run.status !== 'skipped' && (run.status === 'not-reached' || run.status === 'waiting' || run.flagged || run.longWait)
     return cn(warn && styles.warn, stale && styles.stale)
 }
 
@@ -66,7 +67,7 @@ export function StepTimes({ run, labelled }: { run: StepRun; labelled: boolean }
 }
 
 function StepCopies({ copies }: { copies: readonly StepRun[] }) {
-    const done = copies.filter((c) => c.status === 'completed').length
+    const done = copies.filter(isDone).length
     return (
         <>
             <div data-testid="step-copies">{`${done} of ${copies.length} done`}</div>
