@@ -130,6 +130,6 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SGS-245 | Apply the Council Hall unit discount from the snapshot | none | none | | high | SGS-243 | | sgs-245-council-hall-unit-discount | 6248f0a68cf4cfe60110c55995bbd887877623e2 | integrated | | 252 | tickets/SGS-245-council-hall-unit-discount.md |
 | SGS-247 | Parse and expand build-search templates | M16 | M16.1,M16.7 | | high | SGS-246 | | sgs-247-search-template | 166d634a65bdfa8fae265901ee601dce15cf6e8c | spec_ready | | | tickets/SGS-247-search-template.md |
 | SGS-248 | Score candidates and run the seeded build search | M16 | M16.2,M16.4,M16.7 | | high | SGS-247 | | | | spec_ready | | | tickets/SGS-248-search-score-optimizer.md |
-| SGS-246 | Add the skip after Ns step marker | M16 | M16.3,M16.7 | | high | | | sgs-246-skip-after-step-marker | 54deb7e1e20533171941ebfa32f8e7b0bd1aa961 | reviewed | 2 | | tickets/SGS-246-skip-after-step-marker.md |
+| SGS-246 | Add the skip after Ns step marker | M16 | M16.3,M16.7 | | high | | | sgs-246-skip-after-step-marker | 5117aabd7dc843881f1f2430f33b2bbc452431b4 | integrated | 2 | 253 | tickets/SGS-246-skip-after-step-marker.md |
 | SGS-249 | Run build searches from the repo with npm run build-search | M16 | M16.5,M16.7 | | standard | SGS-246,SGS-248 | | | | spec_ready | | | tickets/SGS-249-build-search-cli.md |
 | SGS-250 | Ship the 1TC and 2TC example search templates with guide checks | M16 | M16.4,M16.5,M16.6 | | standard | SGS-246,SGS-248 | | | | spec_ready | | | tickets/SGS-250-example-search-templates.md |
