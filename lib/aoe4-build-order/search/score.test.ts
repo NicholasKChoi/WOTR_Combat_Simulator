@@ -6,14 +6,13 @@ import { ENGLISH, inputsFor } from '../test-helpers'
 import { simulateBuildOrder } from '../simulate'
 import { textToBuildOrder } from '../text-to-build'
 import { invalidBreakdown, scoreSearchResult } from './score'
-import { expandSearchTemplate, parseSearchTemplate } from './template'
+import { expandSearchTemplate } from './template'
 import type { SearchTemplate } from './template'
+import { templateOf } from './test-helpers'
 
 // F is used only in an #if condition, so the body is the start line alone.
 function template(directives: string[]): SearchTemplate {
-    const parsed = parseSearchTemplate(['#search hole F 1,2', ...directives, 'start -> sheep', '#if F', '#end'].join('\n'), ENGLISH)
-    if (!parsed.ok) throw new Error(`expected a template, got ${JSON.stringify(parsed.issues)}`)
-    return parsed.template
+    return templateOf(['#search hole F 1,2', ...directives, 'start -> sheep', '#if F', '#end'].join('\n'))
 }
 
 // Samples just outside the default float window (8:00 to 16:00) at 7:55 and 16:05, and on its ends.

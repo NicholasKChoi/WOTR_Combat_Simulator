@@ -3,9 +3,8 @@ import { DEFAULT_SITE, candidateLine, noBestLines, parseCliArguments, rejectionT
 import type { CliOptions, FetchLike } from './cli-format'
 import type { SearchCandidate, SearchOutcome } from './optimize'
 import type { ScoreBreakdown } from './score'
-import { parseSearchTemplate } from './template'
 import type { SearchTemplate } from './template'
-import { ENGLISH } from '../test-helpers'
+import { templateOf } from './test-helpers'
 
 const defaults: CliOptions = { templatePath: 't.txt', seed: undefined, budget: undefined, save: null, site: DEFAULT_SITE, quiet: false }
 
@@ -13,9 +12,7 @@ const NAMED = ['#search name Fast boom', '#search hole F 1..3', '#search duratio
 const UNNAMED = NAMED.filter((line) => !line.startsWith('#search name'))
 
 function template(lines: string[]): SearchTemplate {
-    const result = parseSearchTemplate(lines.join('\n'), ENGLISH)
-    if (!result.ok) throw new Error(JSON.stringify(result.issues))
-    return result.template
+    return templateOf(lines.join('\n'))
 }
 
 const breakdown = (over: Partial<ScoreBreakdown> = {}): ScoreBreakdown => ({

@@ -12,7 +12,7 @@ import type { FetchLike } from './cli-format'
 import { runBuildSearch } from './cli-run'
 import { searchBuilds } from './optimize'
 import type { SearchOutcome } from './optimize'
-import { parseSearchTemplate } from './template'
+import { templateOf } from './test-helpers'
 
 const searchState = vi.hoisted(() => ({ returned: false, calls: 0 }))
 
@@ -119,12 +119,6 @@ async function run(argv: string[], options: RunOptions = {}): Promise<Run> {
     )
     result.searches = searchState.calls
     return result
-}
-
-function templateOf(text: string) {
-    const parsed = parseSearchTemplate(text, ENGLISH)
-    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues))
-    return parsed.template
 }
 
 function outcomeOf(text: string, options: { seed?: number; budget?: number } = {}): SearchOutcome {
