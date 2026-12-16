@@ -12,6 +12,7 @@ none.
 | `snapshot-source.mjs` | upstream repo, the four kinds, the civ id, the English filter, the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
 | `check-freshness.mjs` | read-only comparison of `aoe4world/english.json` with the latest `aoe4world/data` commit; not imported by the app |
 | `builds/<slug>.json` | user-authored prebuilt `BuildOrder`s (paste-representable, each with a `source`); not game data and not patch-labeled |
+| `search/<slug>.search.txt` | build-search templates the runner and the example tests read: paste text with holes and `#search` directives. They hold hand-tuned build parameters (villager counts, times, loop counts), not game data, so every game number still comes from `aoe4world/` and `rules/` |
 
 ## Checking for staleness
 
@@ -190,6 +191,35 @@ engine or the build is tuned, and the page shows them for any run.
   income, and the rest floats. The gold reaction `gold` to `gold#2` is the first reaction step;
   `gold#3`, `gold#4` and `gold#5` each move to the next deposit, `gold#5` to wood, and the last reaction moves
   the sheep gatherers to the farms built at 900 s.
+
+## Search templates
+
+Each file in `search/` is a build-search template. Its `= v` start values transcribe a public guide build, so
+the search begins at the guide's build and looks for a better one; the start values are not the best point a
+hand search found. Measured results (a search best, a score, a Feudal time) are not listed because they change
+whenever the engine or a template is tuned.
+
+- `english-1tc-council-hall.search.txt`, https://www.aoeivbuilds.com/build_orders/259, the same guide as
+  `builds/english-1tc-council-hall.json`. Start `F 7, W 18, B 240, R 6, farms 4, barracks 1`: `F 7` is the
+  guide's rally to gold after 7 villagers (the mining camp at 8 and the rally to wood at 10 follow from it),
+  and the guide has no villager count for the farm batch, the barracks, the rebalance or the tail, so those
+  holes start at the hand search's values. Not expressed: the guide's push and attack notes and houses (as in
+  the prebuilt build), and the guide steps after 7:30.
+- `english-2tc-abbey.search.txt`, https://macromindgg.com/build-orders/english-2-tc (Patch 17.0, updated
+  30 Nov 2026). Start `F 10, S 4, D 8, B 420, W 14, R 6, farms 6, barracks 1, R2 4`: `F 10` puts the first
+  stone villager at the guide's 13th, `S 4` and `D 8` are the guide's four stone miners and eight villagers
+  placing the second Town Center on the deer, `B 420` is the nearest list value to the barracks at 7:15, and
+  the mill, the rebalance moves and the tail are not in the guide, so `W`, `R`, `farms`, `barracks` and `R2`
+  start at the hand search's values. The stone miners are one rallied villager plus `S-1` moved from sheep,
+  as in the guide. Not expressed:
+  - the 3 sheep villagers moved to wood at 3:00 (a fixed count on top of `S-1` could leave too few sheep
+    villagers at low `F`, and the move would then wait to the end of the run);
+  - the Abbey builders going to wood at 4:45 rather than back to gold, since the body has no later step
+    that puts villagers on gold;
+  - the stone miners leaving at 4:50 (the template moves them to wood at 300 banked stone);
+  - villagers 21 to 24 to food and the 8 villagers sent to gold from 6:10;
+  - the farm ring when the deer runs out;
+  - The White Tower and Castle Age.
 
 ## Hand-entered values
 

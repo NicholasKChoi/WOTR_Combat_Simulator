@@ -1,0 +1,48 @@
+#search name English 1TC Council Hall (aoeivbuilds 259)
+#search hole F 5..10 = 7
+#search hole W 4..24 step 2 = 18
+#search hole B 0,240,300,360,420,480 = 240
+#search hole R 0,2,4,6 = 6
+#search hole farms 2..6 = 4
+#search hole barracks 1..3 = 1
+#search duration 20:00
+#search score military at 15:00 20:00
+#search float weight 4 from 8:00 to 16:00
+#search age 2 by 4:40
+#search stall 120s
+#search budget 1500
+start -> sheep
+produce villager from capital-town-center
+build farm from sheep then farm
+build farm from sheep then farm
+at {F} vils rally capital-town-center -> gold
+at {F+1} vils build mining-camp from gold then gold
+at {F+3} vils rally capital-town-center -> wood
+@2:30 build council-hall with 3 from sheep then sheep
+build lumber-camp from wood then wood
+build mill from sheep then sheep
+build farm from wood then farm
+research wheelbarrow
+@4:29 produce longbowman from council-hall
+#if B > 0
+@{B} build barracks from wood then wood
+produce spearman from barracks
+#end
+at {F+3+W} vils build farm from wood then farm x8
+research double-broadax
+research horticulture
+move all gold to wood
+#if R > 0
+when food >= 400 move {R} sheep to wood skip after 30s
+#end
+#repeat 60
+#repeat barracks
+when wood >= 150 build barracks from wood then wood
+produce spearman from barracks
+#end
+when wood >= 150 build archery-range from wood then wood
+produce longbowman from archery-range
+when wood >= {farms*37} build farm from wood then farm x{farms}
+#end
+whenever sheep runs out move all sheep to farm
+whenever gold runs out move all gold to gold#2
