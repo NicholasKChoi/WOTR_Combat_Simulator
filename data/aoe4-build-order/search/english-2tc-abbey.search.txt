@@ -1,0 +1,57 @@
+#search name English 2TC Abbey of Kings (macromindgg english-2-tc)
+#search hole F 6..14 = 10
+#search hole W 4,6,8,10,12,14,16,18,20,24 = 14
+#search hole B 0,240,300,360,420,480 = 420
+#search hole R 0..10 step 2 = 6
+#search hole farms 2..6 = 6
+#search hole barracks 1..3 = 1
+#search hole D 4..8 = 8
+#search hole S 3..5 = 4
+#search hole R2 0,2,4,6,8 = 4
+#search duration 20:00
+#search score military at 15:00 20:00
+#search float weight 4 from 8:00 to 16:00
+#search age 2 by 5:15
+#search stall 120s
+#search budget 1500
+start -> sheep
+produce villager from capital-town-center
+at 6 vils rally capital-town-center -> gold
+build mining-camp from gold then gold
+at 8 vils rally capital-town-center -> sheep
+at {F+2} vils rally capital-town-center -> stone
+build abbey-of-kings with 2 from gold then gold
+build mining-camp from stone then stone
+move {S-1} sheep to stone
+at {F+3} vils rally capital-town-center -> wood
+build lumber-camp from wood then wood
+when stone >= 300 move all stone to wood
+build town-center with {D} from wood then deer
+produce villager from town-center#1 -> wood
+#if B > 0
+@{B} build barracks from wood then wood
+produce spearman from barracks
+#end
+at {F+2+D+W} vils build mill with 8 from wood then wood
+build farm from wood then farm x8
+research double-broadax
+research horticulture
+move all gold to wood
+#if R > 0
+when food >= 400 move {R} deer to wood skip after 30s
+#end
+#if R2 > 0
+when food >= 400 move {R2} farm to wood skip after 30s
+#end
+#repeat 60
+#repeat barracks
+when wood >= 150 build barracks from wood then wood
+produce spearman from barracks
+#end
+when wood >= 150 build archery-range from wood then wood
+produce longbowman from archery-range
+when wood >= {farms*37} build farm from wood then farm x{farms}
+#end
+whenever sheep runs out move all sheep to wood
+whenever deer runs out move all deer to wood
+whenever gold runs out move all gold to gold#2
