@@ -165,7 +165,7 @@ function rangeValues(match: RegExpExecArray, stepArgs: readonly string[]): numbe
 }
 
 function listValues(spec: readonly string[]): number[] {
-  const values = spec.join('').split(',');
+  const values = spec.join(' ').split(',').map((token) => token.trim());
   if (values.length > LIMITS.values) throw directiveError(`${values.length} values, more than ${LIMITS.values}`);
   const seen = new Set<number>();
   for (const token of values) {
