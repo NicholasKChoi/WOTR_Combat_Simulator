@@ -38,17 +38,3 @@ thread: 1582638368284741724
 All M16 code criteria (M16.1-M16.7) are merged. M16.8 is the owner check: run npm run build-search on the 1TC and 2TC example templates and confirm the results on production. M17 (build-order page search) starts once M16.8 is done.
 
 ### Answer
-
-## Q182: SGS-248 follow-up: share a duplicated search-template test helper?
-kind: decision
-blocks: none
-options: A) Keep defects only: deletes this nit | B) Triage each: asks it as its own question | C) Drop all: deletes it
-recommendation: A: it is a nit with no behavior risk
-priority: low
-thread: 1582859943390740663
-
-SGS-248 (build-search runner) left one follow-up in the backlog.
-- Test helper `parsed()` in lib/aoe4-build-order/search/optimize.test.ts is a verbatim copy of `template()` in template.test.ts.
-- Nothing is wrong today; it is only duplicated test code (a nit, no behavior change).
-
-### Answer
