@@ -40,19 +40,20 @@ const GRID = [
   '#end',
 ].join('\n')
 
-// F = 1 expands past the repeat limit (invalid) and is evaluated first, every other point stalls: no candidate passes.
+// F = 4 is the default point and stalls; F = 1..3 expand past the repeat limit (invalid): no candidate passes, and the
+// less common kind (stall) is evaluated first.
 const NO_BEST = [
-  '#search hole F 1..4 = 1',
+  '#search hole F 1..4 = 4',
   '#search duration 3:00',
   '#search score buildings at 3:00',
   '#search float weight 1 from 1:00 to 2:00',
   'start -> wood',
-  '#if F == 1',
+  '#if F < 4',
   '#repeat 201',
   'build house from wood then wood',
   '#end',
   '#end',
-  '#if F > 1',
+  '#if F == 4',
   'produce spearman from barracks',
   '#end',
 ].join('\n')
@@ -135,7 +136,7 @@ test.describe('exit codes and output through the script', () => {
     const tally = [...result.stdout.matchAll(/^ {2}(\w+): (\d+)$/gm)].map((match) => ({ kind: match[1], count: Number(match[2]) }))
     expect(result.status, result.stdout + result.stderr).toBe(3)
     expect(result.stdout).not.toContain('best build:')
-    expect(tally.map((entry) => entry.kind)).toEqual(['stall', 'invalid'])
+    expect(tally.map((entry) => entry.kind)).toEqual(['invalid', 'stall'])
     expect(tally[0].count).toBeGreaterThan(tally[1].count)
   })
 
