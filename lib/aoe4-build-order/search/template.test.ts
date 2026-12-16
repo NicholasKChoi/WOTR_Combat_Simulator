@@ -56,7 +56,7 @@ function holesUsedInIf(count: number): string {
 }
 
 const SUM_20000 = `#if ${Array(20000).fill('N').join(' + ')}`
-const WORK_REASON = expect.stringMatching(/^expansion work passes \d+ \(template lines visited plus expression items evaluated\)$/)
+const WORK_REASON = `expansion work passes ${10 * SIM_INPUT_BOUNDS.textChars.max} (template lines visited plus expression items evaluated)`
 
 function repeat200(depth: number, body: string[]): string[] {
     return [...Array(depth).fill('#repeat 200'), ...body, ...Array(depth).fill('#end')]
@@ -378,7 +378,7 @@ describe('expandSearchTemplate', () => {
         })
     })
 
-    it.each<[string, string[], unknown]>([
+    it.each<[string, string[], string]>([
         ['eight nested #repeat 200 with a body line', repeat200(7, ['x']), `expanded text passes ${SIM_INPUT_BOUNDS.textChars.max} characters`],
         ['eight nested #repeat 200 with a body that writes nothing', repeat200(7, []), WORK_REASON],
         ['an #if summing 20000 hole terms in #repeat N and three #repeat 200', repeat200(3, [SUM_20000, '#end']), WORK_REASON],
