@@ -159,7 +159,7 @@ test.describe('exit codes and output through the script', () => {
 })
 
 test.describe('determinism and overrides', () => {
-  test('the same seed and budget write the same text, a different seed changes it, and the flags beat the template', () => {
+  test('the same seed and budget write the same text, a different seed changes it, and --budget sets the evaluated count', () => {
     const file = templateFile('grid.search.txt', GRID)
     const first = runCli(file, '--seed', '1', '--budget', '20')
     const again = runCli(file, '--seed', '1', '--budget', '20')
@@ -170,6 +170,14 @@ test.describe('determinism and overrides', () => {
     expect(again.stdout).toBe(first.stdout)
     expect(other.stdout).not.toBe(first.stdout)
     expect(smaller.stdout).toContain('evaluated: 10')
+  })
+
+  test('--seed and --budget win over the template seed and budget', () => {
+    const plain = runCli(templateFile('grid-plain.search.txt', GRID), '--seed', '1', '--budget', '20')
+    const withDefaults = runCli(templateFile('grid-defaults.search.txt', `#search seed 7\n#search budget 15\n${GRID}`), '--seed', '1', '--budget', '20')
+    const templateOnly = runCli(templateFile('grid-defaults-only.search.txt', `#search seed 7\n#search budget 15\n${GRID}`))
+    expect(templateOnly.stdout).toContain('evaluated: 15')
+    expect(withDefaults.stdout).toBe(plain.stdout)
   })
 })
 
