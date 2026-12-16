@@ -40,9 +40,9 @@ const GRID = [
   '#end',
 ].join('\n')
 
-// F = 1 expands past the repeat limit (invalid), every other point stalls: no candidate passes.
+// F = 1 expands past the repeat limit (invalid) and is evaluated first, every other point stalls: no candidate passes.
 const NO_BEST = [
-  '#search hole F 1..4 = 2',
+  '#search hole F 1..4 = 1',
   '#search duration 3:00',
   '#search score buildings at 3:00',
   '#search float weight 1 from 1:00 to 2:00',
