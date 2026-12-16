@@ -69,6 +69,7 @@ const SPEND_CATEGORIES: readonly string[] = Object.keys({
 } satisfies Record<SpendCategory, 0>);
 
 const LIMITS = { holes: 16, values: 100, depth: 8, scoreTimes: 8, budget: { min: 1, max: 20000 } };
+export const BUDGET_LIMITS = LIMITS.budget;
 const DEFAULT_DURATION = 1200;
 const DEFAULT_SCORE: Readonly<ScoreSpec> = { category: 'military', times: [900, 1200], floatWeight: 4, floatFrom: 480, floatTo: 960 };
 // Lines that write nothing count too, so nested `#repeat` blocks with empty bodies stay bounded; expression
@@ -77,7 +78,7 @@ const MAX_EXPANSION_WORK = 10 * SIM_INPUT_BOUNDS.textChars.max;
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 const KEYWORDS = new Set(['and', 'or']);
-const INTEGER = /^-?\d+$/;
+export const INTEGER = /^-?\d+$/;
 const DECIMAL = /^\d+(\.\d+)?$/;
 const TIME = /^(\d+):(\d\d)$/;
 const RANGE = /^(-?\d+)\.\.(-?\d+)$/;

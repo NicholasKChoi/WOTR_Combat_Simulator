@@ -10,7 +10,8 @@ behavior; each section below links to the one that holds its rules.
 
 The HTTP handlers are the files under `pages/api/aoe4-build-order/`: `simulate.ts`, `builds/`,
 `named-builds/` and `build-sets/`. They are thin; the logic they call lives here. The game data files are under
-`data/aoe4-build-order/` and are described in that directory's own `README.md`.
+`data/aoe4-build-order/` and are described in that directory's own `README.md`. The one command-line entry
+point is `scripts/build-search.ts` (`npm run build-search`), which runs the build search below.
 
 ## Module map
 
@@ -104,6 +105,19 @@ Rules: [Route](../../docs/aoe4-build-order-format.md#route), with
 - `save-rate-limit.ts`: the per-client save limit, kept in the `BuildStore` as serverless instances share no
   memory.
 - `builds.ts`: `listBuilds`, the prebuilt build orders from `data/aoe4-build-order/builds/`.
+
+### Build search
+
+Rules: [the build search doc](../../docs/aoe4-build-order-search.md). Every module here is browser-safe: none imports `node:*`, `fs`, `process` or React.
+
+- `search/template.ts`: `parseSearchTemplate` and `expandSearchTemplate`, the template grammar (holes, `#if`, `#repeat`, `#search` directives).
+- `search/score.ts`: `scoreSearchResult`, the score and constraints of one simulation.
+- `search/optimize.ts`: `searchBuilds`, the seeded sweep, neighbour and pair moves, and restarts.
+- `search/random.ts`: `seededRandom`, the seeded random stream.
+- `search/cli-format.ts`: the command's argument parsing, log and summary text, and the save request.
+- `search/cli-run.ts`: `runBuildSearch`, the whole command with its file reader, writer, `fetch` and game data injected.
+
+`scripts/build-search.ts` is the one entry point (`npm run build-search`); it wires `runBuildSearch` to the file system, the network and the process.
 
 ### Test support
 

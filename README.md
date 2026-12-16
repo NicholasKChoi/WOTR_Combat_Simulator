@@ -29,6 +29,7 @@ start the dev server with `npm run dev`.
 | `npm run acceptance:setup` | Installs the Chromium that Playwright uses. | Network access. |
 | `npm run smoke:preview -- <url>` | Saves a build to a deployed preview, reads it back, opens the AoE4 page, and deletes the build. Prints `PASS` or `FAIL` per step. | The preview URL as the argument, and Chromium from `npm run acceptance:setup` (the open step launches it). When the preview is protected, set `VERCEL_AUTOMATION_BYPASS_SECRET`; without it a 401 or 403 exits with a request to set it. It fails on a production deployment, where deleting builds is disabled. |
 | `npm run lint:dup` | Runs the `jscpd` duplication check twice: once with `.jscpd.json` and once with `.jscpd.tests.json`. | Nothing. |
+| `npm run build-search -- <template>` | Searches the free parameters of an AoE4 build template and prints the log, the best build as paste text and its score; `--save` also posts the best build to the live site as a named build. See [docs/aoe4-build-order-search.md](docs/aoe4-build-order-search.md). | Node. Network access only for `--save`. |
 
 ## Environment variables
 
