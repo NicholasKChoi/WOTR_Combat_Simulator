@@ -36,6 +36,7 @@ function timing(step: number, overrides: Partial<StepTiming> = {}): StepTiming {
         armedAt: 0,
         startedAt: 0,
         completedAt: 5,
+        skippedAt: null,
         waitSeconds: 0,
         waitingOn: null,
         waitBreakdown: {},
@@ -217,6 +218,12 @@ describe('StepRun', () => {
         ['waiting without waitingFor falls back to waitingOn', { status: 'waiting', waitingOn: 'prerequisite', waitDetails: [entry(GOLD, 2)] }, '50 gold 0:02, still waiting on prerequisite', true],
         ['waiting without waitingFor and no entry', { status: 'waiting', waitingOn: 'resources' }, 'still waiting on resources', true],
         ['not-reached ignores waitingFor and entries', { status: 'not-reached', waitingOn: 'trigger', waitingFor: CASTLE, waitDetails: [entry(GOLD, 30)] }, 'not reached (trigger)', true],
+        [
+            'skipped lists its entries then its skip time and reason, unflagged',
+            { status: 'skipped', startedAt: null, completedAt: null, skippedAt: 95, waitSeconds: 75, waitingOn: 'resources', waitingFor: GOLD, waitDetails: [entry(GOLD, 75)] },
+            '50 gold 1:15, skipped at 1:35 (resources)',
+            false,
+        ],
     ])('%s', (_name, overrides, blockedBy, flagged) => {
         const run = runOf(overrides)
         expect([run.blockedBy, run.flagged]).toEqual([blockedBy, flagged])
@@ -306,6 +313,7 @@ function stepRunOf(overrides: Partial<StepRun> = {}): StepRun {
         status: 'completed',
         startedAt: 10,
         completedAt: 20,
+        skippedAt: null,
         waitSeconds: 0,
         waits: [],
         waitingForText: null,
@@ -558,6 +566,40 @@ describe('alignment with a repeated source', () => {
         const first = out?.steps[0]
         expect(first?.copies).toHaveLength(2)
         expect(first?.run).toMatchObject({ runStep: 0, startedAt: 1, completedAt: 15 })
+    })
+})
+
+describe('a skipped step', () => {
+    const skipped = (overrides: Partial<StepRun> = {}) =>
+        stepRunOf({ status: 'skipped', startedAt: null, completedAt: null, skippedAt: 95, waitSeconds: 75, waitingOn: 'villagers', blockedBy: 'skipped at 1:35 (villagers)', ...overrides })
+
+    it('reads its wait, an en dash for Finished, and shows a popover with no wait', () => {
+        const run = skipped({ waitSeconds: 0 })
+        expect([waitedText(run), finishedText(run), hasPopover(run)]).toEqual(['0:00', '–', true])
+        expect(annotationDetailText(skipped())).toBe('Waited 1:15. Blocked by: skipped at 1:35 (villagers)')
+    })
+
+    it.each<[string, StepRun[], StepRun['status']]>([
+        ['skipped then completed takes the earlier copy', [skipped(), stepRunOf()], 'skipped'],
+        ['completed then skipped takes the earlier copy', [stepRunOf(), skipped()], 'completed'],
+        ['skipped above in-progress', [skipped(), stepRunOf({ status: 'in-progress', completedAt: null })], 'in-progress'],
+        ['skipped above waiting', [skipped(), stepRunOf({ status: 'waiting', startedAt: null, completedAt: null })], 'waiting'],
+    ])('ranks with completed when copies combine: %s', (_name, copies, expected) => {
+        expect(combineRuns(copies).status).toBe(expected)
+    })
+
+    it('combines all-skipped copies as skipped with no finish, ending blockedBy with the first skipped copy', () => {
+        const wood = [{ text: 'wood', seconds: 5 }]
+        const combined = combineRuns([skipped({ skippedAt: 30, waits: wood }), skipped({ skippedAt: 95, waitingOn: 'resources', waits: wood })])
+        expect([combined.status, combined.completedAt, combined.skippedAt, combined.waitingOn, combined.flagged]).toEqual(['skipped', null, 30, 'villagers', false])
+        expect(combined.blockedBy).toBe('wood 0:10, skipped at 0:30 (villagers)')
+    })
+
+    it('takes the latest completed finish when every copy is completed or skipped', () => {
+        const combined = combineRuns([stepRunOf({ completedAt: 40 }), skipped(), stepRunOf({ completedAt: 70 }), stepRunOf({ completedAt: 50 })])
+        expect([combined.status, combined.completedAt]).toEqual(['completed', 70])
+        const skippedFirst = combineRuns([skipped(), stepRunOf({ completedAt: 70 })])
+        expect([skippedFirst.status, skippedFirst.completedAt, finishedText(skippedFirst)]).toEqual(['skipped', 70, '1:10'])
     })
 })
 

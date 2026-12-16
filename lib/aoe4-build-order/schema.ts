@@ -33,7 +33,7 @@ function bound(min: number, max: number, integer = true): InputBound {
  * from maxPopCap so a data change cannot loosen them (Determinism, bounds and resources).
  */
 export const SIM_INPUT_BOUNDS = Object.freeze({
-  textChars: bound(0, 100000),
+  textChars: bound(0, 120000),
   steps: bound(0, 1000),
   durationSeconds: bound(60, 3600),
   triggerSeconds: bound(0, 3600),
@@ -41,6 +41,7 @@ export const SIM_INPUT_BOUNDS = Object.freeze({
   triggerAtLeast: bound(0, 100000),
   count: bound(1, 200),
   repeat: bound(1, 200),
+  skipAfterSeconds: bound(1, 3600),
   builders: bound(1, 200),
   houseBuilders: bound(1, 200),
   instance: bound(1, 200),
@@ -407,11 +408,13 @@ function stepUnion(catalog: BuildOrderCatalog | undefined) {
   const id = (name: string, kind: CatalogKind) => field<string>(typed(name, 'string', knownId(name, kind, catalog)));
   const node = (name: string) => field<NodeRef>(typed(name, 'string', nodeAt(name, false)));
   const count = (name: BoundKey) => field<number>(typed(name, 'number', inRange(name, name)));
-  // A reaction (depleted trigger only) arms when its trigger holds, without waiting for earlier steps.
+  // A reaction (depleted trigger only) arms when its trigger holds, without waiting for earlier steps. A step with
+  // skipAfterSeconds that has not started that many seconds after it armed is skipped.
   const common = {
     trigger: triggerSchema.optional(),
     reaction: z.literal(true, { error: 'reaction must be true' }).optional(),
     repeat: count('repeat').optional(),
+    skipAfterSeconds: count('skipAfterSeconds').optional(),
   };
   return z.discriminatedUnion(
     'action',

@@ -85,11 +85,12 @@ export function PageHelp() {
                     <HelpSection id="help-tint" title="The yellow tint and what Blocked by lists">
                         <p>
                             <span data-testid="help-warn-tint" className={cn(annotationStyles.warn, styles.swatch)} /> A yellow run cell or annotation means the
-                            step is still waiting, was never reached, or waited 60 s or longer.
+                            step is still waiting, was never reached, or waited 60 s or longer. A skipped step is never yellow, however long it waited.
                         </p>
                         <p>
                             Blocked by lists each wait the step had, with its time. For a step that is still waiting, it ends with still waiting for and what the
-                            step is waiting for. A step the run never reached shows not reached, followed by the cause.
+                            step is waiting for. A step the run never reached shows not reached, followed by the cause. A step whose skip after time ran out before
+                            it started shows skipped at, the time, and what it last waited on.
                         </p>
                     </HelpSection>
                     <HelpSection id="help-charts" title="Charts">
