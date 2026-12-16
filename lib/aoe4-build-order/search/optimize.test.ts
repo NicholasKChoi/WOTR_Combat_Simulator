@@ -39,7 +39,8 @@ function parsed(text: string): SearchTemplate {
     return result.template
 }
 
-// `holes` are `#search hole` arguments; every hole is used by the last `#if`, which never holds.
+// `holes` are `#search hole` arguments; every hole is used by the last `#if`, which never holds. A `#search float`
+// directive replaces the default weight-0 window, since a template allows only one.
 function landscape(holes: string[], cells: [string, Cell][], directives: string[] = []): SearchTemplate {
     const names = holes.map((hole) => hole.split(' ')[0])
     return parsed(
@@ -47,7 +48,7 @@ function landscape(holes: string[], cells: [string, Cell][], directives: string[
             ...holes.map((hole) => `#search hole ${hole}`),
             '#search duration 5:00',
             '#search score buildings at 5:00',
-            '#search float weight 0 from 0:00 to 5:00',
+            ...(directives.some((directive) => directive.startsWith('#search float')) ? [] : ['#search float weight 0 from 0:00 to 5:00']),
             ...directives,
             'start -> wood',
             ...cells.flatMap(([condition, cell]) => cellLines(condition, cell)),
@@ -364,9 +365,12 @@ describe('searchBuilds best', () => {
         expect(outcome.bestText).toBe(expanded.ok ? expanded.text : 'no text')
     })
 
-    it('gives no best when every candidate is rejected', () => {
-        const { outcome } = search(landscape(['A 0..2'], [], ['#search age 2 by 1:00']), { budget: 10 })
-        expect(outcome.candidates.map((candidate) => candidate.breakdown.rejection?.kind)).toStrictEqual(['age', 'age', 'age'])
+    it.each([
+        ['an age is never reached', '#search age 2 by 1:00', 'age'],
+        ['the float window holds no sample', '#search float weight 1 from 0:01 to 0:04', 'invalid'],
+    ])('gives no best when every candidate is rejected because %s', (_label, directive, kind) => {
+        const { outcome } = search(landscape(['A 0..2'], [], [directive]), { budget: 10 })
+        expect(outcome.candidates.map((candidate) => candidate.breakdown.rejection?.kind)).toStrictEqual([kind, kind, kind])
         expect([outcome.best, outcome.bestText]).toStrictEqual([null, null])
     })
 })

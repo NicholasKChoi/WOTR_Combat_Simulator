@@ -1,9 +1,10 @@
 // The score and constraints of one build-search candidate.
+import { formatMinSec } from '../format-time';
 import { RESOURCE_KINDS } from '../model';
 import type { ResourceKind, SimulationResult, StepWait } from '../model';
 import type { SearchTemplate } from './template';
 
-/** Why a candidate lost: no result, an age reached late or never, or a step stalled at the end of the run. */
+/** Why a candidate lost: no result or no sample in the float window, an age reached late or never, or a step stalled at the end of the run. */
 export type CandidateRejection =
   | { kind: 'invalid'; reason: string }
   | { kind: 'age'; age: number; reachedAt: number | null; deadline: number }
@@ -50,10 +51,12 @@ export function scoreSearchResult(result: SimulationResult, template: SearchTemp
   const spent = result.spent[category];
   const spendTerms = times.map((at) => ({ at, spent: spent[result.times.findLastIndex((time) => time <= at)] }));
   const window = result.times.flatMap((time, index) => (time >= floatFrom && time <= floatTo ? [index] : []));
-  const floatAverages = perResource((resource) => mean(window.map((index) => result.floating[resource][index])));
+  const floatAverages = perResource((resource) => (window.length === 0 ? 0 : mean(window.map((index) => result.floating[resource][index]))));
   const floatPenalty = floatWeight * RESOURCE_KINDS.reduce((sum, resource) => sum + floatAverages[resource], 0);
   const ages = template.constraints.ages.map(({ age }) => ({ age, reachedAt: result.ages.find((reached) => reached.age === age)?.reachedAt ?? null }));
-  const rejection = ageRejection(ages, template) ?? stallRejection(result, template.constraints.stallSeconds);
+  const emptyWindow: CandidateRejection | null =
+    window.length === 0 ? { kind: 'invalid', reason: `float window ${formatMinSec(floatFrom)} to ${formatMinSec(floatTo)} holds no sample` } : null;
+  const rejection = emptyWindow ?? ageRejection(ages, template) ?? stallRejection(result, template.constraints.stallSeconds);
   return {
     score: rejection === null ? spendTerms.reduce((sum, term) => sum + term.spent, 0) - floatPenalty : null,
     rejection,

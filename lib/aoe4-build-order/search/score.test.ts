@@ -86,6 +86,30 @@ describe('scoreSearchResult terms', () => {
         expect([breakdown.floatPenalty, breakdown.floatAverages, breakdown.score]).toStrictEqual([0, AVERAGES, 300 + 700])
     })
 
+    // 7:56 to 7:59 lies between the samples at 7:55 and 8:00; 7:56 to 8:00 holds only the 8:00 sample.
+    it('rejects a float window that holds no sample as invalid, with zero float terms and the other terms read from the result', () => {
+        const breakdown = scoreSearchResult(result(), template(['#search float weight 2 from 7:56 to 7:59']))
+        expect(breakdown).toStrictEqual({
+            score: null,
+            rejection: { kind: 'invalid', reason: 'float window 7:56 to 7:59 holds no sample' },
+            spendTerms: [
+                { at: 900, spent: 300 },
+                { at: 1200, spent: 700 },
+            ],
+            floatAverages: series(() => 0),
+            floatPenalty: 0,
+            endFloat: END,
+            ages: [],
+        })
+    })
+
+    it('accepts a float window holding exactly one sample and averages that sample', () => {
+        const breakdown = scoreSearchResult(result(), template(['#search float weight 2 from 7:56 to 8:00']))
+        const first = series((resource) => IN_WINDOW[resource][0])
+        const sum = RESOURCE_KINDS.reduce((total, resource) => total + first[resource], 0)
+        expect([breakdown.rejection, breakdown.floatAverages, breakdown.score]).toStrictEqual([null, first, 1000 - 2 * sum])
+    })
+
     it.each([
         ['15:02, between samples, reads the sample before it, not the next one', '15:02', 902, 300],
         ['15:04, nearer the next sample, reads the sample before it, not the nearest', '15:04', 904, 300],
@@ -144,6 +168,11 @@ describe('scoreSearchResult constraints', () => {
                 { age: 3, reachedAt: null },
             ],
         })
+    })
+
+    it('reports an empty float window before a failing age', () => {
+        const breakdown = scoreSearchResult(result(), template([...AGES, '#search float weight 1 from 7:56 to 7:59']))
+        expect([breakdown.rejection, breakdown.score]).toStrictEqual([{ kind: 'invalid', reason: 'float window 7:56 to 7:59 holds no sample' }, null])
     })
 })
 
