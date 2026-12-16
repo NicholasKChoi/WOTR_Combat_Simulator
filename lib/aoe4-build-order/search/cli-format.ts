@@ -1,78 +1,79 @@
 // The build-search command line: argument parsing, log and summary text, and the save request. Browser-safe: no node:*, fs or process.
+import { z } from 'zod';
 import { formatMinSec } from '../format-time';
 import { SAVED_NAME_MAX_CHARS } from '../saved-builds';
 import type { CandidateRejection, ScoreBreakdown } from './score';
 import type { SearchCandidate, SearchOutcome } from './optimize';
+import { BUDGET_LIMITS, INTEGER } from './template';
 import type { SearchTemplate } from './template';
 
 export const DEFAULT_SITE = 'https://wotr-combat-simulator-gamma.vercel.app';
-export const BUDGET_RANGE = { min: 1, max: 20000 };
 export const USAGE = 'usage: npm run build-search -- <template file> [--seed N] [--budget N] [--save [name]] [--site URL] [--quiet]';
 
-export interface CliOptions {
-  templatePath: string;
-  seed: number | undefined;
-  budget: number | undefined;
-  /** Present when `--save` was given; `name` is null when it had no name. */
-  save: { name: string | null } | null;
-  site: string;
-  quiet: boolean;
-}
+const integerText = (flag: string) =>
+  z
+    .string()
+    .refine((text) => INTEGER.test(text) && Number.isSafeInteger(Number(text)), { error: (issue) => `${flag} must be an integer, got '${String(issue.input)}'` })
+    .transform(Number);
+
+const budgetError = (issue: { input?: unknown }) => `--budget must be ${BUDGET_LIMITS.min}..${BUDGET_LIMITS.max}, got ${String(issue.input)}`;
+
+const saveNameSchema = z
+  .string()
+  .trim()
+  .min(1, '--save name must not be blank')
+  .max(SAVED_NAME_MAX_CHARS, { error: (issue) => `--save name is ${String(issue.input).length} characters, more than ${SAVED_NAME_MAX_CHARS}` });
+
+const optionsSchema = z
+  .object({
+    seed: integerText('--seed').optional(),
+    budget: integerText('--budget').pipe(z.number().min(BUDGET_LIMITS.min, { error: budgetError }).max(BUDGET_LIMITS.max, { error: budgetError })).optional(),
+    /** Present when `--save` was given; `name` is null when it had no name. */
+    save: z.object({ name: saveNameSchema.nullable() }).nullable(),
+    site: z.string().transform((site) => site.replace(/\/+$/, '')),
+    quiet: z.boolean(),
+    positionals: z.array(z.string()).length(1, { error: (issue) => (Array.isArray(issue.input) && issue.input.length === 0 ? 'missing template file' : `expected one template file, got ${Array.isArray(issue.input) ? issue.input.length : 0}`) }),
+  })
+  .transform(({ positionals, ...rest }) => ({ templatePath: positionals[0], ...rest }));
+
+export type CliOptions = z.infer<typeof optionsSchema>;
 
 export type ParsedArguments = { ok: true; options: CliOptions } | { ok: false; message: string };
 
-function parseInteger(flag: string, text: string): { ok: true; value: number } | { ok: false; message: string } {
-  const value = Number(text);
-  if (!/^-?\d+$/.test(text) || !Number.isSafeInteger(value)) return { ok: false, message: `${flag} must be an integer, got '${text}'` };
-  return { ok: true, value };
-}
-
-function parseSaveName(name: string): { ok: true; name: string } | { ok: false; message: string } {
-  const trimmed = name.trim();
-  if (trimmed.length === 0) return { ok: false, message: '--save name must not be blank' };
-  if (trimmed.length > SAVED_NAME_MAX_CHARS) return { ok: false, message: `--save name is ${trimmed.length} characters, more than ${SAVED_NAME_MAX_CHARS}` };
-  return { ok: true, name: trimmed };
-}
-
 /** Reads `<template file> [--seed N] [--budget N] [--save [name]] [--site URL] [--quiet]`; `--save` takes the next token as its name unless that starts with `--`. */
 export function parseCliArguments(argv: readonly string[]): ParsedArguments {
-  const positionals: string[] = [];
-  const options: CliOptions = { templatePath: '', seed: undefined, budget: undefined, save: null, site: DEFAULT_SITE, quiet: false };
+  const collected: { positionals: string[]; seed?: string; budget?: string; save: { name: string | null } | null; site: string; quiet: boolean } = {
+    positionals: [],
+    save: null,
+    site: DEFAULT_SITE,
+    quiet: false,
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
     if (!token.startsWith('--')) {
-      positionals.push(token);
+      collected.positionals.push(token);
       continue;
     }
     if (token === '--quiet') {
-      options.quiet = true;
+      collected.quiet = true;
       continue;
     }
     const next = argv[index + 1];
     const hasValue = next !== undefined && !next.startsWith('--');
     if (token === '--save') {
-      const named = hasValue ? parseSaveName(next) : null;
-      if (named?.ok === false) return named;
-      options.save = { name: named?.name ?? null };
-      if (hasValue) index += 1;
-      continue;
+      collected.save = { name: hasValue ? next : null };
+    } else if (token === '--seed' || token === '--budget' || token === '--site') {
+      if (!hasValue) return { ok: false, message: `${token} needs a value` };
+      if (token === '--seed') collected.seed = next;
+      else if (token === '--budget') collected.budget = next;
+      else collected.site = next;
+    } else {
+      return { ok: false, message: `unknown flag ${token}` };
     }
-    if (token !== '--seed' && token !== '--budget' && token !== '--site') return { ok: false, message: `unknown flag ${token}` };
-    if (!hasValue) return { ok: false, message: `${token} needs a value` };
-    index += 1;
-    if (token === '--site') {
-      options.site = next.replace(/\/+$/, '');
-      continue;
-    }
-    const parsed = parseInteger(token, next);
-    if (!parsed.ok) return parsed;
-    if (token === '--seed') options.seed = parsed.value;
-    else if (parsed.value < BUDGET_RANGE.min || parsed.value > BUDGET_RANGE.max) return { ok: false, message: `--budget must be ${BUDGET_RANGE.min}..${BUDGET_RANGE.max}, got ${parsed.value}` };
-    else options.budget = parsed.value;
+    if (hasValue) index += 1;
   }
-  if (positionals.length !== 1) return { ok: false, message: positionals.length === 0 ? 'missing template file' : `expected one template file, got ${positionals.length}` };
-  options.templatePath = positionals[0];
-  return { ok: true, options };
+  const parsed = optionsSchema.safeParse(collected);
+  return parsed.success ? { ok: true, options: parsed.data } : { ok: false, message: parsed.error.issues[0].message };
 }
 
 function number(value: number): string {

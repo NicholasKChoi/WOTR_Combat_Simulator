@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { GameData } from '../data'
 import { buildOrderCatalog } from '../schema'
 import { editGameData, ENGLISH } from '../test-helpers'
@@ -371,9 +371,16 @@ describe('--save reply', () => {
 
 describe('entry point', () => {
     const root = path.resolve(import.meta.dirname, '../../..')
-    const directory = mkdtempSync(path.join(tmpdir(), 'build-search-'))
-    const file = path.join(directory, 'tiny.search.txt')
-    writeFileSync(file, SMALL)
+    let directory = ''
+    let file = ''
+    beforeAll(() => {
+        directory = mkdtempSync(path.join(tmpdir(), 'build-search-'))
+        file = path.join(directory, 'tiny.search.txt')
+        writeFileSync(file, SMALL)
+    })
+    afterAll(() => {
+        rmSync(directory, { recursive: true, force: true })
+    })
     // `node --import tsx` is what the tsx binary starts; the binary itself also opens a socket in the temp directory.
     const entry = (...args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', 'scripts/build-search.ts', ...args], { cwd: root, encoding: 'utf8', timeout: 60_000 })
 
