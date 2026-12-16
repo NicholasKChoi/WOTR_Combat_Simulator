@@ -100,3 +100,11 @@ Source: reports/SGS-249-review-6.md; passed tips: none; bounced tip: 981f5e86b46
 - [ ] lib/aoe4-build-order/search/cli-run.test.ts:374 - create the temp directory and template file in `beforeAll` and remove them in `afterAll` with `rmSync(directory, { recursive: true, force: true })`, as `build-store.test.ts:24-31` does.
 - [ ] lib/aoe4-build-order/search/cli-run.test.ts:163 - add claim rows to the Mutation checks: `:163` "accepts --site without --save" (assertion `:165`), `:183` "exits 1" (assertion `:187`), `:201` "which the unmodified data cannot parse" (assertion `:204`), each with a break that fails that assertion.
 - [ ] lib/aoe4-build-order/search/cli-run.test.ts:378 - no code change: keep the `node --import tsx` spawn; the criterion is restated to match.
+
+## Rework 2 - 2026-12-15 (review)
+
+Source: reports/SGS-249-review-8.md; passed tips: none; bounced tip: 59894c8def05f3b3a584f7b39ec0ea14ef87f89a
+
+### Required fixes
+
+- [ ] lib/aoe4-build-order/search/cli-run.test.ts:160 - no code change. In the next implementer report's Mutation checks, run a break against the current zod parser and record a row with the item's own failing assertion for each of these: `cli-run.test.ts:160` (e.g. `.max(BUDGET_LIMITS.max - 1` and `.min(BUDGET_LIMITS.min + 1`); `cli-run.test.ts:343` and the `:341` claim "exits 0"; the test items `cli-run.test.ts:387` (claims: exits 0, best build on stdout, through the script) and `cli-run.test.ts:393` (claim: exits 2 for a missing path) as claim rows at those lines; the `cli-format.test.ts:36-49` rows `the template path alone`, `--seed`, `a negative --seed`, `--budget at the lower bound`, `--budget at the upper bound`, `--quiet`, `--save with no name at the end`, `--site`; the `cli-format.test.ts:53-68` rows `no positional`, `only flags`, `--seed followed by a flag`, `a fractional --seed`, `a --seed with trailing letters` (rejected alternative: the refine as `Number.isSafeInteger(Number.parseInt(text, 10))`); the `cli-run.test.ts:135-146` rows `no positional`, `--seed with no value`, `a non-integer --seed`, `--budget with no value`, `a non-integer --budget`.
