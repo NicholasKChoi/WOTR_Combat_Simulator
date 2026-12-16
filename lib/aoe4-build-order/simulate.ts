@@ -1132,7 +1132,7 @@ export function simulateBuildOrder(submitted: BuildOrder, data: GameData, inputs
     if (skips !== 'none') {
       runInstant(engine, skips);
     }
-    if (eventDueNow(engine) || skipPassDue(engine) !== 'none') {
+    if (eventDueNow(engine) || (skips === 'cursor' && skipPassDue(engine) === 'reactions')) {
       continue;
     }
     recordRunOuts(engine);
