@@ -180,3 +180,18 @@ none
 - Underspecified: the tail-length criterion's "last step of the final tail copy" did not say which step, with `whenever` reactions and `x{farms}` copies after it; the reference check could pass on the first simulation when the start already scored at or above the hand-best point.
 - Changed: the tail-length criterion names the last non-reaction step of the written-out order; the reference check first asserts the start point scores strictly below the hand-best point (or is rejected while hand-best is accepted); Scope 3 says a failing precondition or guide check is a blocker, not a reason to change start values or tolerances.
 - Branch work: none; the ticket is still `needs_spec` with no branch.
+
+## Rework 1 - 2026-12-15 (review)
+
+Source: reports/SGS-250-review-8.md; passed tips: none; bounced tip: 0b9258fbeea18026080e7f6bd8c5697821985b84
+
+### Required fixes
+
+- [ ] lib/aoe4-build-order/search/examples.test.ts:145 - Add a claim row, keyed at 145, for the "ends a list" last-value case. Example break: T1 `at {F+3+W-(W/24)*(F+3+W)} vils build farm from wood then farm x8` (writes `at 0 vils` only at `W=24`), failing line 151.
+- [ ] lib/aoe4-build-order/search/examples.test.ts:229 - Add a claim row, keyed at 229, for the early side of the 30 s TC2 window: a break that puts the search best's TC2 `startedAt` below 265 s, failing line 231. Candidates: a lower town-center cost in the scratch's game data, or `build town-center` moved ahead of `build lumber-camp` and the stone-to-wood move. Also key each existing claim row at its test item's line.
+- [ ] lib/aoe4-build-order/search/examples.test.ts:89 - Replace the `resolveSimInputs` call and its `ok === false` throw with `inputsFor(ENGLISH, { durationSeconds: 1200 })` from `../test-helpers`, and drop the `resolveSimInputs` import.
+- [ ] lib/aoe4-build-order/search/examples.test.ts:26 - (text) Replace the comment line with, verbatim:
+  `    // Latest Feudal time in seconds the template's '#search age 2 by' line allows.`
+- [ ] data/aoe4-build-order/README.md:206 - (text) Replace `Not expressed: the guide's push and attack notes and houses (as in` / `  the prebuilt build), and the guide steps after 7:30.` with, verbatim:
+  `Not expressed: the guide's push and attack notes and houses (as in`
+  `  the prebuilt build), and the guide's Castle tech `fertilization`.`
