@@ -99,7 +99,7 @@ export function groupBySource(steps: readonly StepTiming[]): StepTiming[][] {
 const ADVANCE: Record<StepTiming['status'], number> = { 'not-reached': 0, waiting: 1, 'in-progress': 2, completed: 3, skipped: 3 }
 
 /** Whether a copy counts as done: completed or skipped. */
-export const isDone = (run: Pick<StepRun, 'status'>): boolean => ADVANCE[run.status] === ADVANCE.completed
+export const isDone = (run: Pick<StepRun, 'status'>): boolean => run.status === 'completed' || run.status === 'skipped'
 
 function mergeWaits(copies: readonly StepRun[]): StepRun['waits'] {
     const merged = new Map<string, number>()
