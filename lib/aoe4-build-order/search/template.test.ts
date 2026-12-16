@@ -360,11 +360,8 @@ describe('expandSearchTemplate', () => {
         })
     })
 
-    it.each([
-        [0, 0],
-        [200, 200],
-    ])('writes a #repeat of %i as %i copies', (count, copies) => {
-        expect(probeLines('#repeat N\nx\n#end', ['#search hole N 0,200'], { N: count })).toStrictEqual(Array(copies).fill('x'))
+    it.each([0, 200])('writes a #repeat of %i as that many copies', (count) => {
+        expect(probeLines('#repeat N\nx\n#end', ['#search hole N 0,200'], { N: count })).toStrictEqual(Array(count).fill('x'))
     })
 
     it('multiplies nested repeats', () => {
@@ -437,8 +434,6 @@ describe('the 1TC example template', () => {
     const startOf = (source: SearchTemplate) => Object.fromEntries(source.holes.map((hole) => [hole.name, hole.start]))
 
     it('parses with the start point its = values name', () => {
-        const result = parseSearchTemplate(ONE_TC, ENGLISH)
-        expect(result.ok ? [] : result.issues).toStrictEqual([])
         const source = template(ONE_TC)
         expect(source.name).toBe('English 1TC Council Hall (aoeivbuilds 259)')
         expect(startOf(source)).toStrictEqual({ F: 8, W: 16, B: 240, R: 6, farms: 4, barracks: 1 })

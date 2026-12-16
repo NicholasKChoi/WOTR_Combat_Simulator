@@ -261,7 +261,6 @@ interface ParseState {
   open: Extract<TemplateNode, { kind: 'if' | 'repeat' }>[];
   holes: SearchHole[];
   holeLines: Map<string, number>;
-  names: Set<string>;
   uses: { name: string; line: number }[];
   seen: Map<string, number>;
   explicit: Set<string>;
@@ -291,8 +290,7 @@ function textParts(state: ParseState, raw: string, line: number): TextPart[] {
 function readHole(state: ParseState, args: Args, line: number): void {
   const name = args.next('a hole name');
   if (!NAME.test(name) || KEYWORDS.has(name)) throw directiveError(`hole name ${quote(name)} must be a letter then letters or digits, and not 'and' or 'or'`);
-  if (state.names.has(name)) throw directiveError(`hole ${quote(name)} is already declared on line ${state.holeLines.get(name)}`);
-  state.names.add(name);
+  if (state.holeLines.has(name)) throw directiveError(`hole ${quote(name)} is already declared on line ${state.holeLines.get(name)}`);
   state.holeLines.set(name, line);
   const rest = args.rest();
   const equals = rest.indexOf('=');
@@ -429,7 +427,7 @@ function holeIssues(state: ParseState): TemplateIssue[] {
   const found: TemplateIssue[] = [];
   const reported = new Set<string>();
   for (const { name, line } of state.uses) {
-    if (state.names.has(name) || reported.has(`${line} ${name}`)) continue;
+    if (state.holeLines.has(name) || reported.has(`${line} ${name}`)) continue;
     reported.add(`${line} ${name}`);
     found.push({ code: 'hole', message: `${quote(name)} is not a declared hole`, line });
   }
@@ -446,8 +444,7 @@ function pasteIssues(template: SearchTemplate, data: GameData): TemplateIssue[] 
   if (!expanded.ok) return [{ code: 'paste', message: `at start point: ${expanded.reason}`, line: 1 }];
   const checked = textToBuildOrder(expanded.text, buildOrderCatalog(data));
   if (checked.ok) return [];
-  const { lineMap } = expanded;
-  const templateLine = (line: number) => lineMap[line - 1] ?? line;
+  const templateLine = (line: number) => expanded.lineMap[line - 1] ?? line;
   return checked.issues
     .map((found) => ({
       code: 'paste' as const,
@@ -465,7 +462,6 @@ export function parseSearchTemplate(text: string, data: GameData): { ok: true; t
     open: [],
     holes: [],
     holeLines: new Map(),
-    names: new Set(),
     uses: [],
     seen: new Map(),
     explicit: new Set(),
