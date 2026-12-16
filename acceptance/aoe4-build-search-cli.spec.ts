@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, expect } from '@playwright/test'
-import { namedBuildUrl } from './helpers'
+import { namedBuildUrl, putNamedBuild, saveBody, uniqueClient } from './helpers'
 import { expectValid } from './openapi-schemas'
 
 test.describe.configure({ timeout: 120_000 })
@@ -197,8 +197,8 @@ test.describe('--save against the running site', () => {
     expect(named.durationSeconds).toBe(180)
     expect(named.buildOrder.steps.length).toBeGreaterThan(0)
 
-    const deleted = await request.delete(namedBuildUrl(id), { headers: { Authorization: `Bearer ${secret}`, 'If-Match': '"1"' }, timeout: 10_000 })
-    expect(deleted.status()).toBe(204)
+    const renamed = await putNamedBuild(request, id, { ...saveBody('Renamed with the printed secret'), buildOrder: named.buildOrder }, uniqueClient('build-search-cli'), { Authorization: `Bearer ${secret}`, 'If-Match': '"1"' })
+    expect(renamed.status(), await renamed.text()).toBe(200)
   })
 
   test('an explicit --save name beats the template name', async ({ request, baseURL }) => {
