@@ -4,5 +4,10 @@
   "retro": {
     "lastRun": "2026-11-21",
     "stateSha": "40c2654e"
+  },
+  "milestone": {
+    "id": "M17",
+    "step": "1 design",
+    "waiting": []
   }
 }

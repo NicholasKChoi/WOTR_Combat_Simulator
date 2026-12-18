@@ -413,7 +413,7 @@ M16.3 changes the paste grammar and `simulate.ts` step handling (critical path):
 
 ### Exit criteria
 
-Draft: the owner confirms these when M17 starts. Depends on M16's search core.
+Confirmed by the owner 2026-12-18. Depends on M16's search core.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
