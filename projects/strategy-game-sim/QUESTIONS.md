@@ -26,4 +26,15 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q183
+next: Q184
+
+## Q183: Run M17 in an interactive session: /code-factory:manage strategy-game-sim milestone M17
+kind: handoff
+blocks: M17 (AoE4 build search on the build-order page)
+options: A) Done | B) Not now
+recommendation: A: start it when you can; the drive has no other work
+thread: 1583317318191026246
+
+M17 (AoE4 build search on the build-order page) is next, but designQuestions is chat so a headless drive cannot run its criteria/design stages. Waits on you; nothing else is queued.
+
+### Answer
