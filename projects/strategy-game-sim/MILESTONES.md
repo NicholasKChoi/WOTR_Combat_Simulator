@@ -394,7 +394,7 @@ Drafted 2026-12-15 from an owner chat session that hand-built the search three t
 | M16.5 | `npm run build-search -- <template>` runs a search from the repo, prints the per-candidate log and the best build as paste text, and can save the best build as a named build; the English 1TC Council Hall (aoeivbuilds 259) and 2TC Abbey (macromindgg) templates ship as examples | code | SGS-249, SGS-250 | done |
 | M16.6 | The two example results are checked against their guides: 1TC Feudal by 4:40, 2TC TC2 placement and Feudal within a stated tolerance of the guide, and stone mined for TC2 not beyond its cost | code | SGS-250 | done |
 | M16.7 | `docs/aoe4-build-order*.md` and `ARCHITECTURE.md` describe templates, scoring and the runner; unit tests cover template parsing, scoring, skip steps and the optimizer | code | SGS-246, SGS-247, SGS-248, SGS-249 | done |
-| M16.8 | Owner checks the changes on the PR previews and then production | evidence | owner | |
+| M16.8 | Owner checks the changes on the PR previews and then production | evidence | owner | done |
 
 ### Delivery sequence
 

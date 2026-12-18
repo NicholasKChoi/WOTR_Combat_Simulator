@@ -27,14 +27,3 @@ Detail goes in the research report. Each item has this shape:
     <the owner's answer; empty while open>
 
 next: Q183
-
-## Q181: M16.8: check the build search on production, then mark done?
-kind: handoff
-blocks: M16 (AoE4 build search: find the best villager split for a build…)
-options: A) Done | B) Not now
-links: https://github.com/NicholasKChoi/WOTR_Combat_Simulator/pull/256
-thread: 1582638368284741724
-
-All M16 code criteria (M16.1-M16.7) are merged. M16.8 is the owner check: run npm run build-search on the 1TC and 2TC example templates and confirm the results on production. M17 (build-order page search) starts once M16.8 is done.
-
-### Answer
