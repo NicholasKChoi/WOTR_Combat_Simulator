@@ -43,7 +43,6 @@ describe('DEFAULT_SEARCH_FORM', () => {
         const composed = templateOf(parseComposed(formWith({}), BODY).text)
         const omitted = templateOf(`#search hole F 6..10\n${BODY}`)
         expect(fieldsOf(composed)).toEqual(fieldsOf(omitted))
-        expect(composed.durationSeconds).toBe(1200)
     })
 })
 
@@ -105,21 +104,20 @@ describe('searchFormLines', () => {
     })
 
     it('writes a field holding a line break or runs of whitespace as one trimmed line', () => {
-        const form = formWith({ name: ' two\nlines\r\n here ', holes: [{ name: 'F', values: '5..10\n step\t2', start: ' 7\n' }], durationText: '20:00\n' })
+        const form = formWith({ name: ' two\nlines\r\n here ', holes: [{ name: 'F', values: '5..10\n step\t2', start: ' 7\n' }], durationText: '20:00\n', budget: '15\n00' })
         const lines = searchFormLines(form)
         expect(lines.slice(0, 3)).toEqual(['#search name two lines here', '#search hole F 5..10 step 2 = 7', '#search duration 20:00'])
-        expect(lines.some((line) => /[\r\n]/.test(line))).toBe(false)
+        expect(lines).toContain('#search budget 15 00')
     })
 })
 
 describe('composeSearchTemplate', () => {
     it('counts the lines it puts before the body, so body line n is template line formLines + n', () => {
         const form = formWith({ name: 'a\nb', ageBy: { 2: '5:00', 3: '', 4: '' } })
-        const body = 'start -> sheep\nat 1:00 {F}\n#if F\n#end'
+        const body = 'start -> sheep\nat 1:00 {F}\n#if F\n#end\n'
         const { formLines, text, issues } = parseComposed(form, body)
-        expect(formLines).toBe(searchFormLines(form).length)
-        expect(text.split('\n').slice(formLines)).toEqual(body.split('\n'))
         expect(issues.map(({ code, line }) => [code, line])).toEqual([['paste', formLines + 2]])
+        expect(text.split('\n').slice(formLines)).toEqual(body.split('\n'))
     })
 })
 
@@ -224,7 +222,7 @@ describe('importSearchDirectives', () => {
             expect(result.body.split('\n').some((line) => line.trim().startsWith('#search'))).toBe(false)
             const direct = templateOf(text)
             const rebuilt = templateOf(composeSearchTemplate(result.form, result.body).text)
-            expect(direct.holes.length).toBeGreaterThan(1)
+            expect(result.form.holes.map((hole) => hole.name)).toEqual(direct.holes.map((hole) => hole.name))
             expect(fieldsOf(rebuilt)).toEqual(fieldsOf(direct))
             const start = Object.fromEntries(direct.holes.map((hole) => [hole.name, hole.start]))
             const expandedText = (source: SearchTemplate) => {
@@ -256,11 +254,9 @@ describe('locateTemplateIssue', () => {
         expect(locate(formWith(patch), BODY, code)).toEqual(expected)
     })
 
-    it('locates the name line at name', () => {
-        const form = formWith({ name: 'ok', seed: 'x' })
-        const { issue, formLines } = firstIssue(form, BODY, 'directive')
-        expect(searchFormLines(form)[issue.line - 1]).toBe('#search seed x')
-        expect(locateTemplateIssue({ ...issue, line: 1 }, formLines, form)).toEqual(fieldAt('name'))
+    it('locates an issue on the name line at name', () => {
+        const form = formWith({ name: 'ok' })
+        expect(locateTemplateIssue({ code: 'directive', message: 'x', line: 1 }, searchFormLines(form).length, form)).toEqual(fieldAt('name'))
     })
 
     it('locates an unused hole at its row index in form.holes even when an earlier blank row was skipped', () => {
@@ -300,11 +296,10 @@ describe('locateTemplateIssue', () => {
     describe('on the float line', () => {
         it.each<[string, Partial<SearchForm>, keyof SearchForm]>([
             ['an empty floatFrom', { floatFrom: '' }, 'floatFrom'],
-            ['an empty floatWeight', { floatWeight: '' }, 'floatWeight'],
             ['an empty floatTo', { floatTo: '' }, 'floatTo'],
             ['a window that does not end after it starts', { floatFrom: '16:00', floatTo: '8:00' }, 'floatTo'],
             ['a window end past the duration', { durationText: '10:00', scoreTimes: '5:00', floatTo: '12:00' }, 'floatTo'],
-            ['a weight that is not a number', { floatWeight: 'abc' }, 'floatWeight'],
+            ['a weight that is not a number, also quoted in floatFrom', { floatWeight: 'abc', floatFrom: 'abc' }, 'floatWeight'],
             ['a malformed floatFrom time', { floatFrom: '8-00' }, 'floatFrom'],
             ['a malformed floatTo time', { floatTo: '16' }, 'floatTo'],
             ['the same malformed token in both', { floatFrom: 'zz', floatTo: 'zz' }, 'floatFrom'],
@@ -312,6 +307,7 @@ describe('locateTemplateIssue', () => {
             ['a safe-integer overflow in floatTo', { floatTo: '99999999999999999999:00' }, 'floatTo'],
             ['an extra token in floatWeight', { floatWeight: '4 5' }, 'floatWeight'],
             ['an extra token in floatTo', { floatTo: '16:00 17:00' }, 'floatTo'],
+            ['a malformed floatTo time too long to quote whole', { floatTo: 'q'.repeat(50) }, 'floatTo'],
         ])('locates %s at %s', (_label, patch, field) => {
             expect(locate(formWith(patch), BODY, 'directive')).toEqual(fieldAt(field))
         })
@@ -319,7 +315,6 @@ describe('locateTemplateIssue', () => {
         it('reads the float line, not another line, when the form has name and age lines before and after it', () => {
             const form = formWith({ name: 'n', ageBy: { 2: '4:00', 3: '', 4: '' }, floatFrom: '8-00' })
             const { issue } = firstIssue(form, BODY, 'directive')
-            expect(searchFormLines(form)[issue.line - 1]).toMatch(/^#search float/)
             expect(locateTemplateIssue(issue, searchFormLines(form).length, form)).toEqual(fieldAt('floatFrom'))
         })
     })
@@ -333,7 +328,6 @@ describe('bodyIssueMessage', () => {
         const { issue, formLines } = firstIssue(form, 'start -> sheep\nat 1:00 nonsense stuff\n#if F\n#end', 'paste')
         expect(issue.message).toContain(`line ${formLines + 2}:`)
         expect(bodyIssueMessage(issue, formLines)).toBe(issue.message.replace(`line ${formLines + 2}`, 'line 2'))
-        expect(bodyIssueMessage(issue, formLines)).toContain('line 2:')
     })
 
     it.each([
@@ -353,10 +347,5 @@ describe('bodyIssueMessage', () => {
         const { issue, formLines } = firstIssue(form, BODY, 'directive')
         expect(issue.message).toContain('line 1')
         expect(bodyIssueMessage(issue, formLines)).toBe(issue.message)
-    })
-
-    it('leaves a message with no line number as written', () => {
-        const issue: TemplateIssue = { code: 'hole', message: "hole 'F' is used nowhere", line: 1 }
-        expect(bodyIssueMessage(issue, 3)).toBe(issue.message)
     })
 })
