@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../schema'
 import { ENGLISH } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
-import { expandSearchTemplate, parseSearchTemplate } from './template'
+import { expandSearchTemplate, parseSearchTemplate, readSearchDirectives } from './template'
 import type { SearchPoint, SearchTemplate, TemplateIssue } from './template'
 import { templateOf } from './test-helpers'
 
@@ -453,5 +453,30 @@ describe('the 1TC example template', () => {
             text = text.split(from).join(to)
         }
         expect(expanded(source, { ...start, ...moved }).text).toBe(text)
+    })
+})
+
+describe('readSearchDirectives', () => {
+    it('returns each #search line with its line, word and argument text, and every other line in order', () => {
+        const text = ['start -> sheep', '  #search hole F 6..10 = 7  ', '#if F', '#search   name   My   build ', '#end', '#search', 'at 1:00 x #search not a directive'].join('\n')
+        expect(readSearchDirectives(text)).toEqual({
+            directives: [
+                { line: 2, word: 'hole', args: 'F 6..10 = 7' },
+                { line: 4, word: 'name', args: 'My   build' },
+                { line: 6, word: '', args: '' },
+            ],
+            rest: ['start -> sheep', '#if F', '#end', 'at 1:00 x #search not a directive'],
+        })
+    })
+
+    it('finds a #search line after body text and returns no directives for a text without one', () => {
+        expect(readSearchDirectives('start -> sheep\n#search seed 3').directives).toEqual([{ line: 2, word: 'seed', args: '3' }])
+        const plain = 'start -> sheep\n\n#searching x\n#if F'
+        expect(readSearchDirectives(plain)).toEqual({ directives: [], rest: plain.split('\n') })
+    })
+
+    it('keeps template issue lines as the original lines for #search lines after body text and inside a block', () => {
+        const text = ['start -> sheep', '#search hole F 6..10', '#if F', '#search duration xx', '#end', 'at 1:00 {F}', '#search budget 0'].join('\n')
+        expect(issues(text).map(({ code, line }) => [code, line])).toEqual([['directive', 4], ['directive', 7]])
     })
 })

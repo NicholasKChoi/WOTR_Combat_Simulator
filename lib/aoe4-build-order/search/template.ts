@@ -61,12 +61,14 @@ export interface SearchTemplate {
   seed: number;
 }
 
-const SPEND_CATEGORIES: readonly string[] = Object.keys({
+export const SPEND_CATEGORIES: readonly SpendCategory[] = Object.keys({
   villagers: 0,
   military: 0,
   buildings: 0,
   research: 0,
-} satisfies Record<SpendCategory, 0>);
+} satisfies Record<SpendCategory, 0>) as SpendCategory[];
+
+export const isSpendCategory = (value: string): value is SpendCategory => (SPEND_CATEGORIES as readonly string[]).includes(value);
 
 const LIMITS = { holes: 16, values: 100, depth: 8, scoreTimes: 8, budget: { min: 1, max: 20000 } };
 export const BUDGET_LIMITS = LIMITS.budget;
@@ -308,11 +310,11 @@ function readHole(state: ParseState, args: Args, line: number): void {
 
 function readScore(state: ParseState, args: Args): void {
   const category = args.next('a spend category');
-  if (!SPEND_CATEGORIES.includes(category)) throw directiveError(`unknown spend category ${quote(category)}, expected one of ${SPEND_CATEGORIES.join(', ')}`);
+  if (!isSpendCategory(category)) throw directiveError(`unknown spend category ${quote(category)}, expected one of ${SPEND_CATEGORIES.join(', ')}`);
   args.word('at');
   const times = args.rest();
   if (times.length < 1 || times.length > LIMITS.scoreTimes) throw directiveError(`${times.length} score times, expected 1..${LIMITS.scoreTimes}`);
-  state.template.score = { ...state.template.score, category: category as SpendCategory, times: times.map(seconds) };
+  state.template.score = { ...state.template.score, category, times: times.map(seconds) };
 }
 
 function readFloat(state: ParseState, args: Args): void {
@@ -339,7 +341,7 @@ function readAge(state: ParseState, args: Args, line: number): void {
   state.template.constraints.ages.push({ age, by });
 }
 
-function readSetting(state: ParseState, word: string, args: Args, raw: string): void {
+function readSetting(state: ParseState, word: string, args: Args, text: string): void {
   const { template } = state;
   if (word === 'duration') {
     const { min, max } = SIM_INPUT_BOUNDS.durationSeconds;
@@ -353,16 +355,35 @@ function readSetting(state: ParseState, word: string, args: Args, raw: string): 
   } else if (word === 'seed') {
     template.seed = integer(args.next('a seed'), 'seed');
   } else {
-    template.name = raw.replace(/^\s*\S+\s+\S+/, '').trim();
+    template.name = text;
     if (template.name === '') throw directiveError('expected a name, got end of line');
     args.rest();
   }
   args.end();
 }
 
-function readDirective(state: ParseState, tokens: readonly string[], raw: string, line: number): void {
-  const word = tokens[1] ?? '';
-  const args = new Args(tokens.slice(2));
+/** A `#search` line: its 1-based line, the word after `#search` (empty when none) and the rest of the line, trimmed. */
+export interface SearchDirective {
+  line: number;
+  word: string;
+  args: string;
+}
+
+/** Splits a text into its `#search` lines, wherever they sit, and every other line unmodified and in order. */
+export function readSearchDirectives(text: string): { directives: SearchDirective[]; rest: string[] } {
+  const directives: SearchDirective[] = [];
+  const rest: string[] = [];
+  text.split('\n').forEach((raw, index) => {
+    const trimmed = raw.trim();
+    const [head, word = ''] = trimmed.split(/\s+/);
+    if (head === '#search') directives.push({ line: index + 1, word, args: trimmed.replace(/^\S+\s*\S*\s*/, '') });
+    else rest.push(raw);
+  });
+  return { directives, rest };
+}
+
+function readDirective(state: ParseState, { word, args: text }: SearchDirective, line: number): void {
+  const args = new Args(text === '' ? [] : text.split(/\s+/));
   const single = SINGLE_DIRECTIVES.has(word);
   if (single) {
     const first = state.seen.get(word);
@@ -373,8 +394,8 @@ function readDirective(state: ParseState, tokens: readonly string[], raw: string
   else if (word === 'score') readScore(state, args);
   else if (word === 'float') readFloat(state, args);
   else if (word === 'age') readAge(state, args, line);
-  else if (single) readSetting(state, word, args, raw);
-  else throw directiveError(`unknown '#search' word ${quote(tokens[1])}`);
+  else if (single) readSetting(state, word, args, text);
+  else throw directiveError(`unknown '#search' word ${quote(word === '' ? undefined : word)}`);
   if (single) state.explicit.add(word);
 }
 
@@ -395,8 +416,7 @@ function readBlockLine(state: ParseState, tokens: readonly string[], raw: string
 function readLine(state: ParseState, raw: string, line: number): void {
   const tokens = raw.trim().split(/\s+/);
   const head = tokens[0];
-  if (head === '#search') readDirective(state, tokens, raw, line);
-  else if (head === '#if' || head === '#repeat' || head === '#end') readBlockLine(state, tokens, raw, line);
+  if (head === '#if' || head === '#repeat' || head === '#end') readBlockLine(state, tokens, raw, line);
   else {
     const body = state.open.length > 0 ? state.open[state.open.length - 1].body : state.root;
     body.push({ kind: 'text', line, parts: head.startsWith('#') ? [raw] : textParts(state, raw, line) });
@@ -476,9 +496,12 @@ export function parseSearchTemplate(text: string, data: GameData): { ok: true; t
       seed: 1,
     },
   };
+  const directiveAt = new Map(readSearchDirectives(text).directives.map((directive) => [directive.line, directive]));
   text.split('\n').forEach((raw, index) => {
     try {
-      readLine(state, raw, index + 1);
+      const directive = directiveAt.get(index + 1);
+      if (directive === undefined) readLine(state, raw, index + 1);
+      else readDirective(state, directive, index + 1);
     } catch (error) {
       if (!(error instanceof LineIssue)) throw error;
       state.issues.push({ code: error.code, message: error.message, line: index + 1 });
