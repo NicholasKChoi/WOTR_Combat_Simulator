@@ -225,12 +225,12 @@ describe('importSearchDirectives', () => {
             expect(result.form.holes.map((hole) => hole.name)).toEqual(direct.holes.map((hole) => hole.name))
             expect(fieldsOf(rebuilt)).toEqual(fieldsOf(direct))
             const start = Object.fromEntries(direct.holes.map((hole) => [hole.name, hole.start]))
-            const expandedText = (source: SearchTemplate) => {
+            const textAt = (source: SearchTemplate) => {
                 const expanded = expandSearchTemplate(source, start)
-                return expanded.ok ? expanded.text : expanded.reason
+                if (!expanded.ok) throw new Error(expanded.reason)
+                return expanded.text
             }
-            expect(expandedText(direct)).toContain('start')
-            expect(expandedText(rebuilt)).toBe(expandedText(direct))
+            expect(textAt(rebuilt)).toBe(textAt(direct))
         })
     })
 })
