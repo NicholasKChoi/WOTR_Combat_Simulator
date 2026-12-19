@@ -272,7 +272,7 @@ describe('locateTemplateIssue', () => {
     })
 
     it.each<[string, string, TemplateIssue['code']]>([
-        ['an undeclared hole name', 'start -> sheep\nat 1:00 {G}\n#if F\n#end', 'hole'],
+        ['an undeclared hole name', 'at 1:00 {G}\nstart -> sheep\n#if F\n#end', 'hole'],
         ['a bad expression', 'start -> sheep\nat 1:00 {F +}\n#if F\n#end', 'expr'],
         ['a stray block end', 'start -> sheep\n#end\n#if F\n#end', 'block'],
         ['a bad build line', 'start -> sheep\nat 1:00 nonsense stuff\n#if F\n#end', 'paste'],

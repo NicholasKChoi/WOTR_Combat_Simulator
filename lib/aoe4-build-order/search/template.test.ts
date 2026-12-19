@@ -458,14 +458,14 @@ describe('the 1TC example template', () => {
 
 describe('readSearchDirectives', () => {
     it('returns each #search line with its line, word and argument text, and every other line in order', () => {
-        const text = ['start -> sheep', '  #search hole F 6..10 = 7  ', '#if F', '#search   name   My   build ', '#end', '#search', 'at 1:00 x #search not a directive'].join('\n')
+        const text = ['start -> sheep', '  #search hole F 6..10 = 7  ', '#if F', '#search   name   My   build ', '#end', '#search', '  at 1:00 x #search not a directive  '].join('\n')
         expect(readSearchDirectives(text)).toEqual({
             directives: [
                 { line: 2, word: 'hole', args: 'F 6..10 = 7' },
                 { line: 4, word: 'name', args: 'My   build' },
                 { line: 6, word: '', args: '' },
             ],
-            rest: ['start -> sheep', '#if F', '#end', 'at 1:00 x #search not a directive'],
+            rest: ['start -> sheep', '#if F', '#end', '  at 1:00 x #search not a directive  '],
         })
     })
 
