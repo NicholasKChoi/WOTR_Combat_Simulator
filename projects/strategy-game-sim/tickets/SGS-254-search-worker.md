@@ -57,3 +57,15 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-19 (review, text)
+
+Source: reports/SGS-254-review-4.md; tip 366fb954eaef5e6a95768b2d96b66321604fcc67 bounced (review).
+
+### Findings
+
+- `components/apps/aoe4-build-order/search-worker-handler.test.ts:32` (text): the `HOUSES` comment says every score occurs twice, but score 100 occurs six times (A = 0..2).
+
+### Required fixes
+
+- [ ] components/apps/aoe4-build-order/search-worker-handler.test.ts:32 - (text) replace the line with exactly `// Scores 100 for A = 0..2 and 50 more per house after that; B changes nothing, so every score occurs at least twice` (line 33 unchanged)
