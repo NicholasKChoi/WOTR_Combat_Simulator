@@ -1,0 +1,24 @@
+// The messages between the page and the build-search worker. Browser-safe: types and constants only.
+import type { SearchCandidate } from './optimize';
+import type { CandidateRejection } from './score';
+import type { TemplateIssue } from './template';
+
+export type SearchWorkerRequest = { type: 'start'; runId: number; templateText: string };
+
+export type SearchWorkerMessage =
+  | { type: 'issues'; runId: number; issues: TemplateIssue[] }
+  | { type: 'progress'; runId: number; progress: SearchProgress }
+  | { type: 'done'; runId: number; progress: SearchProgress; stoppedBy: 'budget' | 'exhausted' }
+  | { type: 'error'; runId: number; message: string };
+
+export interface SearchProgress {
+  evaluated: number;
+  budget: number;
+  /** Up to `BEST_ROWS` accepted candidates, best score first, with their expanded build text. */
+  best: { candidate: SearchCandidate; text: string }[];
+  rejected: { kind: CandidateRejection['kind']; count: number }[];
+}
+
+/** Milliseconds between progress posts. */
+export const SEARCH_PROGRESS_INTERVAL = 100;
+export const BEST_ROWS = 10;

@@ -108,8 +108,8 @@ export function candidateLine(candidate: SearchCandidate, template: SearchTempla
 }
 
 /** The kinds of rejection across the candidates with their counts, most common first. */
-export function rejectionTally(candidates: readonly SearchCandidate[]): { kind: string; count: number }[] {
-  const counts = new Map<string, number>();
+export function rejectionTally(candidates: readonly SearchCandidate[]): { kind: CandidateRejection['kind']; count: number }[] {
+  const counts = new Map<CandidateRejection['kind'], number>();
   for (const { breakdown } of candidates) {
     if (breakdown.rejection !== null) counts.set(breakdown.rejection.kind, (counts.get(breakdown.rejection.kind) ?? 0) + 1);
   }
