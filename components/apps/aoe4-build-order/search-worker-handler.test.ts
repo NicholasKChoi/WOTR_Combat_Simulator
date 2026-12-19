@@ -29,7 +29,7 @@ beforeEach(() => {
 
 const RUN_ID = 41
 
-// Scores 100 for A = 0..2 and 50 more per house after that; B changes nothing, so every score occurs twice
+// Scores 100 for A = 0..2 and 50 more per house after that; B changes nothing, so every score occurs at least twice
 // and the grid (15 x 2 points) holds 30 accepted candidates.
 const HOUSES = ['#search hole A 0..14', '#search hole B 0..1', '#search duration 5:00', '#search score buildings at 5:00', '#search float weight 0 from 0:00 to 5:00', 'start -> wood', '#repeat A + 0 * B', 'build house from wood then wood', '#end']
 const withBudget = (lines: string[], budget: number) => [...lines, `#search budget ${budget}`].join('\n')
