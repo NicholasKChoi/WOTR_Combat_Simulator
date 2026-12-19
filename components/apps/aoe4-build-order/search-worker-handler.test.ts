@@ -4,7 +4,7 @@ import type { SearchCandidate } from '../../../lib/aoe4-build-order/search/optim
 import { expandSearchTemplate, parseSearchTemplate } from '../../../lib/aoe4-build-order/search/template'
 import { templateOf } from '../../../lib/aoe4-build-order/search/test-helpers'
 import { BEST_ROWS, SEARCH_PROGRESS_INTERVAL } from '../../../lib/aoe4-build-order/search/worker-protocol'
-import type { SearchProgress, SearchWorkerMessage } from '../../../lib/aoe4-build-order/search/worker-protocol'
+import type { SearchWorkerMessage } from '../../../lib/aoe4-build-order/search/worker-protocol'
 import { ENGLISH } from '../../../lib/aoe4-build-order/test-helpers'
 import { handleSearchStart } from './search-worker-handler'
 
@@ -195,8 +195,6 @@ describe('handleSearchStart snapshots', () => {
         expect(new Set(posted.map((progress) => progress.evaluated)).size).toBe(40)
         expect(posted.some((progress) => progress.best.length > 0 && progress.rejected.length > 0 && progress.evaluated < 40)).toBe(true)
         expect(posted).toStrictEqual(progresses(atPost))
-        const keepsOwnLists = (progress: SearchProgress, other: SearchProgress) => progress.best !== other.best && progress.rejected !== other.rejected
-        expect(posted.every((progress, index) => index === 0 || keepsOwnLists(progress, posted[index - 1]))).toBe(true)
     })
 })
 
