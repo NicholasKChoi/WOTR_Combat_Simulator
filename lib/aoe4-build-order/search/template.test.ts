@@ -2,19 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../schema'
 import { ENGLISH } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
-import { expandSearchTemplate, parseSearchTemplate } from './template'
-import type { SearchPoint, SearchTemplate, TemplateIssue } from './template'
-import { templateOf } from './test-helpers'
+import { expandSearchTemplate, parseSearchTemplate, readSearchDirectives } from './template'
+import type { SearchPoint, SearchTemplate } from './template'
+import { templateIssues, templateOf } from './test-helpers'
 
 const HOLE = '#search hole F 6..10'
 // Uses F only in an #if condition, so the start-point paste check sees nothing but the start line.
 const BODY = 'start -> sheep\n#if F\n#end'
-
-// A template that parses has no issues, so a check that wrongly accepts fails the caller's assertion.
-function issues(text: string): TemplateIssue[] {
-    const result = parseSearchTemplate(text, ENGLISH)
-    return result.ok ? [] : result.issues
-}
 
 function expanded(source: SearchTemplate, point: SearchPoint) {
     const result = expandSearchTemplate(source, point)
@@ -197,11 +191,11 @@ describe('parseSearchTemplate', () => {
         ['an age time past the safe integer range', `#search age 2 by ${'9'.repeat(20)}:00`, 2, 'is past the safe integer range'],
         ['a token longer than the quote cap, shortened', `#search ${'x'.repeat(60)}`, 2, `unknown '#search' word '${'x'.repeat(40)}...'`],
     ])('reports %s as a directive issue on its line', (_label, directives, line, message) => {
-        expect(issues(`${HOLE}\n${directives}\n${BODY}`)).toStrictEqual([{ code: 'directive', message: expect.stringContaining(message), line }])
+        expect(templateIssues(`${HOLE}\n${directives}\n${BODY}`)).toStrictEqual([{ code: 'directive', message: expect.stringContaining(message), line }])
     })
 
     it('rejects a 17th hole on its line', () => {
-        expect(issues(holesUsedInIf(17))).toStrictEqual([{ code: 'directive', message: 'more than 16 holes', line: 17 }])
+        expect(templateIssues(holesUsedInIf(17))).toStrictEqual([{ code: 'directive', message: 'more than 16 holes', line: 17 }])
     })
 
     it.each([
@@ -211,7 +205,7 @@ describe('parseSearchTemplate', () => {
         ['a hole used nowhere, on its declaration line', `${HOLE}\n#search hole G 1..2\n${BODY}`, [['hole', 2]]],
         ['a lowercase use of an uppercase hole', `${HOLE}\n${BODY}\nat {f} vils research wheelbarrow`, [['hole', 5]]],
     ])('reports %s as a hole issue', (_label, text, expected) => {
-        expect(issues(text).map((found) => [found.code, found.line])).toStrictEqual(expected)
+        expect(templateIssues(text).map((found) => [found.code, found.line])).toStrictEqual(expected)
     })
 
     it.each([
@@ -233,7 +227,7 @@ describe('parseSearchTemplate', () => {
         ['#if with no expression', '#if\n#end', 'missing expression'],
         ['#repeat with no expression', '#repeat  \n#end', 'missing expression'],
     ])('reports %s as an expr issue', (_label, line, message) => {
-        expect(issues(`${HOLE}\n${BODY}\n${line}`)).toStrictEqual([{ code: 'expr', message: expect.stringContaining(message), line: 5 }])
+        expect(templateIssues(`${HOLE}\n${BODY}\n${line}`)).toStrictEqual([{ code: 'expr', message: expect.stringContaining(message), line: 5 }])
     })
 
     const nested = (depth: number) => Array.from({ length: depth }, (_, index) => (index % 2 === 0 ? '#if F' : '#repeat 1'))
@@ -243,11 +237,11 @@ describe('parseSearchTemplate', () => {
         ['a block left open, on its opening line', `${HOLE}\n#repeat 2\n${BODY}`, 2, "#repeat block is never closed with '#end'"],
         ['nesting 9 deep, #if and #repeat counted together', [HOLE, ...nested(9), ...Array(9).fill('#end'), BODY].join('\n'), 10, 'blocks nest more than 8 deep'],
     ])('reports %s as a block issue', (_label, text, line, message) => {
-        expect(issues(text)).toStrictEqual([{ code: 'block', message, line }])
+        expect(templateIssues(text)).toStrictEqual([{ code: 'block', message, line }])
     })
 
     it('accepts blocks nested 8 deep', () => {
-        expect(issues([HOLE, ...nested(8), ...Array(8).fill('#end'), BODY].join('\n'))).toStrictEqual([])
+        expect(templateIssues([HOLE, ...nested(8), ...Array(8).fill('#end'), BODY].join('\n'))).toStrictEqual([])
     })
 
     it.each([
@@ -255,12 +249,12 @@ describe('parseSearchTemplate', () => {
         ['a file of comments only', '# one\n# two', [['empty', 1]]],
         ['a body hole with no hole declared', 'start -> sheep\nat {F} vils research wheelbarrow', [['empty', 1], ['hole', 2]]],
     ])('reports %s as an empty issue', (_label, text, expected) => {
-        expect(issues(text).map((found) => [found.code, found.line])).toStrictEqual(expected)
+        expect(templateIssues(text).map((found) => [found.code, found.line])).toStrictEqual(expected)
     })
 
     it('returns every issue sorted by line and skips the paste check while any exists', () => {
         const text = [HOLE, '#if F', '#search budget 0', 'at {X} vils produce knigt from stable', '#search hole G 5..1', 'start -> sheep'].join('\n')
-        expect(issues(text).map((found) => [found.code, found.line])).toStrictEqual([
+        expect(templateIssues(text).map((found) => [found.code, found.line])).toStrictEqual([
             ['block', 2],
             ['directive', 3],
             ['hole', 4],
@@ -270,25 +264,25 @@ describe('parseSearchTemplate', () => {
 
     it('reports a paste issue on the template line of the offending text', () => {
         const text = `${HOLE}\n# knights\nstart -> sheep\nat {F} vils produce knigt from stable`
-        expect(issues(text)).toStrictEqual([{ code: 'paste', message: 'at start point: line 4: unknown unit "knigt"', line: 4 }])
+        expect(templateIssues(text)).toStrictEqual([{ code: 'paste', message: 'at start point: line 4: unknown unit "knigt"', line: 4 }])
     })
 
     it('names template lines only in a paste issue that cites an earlier step', () => {
         const text = `${HOLE}\n# eco\nstart -> sheep\nat {F} vils research wheelbarrow\nresearch wheelbarrow`
-        expect(issues(text)).toStrictEqual([{ code: 'paste', message: 'at start point: line 5: wheelbarrow is already researched by line 4', line: 5 }])
+        expect(templateIssues(text)).toStrictEqual([{ code: 'paste', message: 'at start point: line 5: wheelbarrow is already researched by line 4', line: 5 }])
     })
 
     it('reports more than 1000 written-out steps as a paste issue on line 1', () => {
         const text = `${HOLE}\n${BODY}\n#repeat 40\n#repeat 30\npause capital-town-center\n#end\n#end`
-        expect(issues(text)).toStrictEqual([{ code: 'paste', message: 'at start point: steps: 1200 steps, more than 1000', line: 1 }])
+        expect(templateIssues(text)).toStrictEqual([{ code: 'paste', message: 'at start point: steps: 1200 steps, more than 1000', line: 1 }])
     })
 
     it('reports a start point whose expansion fails as a paste issue on line 1', () => {
-        expect(issues(`${HOLE}\n${BODY}\nat {F/0} vils research wheelbarrow`)).toStrictEqual([{ code: 'paste', message: 'at start point: division by zero', line: 1 }])
+        expect(templateIssues(`${HOLE}\n${BODY}\nat {F/0} vils research wheelbarrow`)).toStrictEqual([{ code: 'paste', message: 'at start point: division by zero', line: 1 }])
     })
 
     it('reports a start point that passes the expansion work bound as a paste issue on line 1', () => {
-        expect(issues(repeatNText(repeat200(3, [SUM_20000, '#end']), 200))).toStrictEqual([
+        expect(templateIssues(repeatNText(repeat200(3, [SUM_20000, '#end']), 200))).toStrictEqual([
             { code: 'paste', message: expect.stringMatching(/^at start point: expansion work passes/), line: 1 },
         ])
     })
@@ -453,5 +447,30 @@ describe('the 1TC example template', () => {
             text = text.split(from).join(to)
         }
         expect(expanded(source, { ...start, ...moved }).text).toBe(text)
+    })
+})
+
+describe('readSearchDirectives', () => {
+    it('returns each #search line with its line, word and argument text, and every other line in order', () => {
+        const text = ['start -> sheep', '  #search hole F 6..10 = 7  ', '#if F', '#search   name   My   build ', '#end', '#search', '  at 1:00 x #search not a directive  '].join('\n')
+        expect(readSearchDirectives(text)).toEqual({
+            directives: [
+                { line: 2, word: 'hole', args: 'F 6..10 = 7' },
+                { line: 4, word: 'name', args: 'My   build' },
+                { line: 6, word: '', args: '' },
+            ],
+            rest: ['start -> sheep', '#if F', '#end', '  at 1:00 x #search not a directive  '],
+        })
+    })
+
+    it('finds a #search line after body text and returns no directives for a text without one', () => {
+        expect(readSearchDirectives('start -> sheep\n#search seed 3').directives).toEqual([{ line: 2, word: 'seed', args: '3' }])
+        const plain = 'start -> sheep\n\n#searching x\n#if F'
+        expect(readSearchDirectives(plain)).toEqual({ directives: [], rest: plain.split('\n') })
+    })
+
+    it('keeps template issue lines as the original lines for #search lines after body text and inside a block', () => {
+        const text = ['start -> sheep', '#search hole F 6..10', '#if F', '#search duration xx', '#end', 'at 1:00 {F}', '#search budget 0'].join('\n')
+        expect(templateIssues(text).map(({ code, line }) => [code, line])).toEqual([['directive', 4], ['directive', 7]])
     })
 })
