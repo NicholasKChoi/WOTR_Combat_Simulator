@@ -116,7 +116,6 @@ describe('handleSearchStart finish', () => {
 
 describe('handleSearchStart throttle', () => {
     const progressCount = (messages: SearchWorkerMessage[]) => types(messages).filter((type) => type === 'progress').length
-    // The candidate count of the run, so a row's expected posts are stated against it.
     const CANDIDATES = 6
     const gap = (first: number) => clockOf([5000, 5000 + first])
 
