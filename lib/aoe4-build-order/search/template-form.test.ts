@@ -1,11 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ENGLISH } from '../test-helpers'
-import { expandSearchTemplate, parseSearchTemplate } from './template'
+import { expandSearchTemplate } from './template'
 import type { SearchTemplate, TemplateIssue } from './template'
 import { DEFAULT_SEARCH_FORM, bodyIssueMessage, composeSearchTemplate, importSearchDirectives, locateTemplateIssue, searchFormLines } from './template-form'
 import type { SearchForm, SearchFormHole, TemplateIssueLocation } from './template-form'
-import { templateOf } from './test-helpers'
+import { templateIssues, templateOf } from './test-helpers'
 
 const SEARCH_DIR = new URL('../../../data/aoe4-build-order/search/', import.meta.url)
 const HOLE_F: SearchFormHole = { name: 'F', values: '6..10', start: '' }
@@ -17,8 +16,7 @@ const formWith = (patch: Partial<SearchForm>): SearchForm => ({ ...DEFAULT_SEARC
 
 function parseComposed(form: SearchForm, body: string) {
     const { text, formLines } = composeSearchTemplate(form, body)
-    const result = parseSearchTemplate(text, ENGLISH)
-    return { formLines, text, result, issues: result.ok ? [] : result.issues }
+    return { formLines, text, issues: templateIssues(text) }
 }
 
 // The first issue of a composed template, which must exist and carry `code`, so a row cannot pass on a template that parses.

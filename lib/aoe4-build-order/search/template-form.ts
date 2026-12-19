@@ -12,7 +12,7 @@ export interface SearchFormHole {
   start: string;
 }
 
-/** Every field is the text as typed; the parser decides validity at Run. */
+/** Every text field holds the text as typed; nothing checks it until the parser decides validity at Run. */
 export interface SearchForm {
   holes: SearchFormHole[];
   durationText: string;
