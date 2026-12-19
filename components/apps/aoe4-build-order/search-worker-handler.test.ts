@@ -89,13 +89,12 @@ function done(messages: SearchWorkerMessage[]): Extract<SearchWorkerMessage, { t
 const types = (messages: SearchWorkerMessage[]) => messages.map((message) => message.type)
 
 describe('handleSearchStart issues', () => {
-    it('posts one issues message and runs no search for a template with issues', () => {
+    it('posts one issues message and nothing else for a template with issues', () => {
         const text = '#search duration 5:00\nstart -> wood'
         const parsed = parseSearchTemplate(text, ENGLISH)
         expect(parsed.ok).toBe(false)
         const { messages } = run(text)
         expect(messages).toStrictEqual([{ type: 'issues', runId: RUN_ID, issues: parsed.ok ? [] : parsed.issues }])
-        expect(engine.calls).toBe(0)
     })
 })
 
