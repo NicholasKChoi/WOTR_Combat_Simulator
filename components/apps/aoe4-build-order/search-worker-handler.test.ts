@@ -107,7 +107,6 @@ describe('handleSearchStart finish', () => {
         const finish = done(messages)
         const last = messages.at(-2)
         expect(finish.stoppedBy).toBe(stoppedBy)
-        expect(last?.type).toBe('progress')
         expect(last?.type === 'progress' ? last.progress : null).toBe(finish.progress)
         expect(finish.progress.evaluated).toBe(stoppedBy === 'budget' ? budget : 30)
         expect(finish.progress.budget).toBe(budget)
