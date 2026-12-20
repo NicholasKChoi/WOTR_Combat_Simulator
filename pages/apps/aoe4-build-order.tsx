@@ -38,7 +38,10 @@ import {
 import { type InitialBuildQuery, initialBuildQuery, nextBuildQuery } from '../../components/apps/aoe4-build-order/build-query'
 import { MY_BUILDS_STORAGE_KEY, myBuildsAvailable, readMyBuilds } from '../../components/apps/aoe4-build-order/my-builds-storage'
 import { MY_SETS_STORAGE_KEY, type MySetEntry, readMySets, upsertMySet } from '../../components/apps/aoe4-build-order/my-sets-storage'
-import { loadNamedBuild } from '../../components/apps/aoe4-build-order/named-build-client'
+import { createNamedBuild, loadNamedBuild } from '../../components/apps/aoe4-build-order/named-build-client'
+import { remember as rememberMyBuild } from '../../components/apps/aoe4-build-order/save-build'
+import { SearchPanel } from '../../components/apps/aoe4-build-order/search-panel'
+import { NOT_ADDED_MESSAGE, NOT_SAVED_MESSAGE, addToSetFailureMessage, addToSetPlan, bestBuildName } from '../../components/apps/aoe4-build-order/search-add-to-set'
 import { createBuildSet, loadBuildSet, updateBuildSet } from '../../components/apps/aoe4-build-order/build-set-client'
 import {
     chartRunList,
@@ -74,6 +77,7 @@ import { listBuilds } from '../../lib/aoe4-build-order/builds'
 import { loadGameData } from '../../lib/aoe4-build-order/data'
 import { formatBuildOrderText, parseBuildOrderText } from '../../lib/aoe4-build-order/parse-text'
 import { type BuildOrderCatalog, buildOrderCatalog } from '../../lib/aoe4-build-order/schema'
+import { textToBuildOrder } from '../../lib/aoe4-build-order/text-to-build'
 import type { SimulateResponse } from '../../lib/aoe4-build-order/api'
 import type { CreateNamedBuildResponse, UpdateNamedBuildResponse } from '../../lib/aoe4-build-order/named-builds'
 
@@ -196,13 +200,19 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const [setSaving, setSetSaving] = useState(false)
     const [setMessage, setSetMessage] = useState<string | null>(null)
     const [unstoredSetKey, setUnstoredSetKey] = useState<string | null>(null)
+    const [setPrefill, setSetPrefill] = useState<{ name: string; picks: readonly string[] } | null>(null)
+    const [setFormGeneration, setSetFormGeneration] = useState(0)
+    const [searchOpened, setSearchOpened] = useState(false)
+    const [searchRunning, setSearchRunning] = useState(false)
+    const [adding, setAdding] = useState(false)
+    const [addMessage, setAddMessage] = useState<string | null>(null)
     const setSaveAbort = useRef<AbortController | null>(null)
     const openSetRef = useRef(openSet)
     const runBarRef = useRef<HTMLFormElement>(null)
     useRunBarHeight(runBarRef)
     const chooseAbort = useRef<AbortController | null>(null)
     const initialLoadInFlight = initialQuery !== null && initialQuery.kind !== 'none' && !loadEnded
-    const busy = initialLoadInFlight || choosing || setSaving
+    const busy = initialLoadInFlight || choosing || setSaving || adding
     const autoRun = useAutoRun({ text, duration, selected, catalog, hold: initialQuery === null || initialLoadInFlight })
     const { status, conversion, result, shown, settled } = autoRun
     const settledRef = useRef(settled)
@@ -280,6 +290,10 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     useEffect(() => {
         setSetForm(null)
     }, [selected, openSetKey])
+
+    useEffect(() => {
+        if (setForm === null) setSetPrefill(null)
+    }, [setForm])
 
     useEffect(() => {
         if (openSetKey === null) setSetMessage(null)
@@ -530,9 +544,72 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         document.querySelector<HTMLElement>(`[data-testid="${opener}"]`)?.focus()
     }
 
+    function applySearch(nextText: string, durationSeconds: number) {
+        if (busy) return
+        const nextDuration = String(durationSeconds)
+        editText(nextText)
+        setDuration(nextDuration)
+        setView('text')
+        autoRun.flush({ text: nextText, duration: nextDuration, selected })
+    }
+
+    async function addSearchBest(bestText: string, durationSeconds: number, formName: string) {
+        if (busy) return
+        const savedId = selectedEntry?.kind === 'mine' || selectedEntry?.kind === 'shared' ? selectedEntry.id : null
+        const target = openSet !== null && openSetId !== null && setSecret !== null ? { key: openSet.key, id: openSetId, name: openSetEntry?.name ?? '', secret: setSecret, revision: openSet.revision } : null
+        const plan = (newId: string) => addToSetPlan({ openSet: openSet === null ? null : { ids: openSet.ids, owned: setSecret !== null }, selectedId: savedId, newId })
+        if (plan('').kind === 'append' && discardDeclined()) return
+        setAddMessage(null)
+        const converted = textToBuildOrder(bestText, catalog)
+        if (!converted.ok) {
+            setAddMessage(NOT_SAVED_MESSAGE)
+            return
+        }
+        const name = bestBuildName(formName, selectedEntry === undefined ? 'Custom build' : entryLabel(selectedEntry, false))
+        setAdding(true)
+        try {
+            const sent = await createNamedBuild({ buildOrder: { ...converted.order, name }, durationSeconds })
+            if (!sent.ok) {
+                setAddMessage(addToSetFailureMessage(sent))
+                return
+            }
+            const { response } = sent
+            rememberMyBuild({ id: response.id, name, editSecret: response.editSecret, revision: 1, updatedAt: response.updatedAt })
+            setSecrets((known) => ({ ...known, [response.id]: response.editSecret }))
+            const entry = savedMineEntry(response.id, name, { text: bestText, duration: String(durationSeconds) }, 1, catalog.dataPatch)
+            setEntries((list) => withCreatedEntry(list, entry, selectedRef.current))
+            const next = plan(response.id)
+            if (next.kind === 'new-set') {
+                setSetPrefill({ name: '', picks: next.picks })
+                setSetFormGeneration((generation) => generation + 1)
+                setSetMessage(null)
+                setSetForm('new')
+                return
+            }
+            if (target !== null) await appendToSet(target, next.members, response.id)
+        } finally {
+            setAdding(false)
+        }
+    }
+
+    async function appendToSet(target: { key: string; id: string; name: string; secret: string; revision: number }, members: string[], newId: string) {
+        const sent = await sendSetWrite((signal) => updateBuildSet(target.id, { name: target.name, members }, target.secret, target.revision, signal))
+        if (sent === null) return
+        if (!sent.ok) {
+            setAddMessage(NOT_ADDED_MESSAGE)
+            return
+        }
+        const { updated } = sent
+        rememberSet({ id: target.id, name: target.name, editSecret: target.secret, revision: updated.revision, updatedAt: updated.updatedAt })
+        setOpenSet((current) => (current?.key === target.key ? { ...current, revision: updated.revision, dataPatch: catalog.dataPatch } : current))
+        setSetForm(null)
+        startOpenSet(target.id, { preferred: newId })
+    }
+
     const editingCurrent = setForm === 'edit' && openSet !== null && openSetEntry !== undefined
     const sets: SetControls = {
         open: setForm,
+        generation: setFormGeneration,
         canEdit: setSecret !== null,
         message: setMessage,
         unstored: openSet !== null && openSet.key === unstoredSetKey,
@@ -540,8 +617,9 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
             entries,
             editingCurrent ? openSet.ids.map((id, i) => ({ id, name: setMembers !== null && 'entry' in setMembers[i] ? setMembers[i].entry.name : null })) : [],
         ),
-        prefill: editingCurrent ? { name: openSetEntry.name, picks: openSet.ids } : { name: '', picks: [] },
+        prefill: editingCurrent ? { name: openSetEntry.name, picks: openSet.ids } : setForm === 'new' && setPrefill !== null ? setPrefill : { name: '', picks: [] },
         onOpen: (kind) => {
+            setSetPrefill(null)
             setSetMessage(null)
             setSetForm(kind)
         },
@@ -589,7 +667,11 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                     hasResult={result !== null}
                     onSubmit={() => autoRun.flush()}
                     view={view}
-                    onViewChange={setView}
+                    onViewChange={(next) => {
+                        if (next === 'search') setSearchOpened(true)
+                        setView(next)
+                    }}
+                    searchRunning={searchRunning}
                 />
                 {loadError !== null ? (
                     <div data-testid="saved-build-error" role="alert" className="alert alert-warning">
@@ -615,7 +697,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                                     disabled={busy}
                                     labelledBy="build-order-heading"
                                 />
-                            ) : parsed.ok === true ? (
+                            ) : view === 'search' ? null : parsed.ok === true ? (
                                 <StepTable
                                     order={parsed.order}
                                     catalog={catalog}
@@ -632,6 +714,19 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                                     {parsed.issues[0].message}
                                 </div>
                             )}
+                            {searchOpened ? (
+                                <div data-testid="search-view" hidden={view !== 'search'}>
+                                    <SearchPanel
+                                        text={text}
+                                        durationSeconds={autoRun.durationError === null ? Number(duration) : null}
+                                        createWorker={() => new Worker(new URL('../../components/apps/aoe4-build-order/search.worker.ts', import.meta.url))}
+                                        onApply={applySearch}
+                                        onAddToSet={(bestText, durationSeconds, name) => void addSearchBest(bestText, durationSeconds, name)}
+                                        addToSet={{ adding, message: addMessage }}
+                                        onRunningChange={setSearchRunning}
+                                    />
+                                </div>
+                            ) : null}
                             <IssueList issues={rejected ? autoRun.serverIssues : clientIssues} omittedIssues={rejected ? autoRun.omittedIssues : 0} />
                             {autoRun.errorMessage !== null ? (
                                 <div data-testid="simulation-error" role="alert" className="alert alert-danger mt-2">

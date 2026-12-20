@@ -1,0 +1,652 @@
+import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test'
+import { listBuilds } from '../lib/aoe4-build-order/builds'
+import { formatBuildOrderText } from '../lib/aoe4-build-order/parse-text'
+import { MY_BUILDS_STORAGE_KEY } from '../components/apps/aoe4-build-order/my-builds-storage'
+import { MY_SETS_STORAGE_KEY } from '../components/apps/aoe4-build-order/my-sets-storage'
+import {
+  AOE4_PAGE,
+  BUILD_SETS_PATH,
+  FIXTURE_SET_NAME,
+  MIN_SUPPORTED_VIEWPORT,
+  NAMED_BUILDS_PATH,
+  SPLIT_VIEWPORT,
+  WIDE_VIEWPORT,
+  activeMemberPosition,
+  bodyDuration,
+  buildOrderFrom,
+  buildSetUrl,
+  createNamedFixture,
+  createSetAs,
+  expectNoRun,
+  gatedTest,
+  holdRequests,
+  isNamedPost,
+  memberLabels,
+  memberPicker,
+  openBuildSetLink,
+  openPage,
+  reply,
+  setMemberBody,
+  showView,
+  waitForRun,
+  type Created,
+} from './helpers'
+
+const test = gatedTest('aoe4-page-search')
+test.describe.configure({ timeout: 180_000 })
+
+const DEFAULT = listBuilds()[0]
+const DEFAULT_TEXT = formatBuildOrderText(DEFAULT)
+// Two plain markers on the default build, so a row's text is this body with each marker replaced by the row's value.
+const markedBody = ([v, w]: readonly string[]) => DEFAULT_TEXT.replace('at 9 vils build abbey', `at {${v}} vils build abbey`).replace('build mill with 3 from', `build mill with {${w}} from`)
+const HOLE_NAMES = ['V', 'W']
+const HOLE_VALUES = ['6..25', '1..5']
+const TEMPLATE_BODY = markedBody(HOLE_NAMES)
+// Past the default score times and float window, and not the page's default duration.
+const TEMPLATE_DURATION = { text: '25:00', seconds: 1500 }
+// About 50 ms a candidate, so a run of this budget is still in flight across several page actions.
+const LONG_BUDGET = '100'
+const NOT_SAVED = 'The best build could not be saved.'
+const NOT_ADDED = 'The best build was saved to My builds but not added to the set.'
+const MEMBERS = [setMemberBody('Alpha build', 300, 2), setMemberBody('Bravo build', 360, 3), setMemberBody('Charlie build', 420, 4)]
+
+const byId = (page: Page, id: string) => page.getByTestId(id)
+const select = (page: Page) => byId(page, 'build-order-select')
+const checkedOption = (page: Page) => select(page).locator('option:checked')
+const groupOptions = (page: Page, group: string) => select(page).locator(`optgroup[label="${group}"] option`)
+const textarea = (page: Page) => byId(page, 'build-order-text')
+const addToSet = (page: Page) => byId(page, 'search-add-to-set')
+const addMessage = (page: Page) => byId(page, 'search-add-message')
+const setSlot = (page: Page, slot: number) => byId(page, `set-member-${slot}`)
+
+const isSetPut = (r: Request) => new URL(r.url()).pathname.startsWith(`${BUILD_SETS_PATH}/`) && r.method() === 'PUT'
+const isNamedGet = (r: Request) => new URL(r.url()).pathname.startsWith(`${NAMED_BUILDS_PATH}/`) && r.method() === 'GET'
+
+function seen(page: Page, matches: (r: Request) => boolean): Request[] {
+  const found: Request[] = []
+  page.on('request', (r) => {
+    if (matches(r)) found.push(r)
+  })
+  return found
+}
+
+// Every dedicated worker the page creates, with whether its close event has fired.
+function trackWorkers(page: Page): { closed: boolean }[] {
+  const workers: { closed: boolean }[] = []
+  page.on('worker', (worker) => {
+    const tracked = { closed: false }
+    workers.push(tracked)
+    worker.on('close', () => {
+      tracked.closed = true
+    })
+  })
+  return workers
+}
+
+// Records every dialog's type and message and answers it.
+function answerDialogs(page: Page, accept: boolean): string[] {
+  const messages: string[] = []
+  page.on('dialog', async (dialog) => {
+    messages.push(`${dialog.type()}: ${dialog.message()}`)
+    await (accept ? dialog.accept() : dialog.dismiss())
+  })
+  return messages
+}
+
+// A My builds or My sets entry as a save in this browser leaves it.
+const storedEntry = ({ id, editSecret }: { id: string; editSecret: string }, name: string) => ({ id, name, editSecret, revision: 1, updatedAt: '2026-12-01T00:00:00.000Z' })
+
+// Runs on every navigation, so a reload restores these entries.
+const seedMyBuilds = (page: Page, builds: { saved: Created; name: string }[]) =>
+  page.addInitScript(([key, raw]) => window.localStorage.setItem(key, raw), [MY_BUILDS_STORAGE_KEY, JSON.stringify({ version: 1, builds: builds.map(({ saved, name }) => storedEntry(saved, name)) })])
+
+const seedMySet = (page: Page, set: Created) =>
+  page.addInitScript(([key, raw]) => window.localStorage.setItem(key, raw), [MY_SETS_STORAGE_KEY, JSON.stringify({ version: 1, sets: [storedEntry(set, FIXTURE_SET_NAME)] })])
+
+const storedEntries = (page: Page, key: string) => page.evaluate((storageKey) => JSON.parse(window.localStorage.getItem(storageKey) ?? 'null'), key)
+
+async function openSearch(page: Page) {
+  await showView(page, 'search')
+  await expect(byId(page, 'search-panel')).toBeVisible()
+}
+
+async function fillTemplate(page: Page, budget = '20', names = HOLE_NAMES) {
+  for (const [i, name] of names.entries()) {
+    await byId(page, 'search-add-hole').click()
+    await byId(page, 'search-hole-name').nth(i).fill(name)
+    await byId(page, 'search-hole-values').nth(i).fill(HOLE_VALUES[i])
+  }
+  await byId(page, 'search-duration').locator('input').fill(TEMPLATE_DURATION.text)
+  await byId(page, 'search-budget').fill(budget)
+  await byId(page, 'search-body').fill(markedBody(names))
+}
+
+const readRun = (page: Page) =>
+  page.evaluate(() => ({
+    stop: document.querySelector('[data-testid="search-stop"]') !== null,
+    reason: document.querySelector('[data-testid="search-stop-reason"]')?.textContent ?? null,
+    summary: document.querySelector('[data-testid="search-summary"]')?.textContent ?? '',
+    rows: document.querySelectorAll('[data-testid="search-row"]').length,
+  }))
+
+// Clicks Run and waits for the run to end with a stop reason and at least one row.
+async function runToEnd(page: Page) {
+  await byId(page, 'search-run').click()
+  await expect.poll(async () => {
+    const run = await readRun(page)
+    return !run.stop && run.reason !== null && run.rows > 0
+  }, { timeout: 90_000 }).toBe(true)
+}
+
+async function finishedSearch(page: Page) {
+  await openSearch(page)
+  await fillTemplate(page)
+  await runToEnd(page)
+}
+
+const evaluatedOf = (summary: string) => Number(/Evaluated (\d+)/.exec(summary)?.[1] ?? NaN)
+
+// Clicks Run and waits until the run is in flight with at least one row shown.
+async function runUntilRow(page: Page) {
+  await byId(page, 'search-run').click()
+  await expect.poll(async () => {
+    const run = await readRun(page)
+    return run.stop && run.rows > 0
+  }, { timeout: 60_000 }).toBe(true)
+}
+
+// The hole values of the first row, by hole name, read from the table.
+const FIRST_ROW_SCRIPT = (table: Element) => {
+  const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent ?? '')
+  const row = table.querySelector('tbody tr')!
+  return { V: row.children[headers.indexOf('V')].textContent ?? '', W: row.children[headers.indexOf('W')].textContent ?? '' }
+}
+
+const firstRowValues = (page: Page) => byId(page, 'search-table').evaluate(FIRST_ROW_SCRIPT)
+
+const expandedBody = (values: { V: string; W: string }) => TEMPLATE_BODY.replace('{V}', values.V).replace('{W}', values.W)
+
+async function namedPostResponse(page: Page, action: () => Promise<unknown>): Promise<{ request: Request; created: Created }> {
+  const responded = page.waitForResponse((r) => isNamedPost(r.request()))
+  await action()
+  const response = await responded
+  expect(response.status(), await response.text()).toBe(201)
+  return { request: response.request(), created: (await response.json()) as Created }
+}
+
+// Opens a set of `count` members; an owned set and its members are seeded into My sets and My builds.
+async function openSet(page: Page, request: APIRequestContext, client: string, count = 2, owned = true) {
+  const builds: Created[] = []
+  for (const body of MEMBERS.slice(0, count)) builds.push(await createNamedFixture(request, body, client))
+  const set = await createSetAs(request, builds.map((build) => build.id), client)
+  if (owned) {
+    await seedMyBuilds(page, builds.map((saved, i) => ({ saved, name: MEMBERS[i].buildOrder.name })))
+    await seedMySet(page, set)
+  }
+  await openBuildSetLink(page, set.id)
+  await expect(byId(page, 'edit-set')).toHaveCount(owned ? 1 : 0)
+  return { builds, set }
+}
+
+async function setMembers(request: APIRequestContext, id: string): Promise<{ name: string; members: string[] }> {
+  return (await request.get(buildSetUrl(id))).json()
+}
+
+test.describe('the Search view', () => {
+  test('Search is the third toggle button; it shows the panel alone, and Text and Table hide it without unmounting it', async ({ page }) => {
+    const workers = trackWorkers(page)
+    await openPage(page)
+    await expect(page.getByRole('group', { name: 'Editor view' }).getByRole('button')).toHaveText(['Text', 'Table', 'Search'])
+    await expect(byId(page, 'editor-view-search')).toHaveAttribute('aria-pressed', 'false')
+    await expect(byId(page, 'search-panel')).toHaveCount(0)
+
+    await openSearch(page)
+    await expect(byId(page, 'editor-view-search')).toHaveAttribute('aria-pressed', 'true')
+    await expect(textarea(page)).toHaveCount(0)
+    await expect(byId(page, 'step-table')).toHaveCount(0)
+    await expect(byId(page, 'search-body')).toHaveValue(DEFAULT_TEXT)
+    await page.waitForTimeout(500)
+    expect(workers).toHaveLength(0)
+
+    await fillTemplate(page)
+    await runToEnd(page)
+    expect(workers).toHaveLength(1)
+    const kept = () =>
+      page.evaluate(() => ({
+        hole: document.querySelectorAll<HTMLInputElement>('[data-testid="search-hole-name"]')[1]?.value,
+        body: document.querySelector<HTMLTextAreaElement>('[data-testid="search-body"]')?.value,
+        rows: [...document.querySelectorAll('[data-testid="search-row"]')].map((row) => row.textContent),
+      }))
+    const before = await kept()
+
+    await showView(page, 'text')
+    await expect(byId(page, 'search-panel')).toBeHidden()
+    await expect(byId(page, 'search-panel')).toHaveCount(1)
+    await expect(textarea(page)).toHaveValue(DEFAULT_TEXT)
+    await showView(page, 'table')
+    await expect(byId(page, 'search-panel')).toBeHidden()
+    await expect(byId(page, 'step-table')).toBeVisible()
+
+    await showView(page, 'search')
+    expect(await kept()).toEqual({ ...before, hole: 'W', body: TEMPLATE_BODY })
+  })
+
+  test('a budget-20 search runs in one worker: an in-flight count between 0 and 20, never decreasing, rows best first, and the worker closes', async ({ page }) => {
+    const workers = trackWorkers(page)
+    await openPage(page)
+    await openSearch(page)
+    await fillTemplate(page)
+    await page.evaluate(() => {
+      const w = window as unknown as { counts: number[] }
+      w.counts = []
+      setInterval(() => {
+        const summary = document.querySelector('[data-testid="search-summary"]')?.textContent
+        if (summary) w.counts.push(Number(/Evaluated (\d+)/.exec(summary)?.[1]))
+      }, 10)
+    })
+
+    await byId(page, 'search-run').click()
+    await expect.poll(async () => {
+      const run = await readRun(page)
+      const n = evaluatedOf(run.summary)
+      return run.stop ? (n > 0 && n < 20 ? 'in flight' : 'waiting') : `ended at ${n}`
+    }, { timeout: 60_000, intervals: [20] }).toBe('in flight')
+
+    await expect(byId(page, 'search-stop-reason')).toHaveText('Stopped: the budget was used up.', { timeout: 60_000 })
+    const counts = await page.evaluate(() => (window as unknown as { counts: number[] }).counts)
+    expect(counts.every((n, i) => i === 0 || n >= counts[i - 1])).toBe(true)
+    await expect(byId(page, 'search-summary')).toHaveText('Evaluated 20 of 20')
+    const scores = await byId(page, 'search-table').evaluate((table) => {
+      const column = [...table.querySelectorAll('thead th')].findIndex((th) => th.textContent === 'Score')
+      return [...table.querySelectorAll('tbody tr')].map((tr) => Number(tr.children[column].textContent))
+    })
+    expect(scores.length).toBeGreaterThan(1)
+    expect(scores.every((score, i) => i === 0 || score <= scores[i - 1])).toBe(true)
+    expect(workers).toHaveLength(1)
+    await expect.poll(() => workers[0].closed).toBe(true)
+  })
+
+  test('the page stays responsive during a run: the duration field takes typed input while Stop is shown', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    await fillTemplate(page, LONG_BUDGET)
+    await byId(page, 'search-run').click()
+    await byId(page, 'duration-seconds').fill('777')
+    expect(
+      await page.evaluate(() => ({
+        value: document.querySelector<HTMLInputElement>('[data-testid="duration-seconds"]')!.value,
+        stop: document.querySelector('[data-testid="search-stop"]') !== null,
+      })),
+    ).toEqual({ value: '777', stop: true })
+    await byId(page, 'search-stop').click()
+  })
+
+  test('Stop keeps the table and the count, closes the worker and reads stopped', async ({ page }) => {
+    const workers = trackWorkers(page)
+    await openPage(page)
+    await openSearch(page)
+    await fillTemplate(page, LONG_BUDGET)
+    await runUntilRow(page)
+
+    const summaryAtStop = await page.evaluate(() => { const summary = document.querySelector('[data-testid="search-summary"]')!.textContent ?? ''; document.querySelector<HTMLButtonElement>('[data-testid="search-stop"]')!.click(); return summary })
+    await expect(byId(page, 'search-run')).toBeVisible()
+    const stopped = await readRun(page)
+    expect({ rows: stopped.rows > 0, kept: evaluatedOf(stopped.summary) >= evaluatedOf(summaryAtStop) }).toEqual({ rows: true, kept: true })
+    await expect(byId(page, 'search-stop-reason')).toHaveText('Stopped before the budget was used up.')
+    await page.waitForTimeout(1000)
+    expect(await readRun(page)).toEqual(stopped)
+    await expect.poll(() => workers[0]?.closed).toBe(true)
+  })
+
+  test('a run survives leaving the view and choosing another build: it keeps its rows and keeps running', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    await fillTemplate(page, '90')
+    await runUntilRow(page)
+
+    await showView(page, 'text')
+    await expect(byId(page, 'editor-view-search')).toHaveText('Search (running)')
+    // Reads the rows, chooses the build and reads them again in one task, so no progress message lands in between.
+    const around = await page.evaluate(async (key) => {
+      const rows = () => [...document.querySelectorAll('[data-testid="search-row"]')].map((row) => row.textContent)
+      const before = rows()
+      const choose = document.querySelector<HTMLSelectElement>('[data-testid="build-order-select"]')!
+      choose.value = key
+      choose.dispatchEvent(new Event('change', { bubbles: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+      return { before, after: rows(), chosen: choose.value }
+    }, `template:${listBuilds()[1].name}`)
+    expect(around.after).toEqual(around.before)
+    await expect(checkedOption(page)).toHaveText(listBuilds()[1].name)
+    await expect(byId(page, 'editor-view-search')).toHaveText('Search (running)')
+    await expect(byId(page, 'editor-view-search')).toHaveText('Search', { timeout: 60_000 })
+  })
+
+  test('a template with no holes lists the issue at the holes field and returns to Run; the worker answered it', async ({ page }) => {
+    const workers = trackWorkers(page)
+    await openPage(page)
+    await openSearch(page)
+    await byId(page, 'search-run').click()
+    await expect(byId(page, 'search-issue')).toHaveText(["Holes: no holes declared; add a '#search hole' line"])
+    await expect(byId(page, 'search-holes')).toHaveAttribute('aria-invalid', 'true')
+    await expect(byId(page, 'search-run')).toBeVisible()
+    expect(workers).toHaveLength(1)
+    await expect.poll(() => workers[0].closed).toBe(true)
+  })
+
+  test('Enter in a form field neither runs the search nor sends a simulate request', async ({ page }) => {
+    const workers = trackWorkers(page)
+    await openPage(page)
+    await openSearch(page)
+    await fillTemplate(page)
+    await expectNoRun(page, async () => {
+      await byId(page, 'search-budget').press('Enter')
+    })
+    await expectNoRun(page, () => byId(page, 'search-hole-name').first().press('Enter'))
+    expect(workers).toHaveLength(0)
+  })
+})
+
+test.describe('Apply', () => {
+  test('puts the best row and the template duration in the editor, switches to Text, marks the build edited and sends that text and duration to the simulate route', async ({ page }) => {
+    await openPage(page)
+    await finishedSearch(page)
+    const expected = expandedBody(await firstRowValues(page))
+
+    const response = await waitForRun(page, () => byId(page, 'search-apply').click())
+    await expect(byId(page, 'editor-view-text')).toHaveAttribute('aria-pressed', 'true')
+    await expect(byId(page, 'search-panel')).toBeHidden()
+    await expect(textarea(page)).toHaveValue(expected)
+    await expect(byId(page, 'duration-seconds')).toHaveValue(String(TEMPLATE_DURATION.seconds))
+    await expect(checkedOption(page)).toHaveText(`${DEFAULT.name} (edited)`)
+    expect(bodyDuration(response.request())).toBe(TEMPLATE_DURATION.seconds)
+    expect(response.request().postDataJSON().buildOrder).toEqual(buildOrderFrom(expected))
+  })
+
+  test('while a run is in flight applies the row shown at the click, and the run goes on', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    await fillTemplate(page, LONG_BUDGET)
+    await runUntilRow(page)
+    const shown = await page.evaluate((script) => {
+      const table = document.querySelector('[data-testid="search-table"]')!
+      const values = new Function('table', `return (${script})(table)`)(table) as { V: string; W: string }
+      document.querySelector<HTMLButtonElement>('[data-testid="search-apply"]')!.click()
+      return values
+    }, FIRST_ROW_SCRIPT.toString())
+    await expect(textarea(page)).toHaveValue(expandedBody(shown))
+    await expect(byId(page, 'editor-view-search')).toHaveText('Search (running)')
+  })
+})
+
+test.describe('Apply and Add to set while the page is busy', () => {
+  test('do nothing while a build load is held, and act once it ends', async ({ page, request, client }) => {
+    const mine = await createNamedFixture(request, MEMBERS[0], client)
+    await seedMyBuilds(page, [{ saved: mine, name: 'Alpha build' }])
+    await openPage(page)
+    await finishedSearch(page)
+    const posts = seen(page, isNamedPost)
+
+    const release = await holdRequests(page, `${NAMED_BUILDS_PATH}/*`, 'GET', isNamedGet)
+    const loading = page.waitForRequest(isNamedGet)
+    await select(page).selectOption(`named:${mine.id}`)
+    await loading
+    await expect(select(page)).toBeDisabled()
+    await addToSet(page).click()
+    await byId(page, 'search-apply').click()
+    await page.waitForTimeout(500)
+    await expect(byId(page, 'editor-view-search')).toHaveAttribute('aria-pressed', 'true')
+    await expect(byId(page, 'duration-seconds')).toHaveValue('1200')
+    await expect(select(page)).toHaveAttribute('data-edited', 'false')
+    await expect(addMessage(page)).toHaveCount(0)
+    await expect(addToSet(page)).toHaveText('Add to set')
+    expect(posts).toHaveLength(0)
+
+    release()
+    await expect(select(page)).toBeEnabled()
+    const best = await firstRowValues(page)
+    await byId(page, 'search-apply').click()
+    await expect(textarea(page)).toHaveValue(expandedBody(best))
+    await expect(byId(page, 'duration-seconds')).toHaveValue(String(TEMPLATE_DURATION.seconds))
+    await showView(page, 'search')
+    await namedPostResponse(page, () => addToSet(page).click())
+  })
+})
+
+test.describe('Add to set', () => {
+  test('with an owned open set with room appends the new build, keeps the set name and makes it the active member; a second click while adding sends nothing', async ({ page, request, client }) => {
+    const { builds, set } = await openSet(page, request, client)
+    await finishedSearch(page)
+    const posts = seen(page, isNamedPost)
+
+    const release = await holdRequests(page, NAMED_BUILDS_PATH, 'POST')
+    const posted = page.waitForRequest(isNamedPost)
+    await addToSet(page).click()
+    await posted
+    await expect(addToSet(page)).toHaveText('Adding…')
+    await addToSet(page).evaluate((button: HTMLButtonElement) => button.click())
+    await page.waitForTimeout(300)
+    expect(posts).toHaveLength(1)
+    await expect(addToSet(page)).toBeDisabled()
+    await expect(select(page)).toBeDisabled()
+
+    const put = page.waitForResponse((r) => isSetPut(r.request()))
+    const { request: sent, created } = await namedPostResponse(page, async () => release())
+    expect((await put).status()).toBe(200)
+    expect(sent.postDataJSON().buildOrder.name).toBe('Alpha build search best')
+    expect(sent.postDataJSON().durationSeconds).toBe(TEMPLATE_DURATION.seconds)
+
+    const record = await setMembers(request, set.id)
+    expect(record.members).toEqual([builds[0].id, builds[1].id, created.id])
+    expect(record.name).toBe(FIXTURE_SET_NAME)
+    await expect.poll(() => activeMemberPosition(page)).toBe(3)
+    await expect(groupOptions(page, 'My builds')).toContainText(['Alpha build search best'])
+    await expect(addToSet(page)).toHaveText('Add to set')
+  })
+
+  test('with the editor edited on the append path asks the discard confirm; cancel sends nothing, accept continues', async ({ page, request, client }) => {
+    await openSet(page, request, client)
+    await waitForRun(page, () => textarea(page).fill(`${DEFAULT_TEXT}\nproduce villager from capital-town-center`))
+    await finishedSearch(page)
+    const posts = seen(page, isNamedPost)
+
+    const cancelled: string[] = []
+    page.once('dialog', async (dialog) => {
+      cancelled.push(`${dialog.type()}: ${dialog.message()}`)
+      await dialog.dismiss()
+    })
+    await addToSet(page).click()
+    await expect.poll(() => cancelled).toEqual(['confirm: Discard your edits to "Alpha build"?'])
+    await page.waitForTimeout(500)
+    expect(posts).toHaveLength(0)
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await namedPostResponse(page, () => addToSet(page).click())
+    await expect.poll(() => activeMemberPosition(page)).toBe(3)
+  })
+
+  test('with no open set and the editor edited asks nothing', async ({ page }) => {
+    await openPage(page)
+    await waitForRun(page, () => textarea(page).fill(`${DEFAULT_TEXT}\nproduce villager from capital-town-center`))
+    await finishedSearch(page)
+    const dialogs = answerDialogs(page, true)
+    await namedPostResponse(page, () => addToSet(page).click())
+    await expect(byId(page, 'set-form')).toBeVisible()
+    expect(dialogs).toEqual([])
+  })
+
+  test.describe('the New set path', () => {
+    test('with a template selected opens New set with the new build alone, listed in My builds; cancel then New set starts empty', async ({ page }) => {
+      await openPage(page)
+      await finishedSearch(page)
+      const { request: sent, created } = await namedPostResponse(page, () => addToSet(page).click())
+      expect(sent.postDataJSON().buildOrder.name).toBe(`${DEFAULT.name} search best`)
+      await expect(byId(page, 'set-form')).toBeVisible()
+      await expect(groupOptions(page, 'My builds')).toHaveText([`${DEFAULT.name} search best`])
+      await expect(setSlot(page, 1)).toHaveValue(created.id)
+      await expect(setSlot(page, 2)).toHaveValue('')
+
+      await byId(page, 'set-cancel').click()
+      await expect(byId(page, 'set-form')).toHaveCount(0)
+      await byId(page, 'new-set').click()
+      await expect(setSlot(page, 1)).toHaveValue('')
+    })
+
+    test('with a saved build opened from its link picks that build, then the new build', async ({ page, request, client }) => {
+      const shared = await createNamedFixture(request, MEMBERS[0], client)
+      await page.goto(`${AOE4_PAGE}?n=${shared.id}`)
+      await expect(byId(page, 'auto-run-status')).toHaveAttribute('data-status', 'current')
+      await finishedSearch(page)
+      const { created } = await namedPostResponse(page, () => addToSet(page).click())
+      await expect(setSlot(page, 1)).toHaveValue(shared.id)
+      await expect(setSlot(page, 2)).toHaveValue(created.id)
+    })
+
+    for (const { label, count, owned } of [
+      { label: 'an owned set of three members', count: 3, owned: true },
+      { label: 'a set this browser does not own', count: 2, owned: false },
+    ]) {
+      test(`with ${label} sends no set write and opens New set with the active member and the new build`, async ({ page, request, client }) => {
+        const { builds } = await openSet(page, request, client, count, owned)
+        await finishedSearch(page)
+        const puts = seen(page, isSetPut)
+        const { created } = await namedPostResponse(page, () => addToSet(page).click())
+        await page.waitForTimeout(500)
+        expect(puts).toHaveLength(0)
+        await expect(setSlot(page, 1)).toHaveValue(builds[0].id)
+        await expect(setSlot(page, 2)).toHaveValue(created.id)
+      })
+    }
+
+    test('replaces a New set form already open, and each Add to set prefills a fresh form with focus on its name', async ({ page, request, client }) => {
+      const mine = await createNamedFixture(request, MEMBERS[0], client)
+      await seedMyBuilds(page, [{ saved: mine, name: 'Alpha build' }])
+      await openPage(page)
+      await finishedSearch(page)
+      await byId(page, 'new-set').click()
+      await byId(page, 'set-name').fill('Typed set')
+      await setSlot(page, 1).selectOption(mine.id)
+
+      const first = await namedPostResponse(page, () => addToSet(page).click())
+      await expect(byId(page, 'set-name')).toHaveValue('')
+      await expect(setSlot(page, 1)).toHaveValue(first.created.id)
+      await expect(byId(page, 'set-name')).toBeFocused()
+
+      const second = await namedPostResponse(page, () => addToSet(page).click())
+      await expect(setSlot(page, 1)).toHaveValue(second.created.id)
+    })
+  })
+
+  test.describe('state that outlives the click', () => {
+    test('after the New set path and a reload the new build is in My builds and renames with its stored edit key', async ({ page }) => {
+      await openPage(page)
+      await finishedSearch(page)
+      const { created } = await namedPostResponse(page, () => addToSet(page).click())
+      await page.reload()
+      await expect(groupOptions(page, 'My builds')).toHaveText([`${DEFAULT.name} search best`])
+
+      await waitForRun(page, () => select(page).selectOption(`named:${created.id}`))
+      await byId(page, 'rename-build').click()
+      await byId(page, 'rename-name').fill('Renamed best')
+      const renamed = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().endsWith(`${NAMED_BUILDS_PATH}/${created.id}`))
+      await byId(page, 'rename-submit').click()
+      const response = await renamed
+      expect({ authorization: response.request().headers().authorization, status: response.status() }).toEqual({ authorization: `Bearer ${created.editSecret}`, status: 200 })
+    })
+
+    test('after the append path My sets holds the revision the PUT returned, and an Edit set save right after is answered 200', async ({ page, request, client }) => {
+      const { set } = await openSet(page, request, client)
+      await finishedSearch(page)
+      const put = page.waitForResponse((r) => isSetPut(r.request()))
+      await addToSet(page).click()
+      const updated = await (await put).json()
+      expect(updated.revision).toBe(2)
+      await expect.poll(async () => (await storedEntries(page, MY_SETS_STORAGE_KEY)).sets.find((entry: { id: string }) => entry.id === set.id)?.revision).toBe(updated.revision)
+
+      await expect(byId(page, 'edit-set')).toBeEnabled()
+      await byId(page, 'edit-set').click()
+      await byId(page, 'set-name').fill('Renamed set')
+      const saved = page.waitForResponse((r) => isSetPut(r.request()))
+      await byId(page, 'set-save').click()
+      expect((await saved).status()).toBe(200)
+      await expect.poll(() => activeMemberPosition(page)).toBe(3)
+    })
+  })
+
+  test.describe('failures', () => {
+    test('a POST answered 500 shows the fixed text, sends no set write and adds no build; a new Add to set clears it', async ({ page, request, client }) => {
+      await openSet(page, request, client)
+      await finishedSearch(page)
+      const puts = seen(page, isSetPut)
+      await page.route(`**${NAMED_BUILDS_PATH}`, (route) => (route.request().method() === 'POST' ? reply(500)(route) : route.fallback()))
+      await addToSet(page).click()
+      await expect(addMessage(page)).toHaveText(NOT_SAVED)
+      await page.waitForTimeout(500)
+      expect(puts).toHaveLength(0)
+      await expect(groupOptions(page, 'My builds')).toHaveText(['Alpha build', 'Bravo build'])
+
+      await page.unroute(`**${NAMED_BUILDS_PATH}`)
+      const release = await holdRequests(page, NAMED_BUILDS_PATH, 'POST')
+      const posted = page.waitForRequest(isNamedPost)
+      await addToSet(page).click()
+      await posted
+      await expect(addMessage(page)).toHaveCount(0)
+      release()
+    })
+
+    test('a POST answered 429 shows the rate-limit message that names the wait', async ({ page }) => {
+      await openPage(page)
+      await finishedSearch(page)
+      await page.route(`**${NAMED_BUILDS_PATH}`, (route) => (route.request().method() === 'POST' ? reply(429, { error: 'slow' }, { 'Retry-After': '90' })(route) : route.fallback()))
+      await addToSet(page).click()
+      await expect(addMessage(page)).toHaveText('Too many saves. Try again in 2 minutes.')
+    })
+
+    test('a set PUT that fails shows the not-added text, keeps the new build in My builds and leaves the set members unchanged', async ({ page, request, client }) => {
+      await openSet(page, request, client)
+      await finishedSearch(page)
+      await page.route(`**${BUILD_SETS_PATH}/*`, (route) => (route.request().method() === 'PUT' ? reply(500)(route) : route.fallback()))
+      await namedPostResponse(page, () => addToSet(page).click())
+      await expect(addMessage(page)).toHaveText(NOT_ADDED)
+      await expect(groupOptions(page, 'My builds')).toContainText(['Alpha build search best'])
+      await expect(memberPicker(page).locator('option')).toHaveText(memberLabels(['Alpha build', 'Bravo build']))
+    })
+  })
+})
+
+// Hole names are the table's column headers and cannot wrap, so these make the table wider than the Build column.
+const WIDE_HOLE_NAMES = ['VillagersBeforeTheAbbeyOfKingsIsPlacedOnTheMap', 'BuildersSentToTheMillAtFourMinutesIntoTheGame']
+
+test.describe('layout', () => {
+  for (const viewport of [MIN_SUPPORTED_VIEWPORT, SPLIT_VIEWPORT, WIDE_VIEWPORT]) {
+    test(`at ${viewport.width}px the panel and its table stay in the Build column, which does not scroll sideways, and a wide table scrolls in its own box`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await openPage(page)
+      await openSearch(page)
+      await fillTemplate(page, '20', WIDE_HOLE_NAMES)
+      await runToEnd(page)
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const rect = (el: Element) => el.getBoundingClientRect()
+            const panel = document.querySelector('[data-testid="panel-build"]')!
+            const columnEl = document.querySelector('[data-testid="build-column"]')!
+            const column = rect(columnEl)
+            const table = document.querySelector('[data-testid="search-table"]')!
+            const box = table.parentElement!
+            const inside = (r: DOMRect) => r.left >= column.left - 0.5 && r.right <= column.right + 0.5
+            return {
+              tableWiderThanColumn: rect(table).width > column.width,
+              panelScrolls: panel.scrollWidth > panel.clientWidth,
+              columnScrolls: columnEl.scrollWidth > columnEl.clientWidth,
+              searchInside: inside(rect(document.querySelector('[data-testid="search-panel"]')!)),
+              boxInside: inside(rect(box)),
+              boxScrolls: box.scrollWidth > box.clientWidth,
+            }
+          }),
+        )
+        .toEqual({ tableWiderThanColumn: true, panelScrolls: false, columnScrolls: false, searchInside: true, boxInside: true, boxScrolls: true })
+    })
+  }
+})

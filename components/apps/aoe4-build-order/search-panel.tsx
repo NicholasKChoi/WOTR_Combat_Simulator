@@ -126,7 +126,7 @@ export function SearchPanelView(props: SearchPanelViewProps) {
     const marks = marksOf(issues)
     const set = (patch: Partial<SearchForm>) => onFormChange({ ...form, ...patch })
     const textField = (field: TextField) => (
-        <div key={field}>
+        <div key={field} data-testid={field === 'durationText' ? 'search-duration' : undefined}>
             <label htmlFor={`search-${field}`} className="form-label mb-1">
                 {TEXT_FIELD_LABELS[field]}
             </label>
@@ -194,9 +194,11 @@ export function SearchPanelView(props: SearchPanelViewProps) {
                 </ul>
             ) : null}
             {addToSet.message === null ? null : (
-                <p data-testid="search-add-to-set-message" role="status" className="mt-2 mb-0">
-                    {addToSet.message}
-                </p>
+                <div data-testid="search-add-message">
+                    <p data-testid="search-add-to-set-message" role="status" className="mt-2 mb-0">
+                        {addToSet.message}
+                    </p>
+                </div>
             )}
             <ResultTable run={run} />
         </section>

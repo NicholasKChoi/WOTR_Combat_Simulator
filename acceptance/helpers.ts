@@ -222,7 +222,7 @@ export async function openHelp(page: Page) {
   await expect(page.getByTestId('help-modal')).toBeVisible()
 }
 
-export async function showView(page: Page, view: 'text' | 'table') {
+export async function showView(page: Page, view: 'text' | 'table' | 'search') {
   await page.getByTestId(`editor-view-${view}`).click()
 }
 

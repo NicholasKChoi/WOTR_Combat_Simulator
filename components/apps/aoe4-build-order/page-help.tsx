@@ -71,11 +71,15 @@ export function PageHelp() {
                             the left column holds the build and the right column holds its results, and each scrolls on its own.
                         </p>
                     </HelpSection>
-                    <HelpSection id="help-editors" title="The two editor views">
+                    <HelpSection id="help-editors" title="The three editor views">
                         <p>
                             The Text view is the build as plain text, one step per line. After a run, a gutter beside the text shows each step line&apos;s kind
                             colour and its started and finished times; hover it, or put the caret on the line, for the time the step waited and what it waited
                             for. The Table view lists the same steps as rows you edit with controls, with a run cell at the start of each row.
+                        </p>
+                        <p>
+                            The Search view tries many versions of the build: mark the numbers to vary as holes in its template, press Run, and it lists the
+                            best builds found so far. Apply puts the best one in the editor, and Add to set saves it to My builds and adds it to the open set when that is a set you own with room, or else starts a new set with it.
                         </p>
                     </HelpSection>
                     <HelpSection id="help-kinds" title="Step kinds">
