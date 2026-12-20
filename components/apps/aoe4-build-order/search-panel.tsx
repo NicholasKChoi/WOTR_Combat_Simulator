@@ -1,0 +1,450 @@
+import cn from 'classnames'
+import { useEffect, useRef, useState } from 'react'
+
+import { formatMinSec } from '../../../lib/aoe4-build-order/format-time'
+import { SPEND_CATEGORIES, readSearchDirectives } from '../../../lib/aoe4-build-order/search/template'
+import type { TemplateIssue } from '../../../lib/aoe4-build-order/search/template'
+import {
+    DEFAULT_SEARCH_FORM,
+    bodyIssueMessage,
+    importSearchDirectives,
+    locateTemplateIssue,
+    type SearchForm,
+    type TemplateIssueLocation,
+} from '../../../lib/aoe4-build-order/search/template-form'
+import type { SearchProgress } from '../../../lib/aoe4-build-order/search/worker-protocol'
+import { COULD_NOT_START_MESSAGE, createSearchRun, initialSearchRunState, type SearchRunController, type SearchRunState, type SearchRunTemplate } from './search-run'
+import styles from './search-panel.module.css'
+import { searchTableModel, type SearchStop } from './search-table-model'
+
+export const MAX_HOLES = 16
+const DEFAULT_DURATION_TEXT = DEFAULT_SEARCH_FORM.durationText
+
+export function addHole(form: SearchForm): SearchForm {
+    return { ...form, holes: [...form.holes, { name: '', values: '', start: '' }] }
+}
+
+export function removeHole(form: SearchForm, index: number): SearchForm {
+    return { ...form, holes: form.holes.filter((_, i) => i !== index) }
+}
+
+type TextField = 'durationText' | 'scoreTimes' | 'floatWeight' | 'floatFrom' | 'floatTo' | 'stallSeconds' | 'budget' | 'seed' | 'name'
+type FormField = keyof SearchForm | 'hole'
+
+const TEXT_FIELD_LABELS: Record<TextField, string> = {
+    durationText: 'Duration (m:ss)',
+    scoreTimes: 'Score times (m:ss, separated by spaces or commas)',
+    floatWeight: 'Float weight',
+    floatFrom: 'Float from (m:ss)',
+    floatTo: 'Float to (m:ss)',
+    stallSeconds: 'Stall (seconds)',
+    budget: 'Budget (candidates)',
+    seed: 'Seed',
+    name: 'Name',
+}
+const FIELD_NAMES: Record<FormField, string> = { ...TEXT_FIELD_LABELS, holes: 'Holes', hole: 'Holes', category: 'Score category', ageBy: 'Age deadlines' }
+const AGES = [2, 3, 4] as const
+
+interface Marks {
+    fields: Set<FormField>
+    holes: Set<number>
+    bodyLines: Set<number>
+}
+
+interface ListedIssue {
+    key: string
+    text: string
+    location: TemplateIssueLocation
+}
+
+function listIssues(run: SearchRunState, moveIssues: readonly TemplateIssue[]): ListedIssue[] {
+    const moved = moveIssues.map((issue, i): ListedIssue => ({ key: `move-${i}`, text: `line ${issue.line}: ${issue.message}`, location: { where: 'body', line: issue.line } }))
+    if (run.status !== 'issues') return moved
+    const located = run.issues.map((issue, i): ListedIssue => {
+        const location = locateTemplateIssue(issue, run.formLines, run.form)
+        const text = location.where === 'body' ? `line ${location.line}: ${bodyIssueMessage(issue, run.formLines)}` : `${fieldName(location)}: ${bodyIssueMessage(issue, run.formLines)}`
+        return { key: `issue-${i}`, text, location }
+    })
+    return [...moved, ...located]
+}
+
+function fieldName(location: Extract<TemplateIssueLocation, { where: 'form' }>): string {
+    return location.hole === undefined ? FIELD_NAMES[location.field] : `Hole ${location.hole + 1}`
+}
+
+function marksOf(issues: readonly ListedIssue[]): Marks {
+    const marks: Marks = { fields: new Set(), holes: new Set(), bodyLines: new Set() }
+    for (const { location } of issues) {
+        if (location.where === 'body') marks.bodyLines.add(location.line)
+        else if (location.hole !== undefined) marks.holes.add(location.hole)
+        else marks.fields.add(location.field)
+    }
+    return marks
+}
+
+const invalid = (flag: boolean) => (flag ? ('true' as const) : undefined)
+const shown = (value: number) => String(Math.round(value * 100) / 100)
+
+interface KeptRun {
+    progress: SearchProgress
+    template: SearchRunTemplate
+}
+
+function keptRun(run: SearchRunState): KeptRun | null {
+    if (run.status === 'running' || run.status === 'done' || run.status === 'stopped') return run
+    return run.status === 'failed' && run.progress !== null && run.template !== null ? { progress: run.progress, template: run.template } : null
+}
+
+function stoppedByOf(run: SearchRunState): SearchStop | undefined {
+    return run.status === 'done' || run.status === 'stopped' ? run.stoppedBy : undefined
+}
+
+function statusText(run: SearchRunState): string | null {
+    if (run.status !== 'failed') return null
+    return run.message === COULD_NOT_START_MESSAGE ? run.message : `The search failed: ${run.message}`
+}
+
+export interface SearchPanelViewProps {
+    form: SearchForm
+    body: string
+    run: SearchRunState
+    moveIssues: readonly TemplateIssue[]
+    addToSet: { adding: boolean; message: string | null }
+    onFormChange: (form: SearchForm) => void
+    onBodyChange: (body: string) => void
+    onMoveLines: () => void
+    onCopyBuild: () => void
+    onRun: () => void
+    onStop: () => void
+    onApply: (text: string, durationSeconds: number) => void
+    onAddToSet: (text: string, durationSeconds: number, name: string) => void
+}
+
+export function SearchPanelView(props: SearchPanelViewProps) {
+    const { form, run, moveIssues, addToSet, onFormChange } = props
+    const issues = listIssues(run, moveIssues)
+    const marks = marksOf(issues)
+    const set = (patch: Partial<SearchForm>) => onFormChange({ ...form, ...patch })
+    const textField = (field: TextField) => (
+        <div key={field}>
+            <label htmlFor={`search-${field}`} className="form-label mb-1">
+                {TEXT_FIELD_LABELS[field]}
+            </label>
+            <input
+                id={`search-${field}`}
+                data-testid={`search-${field}`}
+                className="form-control form-control-sm"
+                value={form[field]}
+                aria-invalid={invalid(marks.fields.has(field))}
+                onChange={(event) => set({ [field]: event.target.value })}
+            />
+        </div>
+    )
+    return (
+        <section data-testid="search-panel" className={styles.panel}>
+            <div className={styles.fields}>
+                {textField('durationText')}
+                <div>
+                    <label htmlFor="search-category" className="form-label mb-1">
+                        {FIELD_NAMES.category}
+                    </label>
+                    <select
+                        id="search-category"
+                        data-testid="search-category"
+                        className="form-select form-select-sm"
+                        value={form.category}
+                        aria-invalid={invalid(marks.fields.has('category'))}
+                        onChange={(event) => set({ category: event.target.value as SearchForm['category'] })}
+                    >
+                        {SPEND_CATEGORIES.map((category) => (
+                            <option key={category} value={category}>
+                                {category}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                {(['scoreTimes', 'floatWeight', 'floatFrom', 'floatTo'] as const).map(textField)}
+                {AGES.map((age) => (
+                    <div key={age}>
+                        <label htmlFor={`search-age-${age}`} className="form-label mb-1">
+                            {`Age ${age} by (m:ss, blank for none)`}
+                        </label>
+                        <input
+                            id={`search-age-${age}`}
+                            data-testid={`search-age-${age}`}
+                            className="form-control form-control-sm"
+                            value={form.ageBy[age]}
+                            aria-invalid={invalid(marks.fields.has('ageBy'))}
+                            onChange={(event) => set({ ageBy: { ...form.ageBy, [age]: event.target.value } })}
+                        />
+                    </div>
+                ))}
+                {(['stallSeconds', 'budget', 'seed', 'name'] as const).map(textField)}
+            </div>
+            <HoleRows {...props} marks={marks} />
+            <TemplateBody {...props} marks={marks} />
+            <RunControls {...props} />
+            {issues.length > 0 ? (
+                <ul data-testid="search-issues" role="alert" className="alert alert-danger mt-2 mb-0">
+                    {issues.map((issue) => (
+                        <li key={issue.key} data-testid="search-issue">
+                            {issue.text}
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+            {addToSet.message === null ? null : (
+                <p data-testid="search-add-to-set-message" role="status" className="mt-2 mb-0">
+                    {addToSet.message}
+                </p>
+            )}
+            <ResultTable run={run} />
+        </section>
+    )
+}
+
+function HoleRows({ form, onFormChange, marks }: SearchPanelViewProps & { marks: Marks }) {
+    const setRow = (index: number, key: 'name' | 'values' | 'start', value: string) =>
+        onFormChange({ ...form, holes: form.holes.map((hole, i) => (i === index ? { ...hole, [key]: value } : hole)) })
+    return (
+        <div className="mt-3">
+            <div role="group" aria-label="Holes" data-testid="search-holes" aria-invalid={invalid(marks.fields.has('holes'))}>
+                {form.holes.map((hole, i) => (
+                    <div key={i} data-testid="search-hole" className={styles.holeRow}>
+                        {(['name', 'values', 'start'] as const).map((key) => (
+                            <input
+                                key={key}
+                                data-testid={`search-hole-${key}`}
+                                className="form-control form-control-sm"
+                                aria-label={`Hole ${i + 1} ${key === 'name' ? 'name' : key === 'values' ? 'values (5..10, 4..24 step 2 or 0,240,300)' : 'start value (blank for the first)'}`}
+                                value={hole[key]}
+                                aria-invalid={invalid(marks.holes.has(i))}
+                                onChange={(event) => setRow(i, key, event.target.value)}
+                            />
+                        ))}
+                        <button type="button" data-testid="search-hole-remove" className="btn btn-outline-secondary btn-sm" aria-label={`Remove hole ${i + 1}`} onClick={() => onFormChange(removeHole(form, i))}>
+                            Remove
+                        </button>
+                    </div>
+                ))}
+            </div>
+            <button type="button" data-testid="search-add-hole" className="btn btn-outline-secondary btn-sm" disabled={form.holes.length >= MAX_HOLES} onClick={() => onFormChange(addHole(form))}>
+                Add hole
+            </button>
+        </div>
+    )
+}
+
+function TemplateBody({ body, onBodyChange, onMoveLines, onCopyBuild, marks }: SearchPanelViewProps & { marks: Marks }) {
+    const lineCount = body.split('\n').length
+    return (
+        <div className="mt-3">
+            <button type="button" data-testid="search-move-lines" className="btn btn-outline-secondary btn-sm mb-2" disabled={readSearchDirectives(body).directives.length === 0} onClick={onMoveLines}>
+                Move #search lines to the form
+            </button>
+            <label htmlFor="search-body" className="form-label d-block mb-1">
+                Template
+            </label>
+            <div className={styles.bodyBox}>
+                <div data-testid="search-body-gutter" data-invalid={invalid(marks.bodyLines.size > 0)} className={styles.gutter} aria-hidden="true">
+                    {Array.from({ length: lineCount }, (_, i) => (
+                        <span key={i} data-issue={invalid(marks.bodyLines.has(i + 1))} className={cn(styles.gutterLine, marks.bodyLines.has(i + 1) && styles.gutterIssue)}>
+                            {i + 1}
+                        </span>
+                    ))}
+                </div>
+                <textarea
+                    id="search-body"
+                    data-testid="search-body"
+                    className={styles.body}
+                    wrap="off"
+                    spellCheck={false}
+                    value={body}
+                    aria-invalid={invalid(marks.bodyLines.size > 0)}
+                    onChange={(event) => onBodyChange(event.target.value)}
+                />
+            </div>
+            <button type="button" data-testid="search-copy-build" className="btn btn-outline-secondary btn-sm mt-2" onClick={onCopyBuild}>
+                Copy build into the template
+            </button>
+        </div>
+    )
+}
+
+function RunControls({ run, addToSet, onRun, onStop, onApply, onAddToSet }: SearchPanelViewProps) {
+    const kept = keptRun(run)
+    const best = kept?.progress.best[0]
+    const apply = kept === null || best === undefined ? null : { text: best.text, durationSeconds: kept.template.durationSeconds, name: kept.template.name }
+    const status = statusText(run)
+    return (
+        <div className="mt-3">
+            {run.status === 'running' ? (
+                <button type="button" data-testid="search-stop" className="btn btn-outline-danger btn-sm me-2" onClick={onStop}>
+                    Stop
+                </button>
+            ) : (
+                <button type="button" data-testid="search-run" className="btn btn-primary btn-sm me-2" onClick={onRun}>
+                    Run
+                </button>
+            )}
+            <button type="button" data-testid="search-apply" className="btn btn-outline-primary btn-sm me-2" disabled={apply === null} onClick={() => apply !== null && onApply(apply.text, apply.durationSeconds)}>
+                Apply
+            </button>
+            <button
+                type="button"
+                data-testid="search-add-to-set"
+                className="btn btn-outline-primary btn-sm"
+                disabled={apply === null || addToSet.adding}
+                onClick={() => apply !== null && onAddToSet(apply.text, apply.durationSeconds, apply.name)}
+            >
+                {addToSet.adding ? 'Adding…' : 'Add to set'}
+            </button>
+            {status === null ? null : (
+                <p data-testid="search-status" role="status" className="mt-2 mb-0">
+                    {status}
+                </p>
+            )}
+        </div>
+    )
+}
+
+function ResultTable({ run }: { run: SearchRunState }) {
+    const kept = keptRun(run)
+    if (kept === null) return null
+    const model = searchTableModel(kept.progress, kept.template.form, stoppedByOf(run))
+    const first = model.rows[0]
+    return (
+        <div data-testid="search-results" className="mt-3">
+            <p data-testid="search-summary" className="mb-1">
+                {model.summary}
+            </p>
+            {model.stopReason === null ? null : (
+                <p data-testid="search-stop-reason" className="mb-1">
+                    {model.stopReason}
+                </p>
+            )}
+            {model.rejections.length === 0 ? null : (
+                <ul data-testid="search-rejections" className="list-inline mb-2">
+                    {model.rejections.map(({ kind, text }) => (
+                        <li key={kind} data-kind={kind} className="list-inline-item">
+                            {text}
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {first === undefined ? (
+                <p data-testid="search-empty">{model.emptyText}</p>
+            ) : (
+                <div className={styles.tableScroll}>
+                    <table data-testid="search-table" className="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                {first.holes.map(({ name }) => (
+                                    <th key={name}>{name}</th>
+                                ))}
+                                <th>Score</th>
+                                {first.spend.map(({ header }) => (
+                                    <th key={header}>{header}</th>
+                                ))}
+                                <th>Float penalty</th>
+                                {first.ages.map(({ header }) => (
+                                    <th key={header}>{header}</th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {model.rows.map((row) => (
+                                <tr key={row.rank} data-testid="search-row">
+                                    <td>{row.rank}</td>
+                                    {row.holes.map(({ name, value }) => (
+                                        <td key={name} className={styles.number}>
+                                            {value}
+                                        </td>
+                                    ))}
+                                    <td className={styles.number}>{shown(row.score)}</td>
+                                    {row.spend.map(({ header, spent }) => (
+                                        <td key={header} className={styles.number}>
+                                            {shown(spent)}
+                                        </td>
+                                    ))}
+                                    <td className={styles.number}>{shown(row.floatPenalty)}</td>
+                                    {row.ages.map(({ header, time }) => (
+                                        <td key={header} className={styles.number}>
+                                            {time}
+                                        </td>
+                                    ))}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    )
+}
+
+export interface SearchPanelProps {
+    text: string
+    durationSeconds: number | null
+    createWorker: () => Worker
+    onApply: (text: string, durationSeconds: number) => void
+    onAddToSet: (text: string, durationSeconds: number, name: string) => void
+    addToSet: { adding: boolean; message: string | null }
+    onRunningChange: (running: boolean) => void
+}
+
+export function SearchPanel({ text, durationSeconds, createWorker, onApply, onAddToSet, addToSet, onRunningChange }: SearchPanelProps) {
+    const [form, setForm] = useState<SearchForm>(() => ({ ...DEFAULT_SEARCH_FORM, durationText: durationSeconds === null ? DEFAULT_DURATION_TEXT : formatMinSec(durationSeconds) }))
+    const [body, setBody] = useState(text)
+    const [run, setRun] = useState<SearchRunState>(initialSearchRunState)
+    const [moveIssues, setMoveIssues] = useState<TemplateIssue[]>([])
+    const controller = useRef<SearchRunController | null>(null)
+    const createWorkerRef = useRef(createWorker)
+    createWorkerRef.current = createWorker
+    const running = run.status === 'running'
+    const wasRunning = useRef(false)
+
+    useEffect(() => {
+        const created = createSearchRun({ createWorker: () => createWorkerRef.current() }, setRun)
+        controller.current = created
+        return () => created.dispose()
+    }, [])
+
+    useEffect(() => {
+        if (wasRunning.current === running) return
+        wasRunning.current = running
+        onRunningChange(running)
+    }, [running, onRunningChange])
+
+    const copyBuild = () => {
+        if (body !== text && !window.confirm('Replace the template text?')) return
+        setBody(text)
+    }
+    const moveLines = () => {
+        const moved = importSearchDirectives(form, body)
+        setForm(moved.form)
+        setBody(moved.body)
+        setMoveIssues(moved.issues)
+    }
+    return (
+        <SearchPanelView
+            form={form}
+            body={body}
+            run={run}
+            moveIssues={moveIssues}
+            addToSet={addToSet}
+            onFormChange={setForm}
+            onBodyChange={setBody}
+            onMoveLines={moveLines}
+            onCopyBuild={copyBuild}
+            onRun={() => {
+                setMoveIssues([])
+                controller.current?.start(form, body)
+            }}
+            onStop={() => controller.current?.stop()}
+            onApply={onApply}
+            onAddToSet={onAddToSet}
+        />
+    )
+}

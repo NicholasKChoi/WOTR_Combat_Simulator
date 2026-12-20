@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../schema'
 import { ENGLISH } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
-import { expandSearchTemplate, parseSearchTemplate, readSearchDirectives } from './template'
+import { expandSearchTemplate, parseSearchTemplate, parseTemplateSeconds, readSearchDirectives } from './template'
 import type { SearchPoint, SearchTemplate } from './template'
 import { templateIssues, templateOf } from './test-helpers'
 
@@ -472,5 +472,18 @@ describe('readSearchDirectives', () => {
     it('keeps template issue lines as the original lines for #search lines after body text and inside a block', () => {
         const text = ['start -> sheep', '#search hole F 6..10', '#if F', '#search duration xx', '#end', 'at 1:00 {F}', '#search budget 0'].join('\n')
         expect(templateIssues(text).map(({ code, line }) => [code, line])).toEqual([['directive', 4], ['directive', 7]])
+    })
+})
+
+describe('parseTemplateSeconds', () => {
+    const withDuration = (time: string) => [HOLE, '#search score military at 1:00', '#search float weight 4 from 0:10 to 0:50', `#search duration ${time}`, BODY].join('\n')
+
+    it.each([['15:30'], ['60:00']])('gives the seconds parseSearchTemplate gives for the duration %j', (time) => {
+        expect(parseTemplateSeconds(time)).toBe(templateOf(withDuration(time)).durationSeconds)
+    })
+
+    it.each([['10:60'], ['abc'], ['']])('gives null for %j, a time the parser rejects with a time issue', (time) => {
+        expect(parseTemplateSeconds(time)).toBeNull()
+        expect(templateIssues(withDuration(time)).map(({ code, line }) => [code, line])).toEqual([['directive', 4]])
     })
 })

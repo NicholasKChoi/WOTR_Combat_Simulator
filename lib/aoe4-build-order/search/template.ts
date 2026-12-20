@@ -147,6 +147,15 @@ function seconds(token: string | undefined): number {
   return total;
 }
 
+/** A template time (`m:ss`) in seconds, or null when the parser would reject it; the range is not checked. */
+export function parseTemplateSeconds(text: string): number | null {
+  try {
+    return seconds(text);
+  } catch {
+    return null;
+  }
+}
+
 function within(value: number, min: number, max: number, what: string): number {
   if (value < min || value > max) throw directiveError(`${what} ${value} is outside ${min}..${max}`);
   return value;
