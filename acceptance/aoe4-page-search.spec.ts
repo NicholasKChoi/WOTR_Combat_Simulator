@@ -21,6 +21,8 @@ import {
   gatedTest,
   holdRequests,
   isNamedPost,
+  memberLabels,
+  memberPicker,
   openBuildSetLink,
   openPage,
   reply,
@@ -440,6 +442,7 @@ test.describe('Add to set', () => {
     expect(record.name).toBe(FIXTURE_SET_NAME)
     await expect.poll(() => activeMemberPosition(page)).toBe(3)
     await expect(groupOptions(page, 'My builds')).toContainText(['Alpha build search best'])
+    await expect(checkedOption(page)).toHaveText(FIXTURE_SET_NAME)
     await expect(addToSet(page)).toHaveText('Add to set')
   })
 
@@ -550,7 +553,7 @@ test.describe('Add to set', () => {
       const renamed = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().endsWith(`${NAMED_BUILDS_PATH}/${created.id}`))
       await byId(page, 'rename-submit').click()
       const response = await renamed
-      expect(response.request().headers().authorization).toBe(`Bearer ${created.editSecret}`)
+      expect({ authorization: response.request().headers().authorization, status: response.status() }).toEqual({ authorization: `Bearer ${created.editSecret}`, status: 200 })
     })
 
     test('after the append path My sets holds the revision the PUT returned, and an Edit set save right after is answered 200', async ({ page, request, client }) => {
@@ -573,12 +576,16 @@ test.describe('Add to set', () => {
   })
 
   test.describe('failures', () => {
-    test('a POST answered 500 shows the fixed text; a new Add to set clears it', async ({ page, request, client }) => {
+    test('a POST answered 500 shows the fixed text, sends no set write and adds no build; a new Add to set clears it', async ({ page, request, client }) => {
       await openSet(page, request, client)
       await finishedSearch(page)
+      const puts = seen(page, isSetPut)
       await page.route(`**${NAMED_BUILDS_PATH}`, (route) => (route.request().method() === 'POST' ? reply(500)(route) : route.fallback()))
       await addToSet(page).click()
       await expect(addMessage(page)).toHaveText(NOT_SAVED)
+      await page.waitForTimeout(500)
+      expect(puts).toHaveLength(0)
+      await expect(groupOptions(page, 'My builds')).toHaveText(['Alpha build', 'Bravo build'])
 
       await page.unroute(`**${NAMED_BUILDS_PATH}`)
       const release = await holdRequests(page, NAMED_BUILDS_PATH, 'POST')
@@ -597,13 +604,14 @@ test.describe('Add to set', () => {
       await expect(addMessage(page)).toHaveText('Too many saves. Try again in 2 minutes.')
     })
 
-    test('a set PUT that fails shows the not-added text and keeps the new build in My builds', async ({ page, request, client }) => {
+    test('a set PUT that fails shows the not-added text, keeps the new build in My builds and leaves the set members unchanged', async ({ page, request, client }) => {
       await openSet(page, request, client)
       await finishedSearch(page)
       await page.route(`**${BUILD_SETS_PATH}/*`, (route) => (route.request().method() === 'PUT' ? reply(500)(route) : route.fallback()))
       await namedPostResponse(page, () => addToSet(page).click())
       await expect(addMessage(page)).toHaveText(NOT_ADDED)
       await expect(groupOptions(page, 'My builds')).toContainText(['Alpha build search best'])
+      await expect(memberPicker(page).locator('option')).toHaveText(memberLabels(['Alpha build', 'Bravo build']))
     })
   })
 })
