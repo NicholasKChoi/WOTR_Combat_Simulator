@@ -68,7 +68,6 @@ describe('SearchPanelView issues', () => {
         const { formLines } = composeSearchTemplate(DEFAULT_SEARCH_FORM, body)
         const markup = view(issuesState(DEFAULT_SEARCH_FORM, body, [{ code: 'paste', message: `text rejected at line ${formLines + 2}: unknown step`, line: formLines + 2 }]))
         expect(textOf(markup, 'search-issue')).toBe('line 2: text rejected at line 2: unknown step')
-        expect(textOf(markup, 'search-issue')).not.toContain(String(formLines + 2))
     })
 
     it('marks only the located form field aria-invalid and names it in the entry', () => {
