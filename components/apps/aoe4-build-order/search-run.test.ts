@@ -147,7 +147,7 @@ describe('createSearchRun messages', () => {
 })
 
 describe('createSearchRun stale messages', () => {
-    it('ignores a progress, done and error from the worker of a previous run after a second start', () => {
+    it('ignores messages and onerror from the worker of a previous run after a second start', () => {
         const { controller, workers } = harness()
         controller.start(FORM, BODY)
         controller.start(FORM, BODY)
@@ -287,7 +287,7 @@ describe('createSearchRun #search lines in the body', () => {
         ])
     })
 
-    it('terminates the running worker, and leaves state issues when that worker posts progress, done, error or onerror afterwards', () => {
+    it('terminates the running worker, and ignores its messages and onerror afterwards', () => {
         const { controller, last, make } = harness()
         controller.start(FORM, BODY)
         const old = last()
