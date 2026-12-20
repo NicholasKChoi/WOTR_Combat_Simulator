@@ -417,6 +417,6 @@ Confirmed by the owner 2026-12-18. Depends on M16's search core.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M17.1 | The build-order page can run a search on the current build: mark holes and ranges, pick the score, run it in a Web Worker without blocking the page, see a live best-so-far table, and apply the best build or add it to a set | code | SGS-253, SGS-254, SGS-255, SGS-256 | |
-| M17.2 | `docs/aoe4-build-order-ui.md` describes the page search; Playwright covers a page search and applying its result | code | SGS-256 | |
+| M17.1 | The build-order page can run a search on the current build: mark holes and ranges, pick the score, run it in a Web Worker without blocking the page, see a live best-so-far table, and apply the best build or add it to a set | code | SGS-253, SGS-254, SGS-255, SGS-256 | done |
+| M17.2 | `docs/aoe4-build-order-ui.md` describes the page search; Playwright covers a page search and applying its result | code | SGS-256 | done |
 | M17.3 | Owner checks the changes on the PR previews and then production | evidence | owner | |

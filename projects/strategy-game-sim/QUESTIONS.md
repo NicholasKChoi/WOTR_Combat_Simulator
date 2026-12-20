@@ -26,4 +26,18 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q184
+next: Q185
+
+## Q184: M17.3: check the page search on the preview/production and mark it done?
+kind: handoff
+blocks: M17 (AoE4 build search on the build-order page)
+options: A) Done, it works | B) Not now
+recommendation: B: check when you next open the app
+thread: 1584344443669184603
+
+M17 code is merged (PR #262, the last ticket SGS-256). The only open exit criterion is M17.3, an owner check; the drive has nothing left to run.
+- On the preview or production build-order page, open the new Search view and run a search on a small build.
+- Confirm the Stop, Apply and Add to set buttons work.
+- Confirm the deployed worker loads the bundled chunk under static/chunks/, not the raw search.worker.ts copy in static/media (review note: next build also emits that unused copy).
+
+### Answer
