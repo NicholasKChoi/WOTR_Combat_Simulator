@@ -61,7 +61,6 @@ describe('searchTableModel rejections and the empty state', () => {
     it('keeps the rejection counts in the order given and names each kind differently', () => {
         const { rejections } = searchTableModel(progress({ rejected }), FORM, undefined)
         expect(rejections.map(({ kind, count }) => [kind, count])).toEqual([['stall', 9], ['invalid', 4], ['age', 2]])
-        expect(new Set(rejections.map(({ text }) => text)).size).toBe(3)
         expect(rejections.map(({ text }) => text)).toEqual(['stalled step: 9', 'invalid build: 4', 'age reached too late: 2'])
     })
 

@@ -135,7 +135,7 @@ describe('createSearchRun messages', () => {
         expect(controller.getState()).toMatchObject({ status: 'failed', progress: null, template: { name: 'A' } })
     })
 
-    it('reports each transition to onChange with the new state', () => {
+    it('reports a start, a progress and a done to onChange with the new state', () => {
         const { controller, last, states } = harness()
         controller.start(FORM, BODY)
         const runId = last().posts[0].runId

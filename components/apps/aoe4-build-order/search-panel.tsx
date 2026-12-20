@@ -332,7 +332,7 @@ function ResultTable({ run }: { run: SearchRunState }) {
                     ))}
                 </ul>
             )}
-            {model.emptyText !== null || first === undefined ? (
+            {first === undefined ? (
                 <p data-testid="search-empty">{model.emptyText}</p>
             ) : (
                 <div className={styles.tableScroll}>

@@ -95,6 +95,8 @@ describe('SearchPanelView issues', () => {
         const markup = view({ body: 'a\nb', moveIssues: [{ code: 'directive', message: 'cannot read', line: 2 }] })
         expect(textOf(markup, 'search-issue')).toBe('line 2: cannot read')
         expect(tag(markup, 'search-body-gutter')).toContain('data-invalid="true"')
+        const both = view({ ...issuesState(DEFAULT_SEARCH_FORM, 'a\nb', [{ code: 'directive', message: 'bad run line', line: composeSearchTemplate(DEFAULT_SEARCH_FORM, 'a\nb').formLines + 1 }]), moveIssues: [{ code: 'directive', message: 'cannot read', line: 2 }] })
+        expect([...both.matchAll(/data-testid="search-issue"[^>]*>([^<]*)</g)].map((match) => match[1])).toEqual(['line 2: cannot read', 'line 1: bad run line'])
     })
 })
 
@@ -117,6 +119,7 @@ describe('SearchPanelView controls', () => {
         expect(tag(empty, 'search-add-to-set')).toContain('disabled')
         expect(textOf(empty, 'search-empty')).toBe('No candidate met the constraints yet.')
         expect(tag(view(), 'search-apply')).toContain('disabled')
+        expect(tag(view(), 'search-add-to-set')).toContain('disabled')
         const ready = view({ run: { status: 'running', progress: WITH_ROW, template: template(DEFAULT_SEARCH_FORM) } })
         expect(tag(ready, 'search-apply')).not.toContain('disabled')
         expect(tag(ready, 'search-add-to-set')).not.toContain('disabled')
