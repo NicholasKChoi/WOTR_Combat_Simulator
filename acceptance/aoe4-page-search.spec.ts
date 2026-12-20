@@ -335,7 +335,7 @@ test.describe('the Search view', () => {
     await expect.poll(() => workers[0].closed).toBe(true)
   })
 
-  test('Enter in a form field neither runs the search nor submits the page', async ({ page }) => {
+  test('Enter in a form field neither runs the search nor sends a simulate request', async ({ page }) => {
     const workers = trackWorkers(page)
     await openPage(page)
     await openSearch(page)
