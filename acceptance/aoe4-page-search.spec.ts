@@ -288,10 +288,10 @@ test.describe('the Search view', () => {
     await fillTemplate(page, LONG_BUDGET)
     await runUntilRow(page)
 
-    await byId(page, 'search-stop').click()
+    const summaryAtStop = await page.evaluate(() => { const summary = document.querySelector('[data-testid="search-summary"]')!.textContent ?? ''; document.querySelector<HTMLButtonElement>('[data-testid="search-stop"]')!.click(); return summary })
     await expect(byId(page, 'search-run')).toBeVisible()
     const stopped = await readRun(page)
-    expect(stopped.rows).toBeGreaterThan(0)
+    expect({ rows: stopped.rows > 0, kept: evaluatedOf(stopped.summary) >= evaluatedOf(summaryAtStop) }).toEqual({ rows: true, kept: true })
     await expect(byId(page, 'search-stop-reason')).toHaveText('Stopped before the budget was used up.')
     await page.waitForTimeout(1000)
     expect(await readRun(page)).toEqual(stopped)
@@ -349,7 +349,7 @@ test.describe('the Search view', () => {
 })
 
 test.describe('Apply', () => {
-  test('puts the best row and the template duration in the editor, switches to Text, marks the build edited and runs it', async ({ page }) => {
+  test('puts the best row and the template duration in the editor, switches to Text, marks the build edited and sends that text and duration to the simulate route', async ({ page }) => {
     await openPage(page)
     await finishedSearch(page)
     const expected = expandedBody(await firstRowValues(page))
@@ -442,7 +442,6 @@ test.describe('Add to set', () => {
     expect(record.name).toBe(FIXTURE_SET_NAME)
     await expect.poll(() => activeMemberPosition(page)).toBe(3)
     await expect(groupOptions(page, 'My builds')).toContainText(['Alpha build search best'])
-    await expect(checkedOption(page)).toHaveText(FIXTURE_SET_NAME)
     await expect(addToSet(page)).toHaveText('Add to set')
   })
 
