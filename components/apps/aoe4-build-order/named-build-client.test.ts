@@ -74,7 +74,7 @@ describe('createNamedBuild', () => {
         ['a 201 whose revision is not 1', { ...created, revision: 2 }, 201],
     ])('%s is a failure of kind other', async (_label, body, status) => {
         stubFetch(reply(body, status))
-        expect(await createNamedBuild(request)).toStrictEqual({ ok: false, kind: 'other', message: GENERIC })
+        expect(await createNamedBuild(request)).toStrictEqual({ ok: false, kind: 'other', message: GENERIC, status })
     })
 })
 
@@ -101,7 +101,7 @@ describe.each<[string, string, (signal?: AbortSignal) => ReturnType<typeof updat
         ['a 200 without revision', { ...updated, revision: undefined }, 200],
     ])('%s is a failure of kind other', async (_case, replyBody, status) => {
         stubFetch(reply(replyBody, status))
-        expect(await send()).toStrictEqual({ ok: false, kind: 'other', message: GENERIC })
+        expect(await send()).toStrictEqual({ ok: false, kind: 'other', message: GENERIC, status })
     })
 })
 
@@ -110,19 +110,19 @@ describe('failures of create, update and rename', () => {
     const FORBIDDEN = 'You cannot edit this build here. Save a copy instead.'
     const GONE = 'This build no longer exists. Save a copy instead.'
 
-    it.each<[string, () => Promise<Response>, string, string]>([
-        ['412', reply({ error: 'stale' }, 412), 'conflict', CONFLICT],
-        ['401', reply({ error: 'no' }, 401), 'forbidden', FORBIDDEN],
-        ['403', reply({ error: 'no' }, 403), 'forbidden', FORBIDDEN],
-        ['404', reply({ error: 'none' }, 404), 'not-found', GONE],
-        ['400 with an issue', reply({ issues: [{ message: 'name: too long' }] }, 400), 'other', 'The build could not be saved: name: too long'],
-        ['413', reply({ error: 'big' }, 413), 'other', 'The build is too large to save.'],
-        ['429 with Retry-After 90', reply({ error: 'slow' }, 429, { 'Retry-After': '90' }), 'other', 'Too many saves. Try again in 2 minutes.'],
-        ['503', reply({ error: 'down' }, 503), 'other', 'Saving is unavailable right now. Try again later.'],
-        ['500', reply({ error: 'boom' }, 500), 'other', GENERIC],
-        ['a rejecting fetch', () => Promise.reject(new TypeError('offline')), 'other', GENERIC],
-    ])('%s', async (_label, respond, kind, message) => {
-        const expected = { ok: false, kind, message }
+    it.each<[string, () => Promise<Response>, string, string, number | null]>([
+        ['412', reply({ error: 'stale' }, 412), 'conflict', CONFLICT, 412],
+        ['401', reply({ error: 'no' }, 401), 'forbidden', FORBIDDEN, 401],
+        ['403', reply({ error: 'no' }, 403), 'forbidden', FORBIDDEN, 403],
+        ['404', reply({ error: 'none' }, 404), 'not-found', GONE, 404],
+        ['400 with an issue', reply({ issues: [{ message: 'name: too long' }] }, 400), 'other', 'The build could not be saved: name: too long', 400],
+        ['413', reply({ error: 'big' }, 413), 'other', 'The build is too large to save.', 413],
+        ['429 with Retry-After 90', reply({ error: 'slow' }, 429, { 'Retry-After': '90' }), 'other', 'Too many saves. Try again in 2 minutes.', 429],
+        ['503', reply({ error: 'down' }, 503), 'other', 'Saving is unavailable right now. Try again later.', 503],
+        ['500', reply({ error: 'boom' }, 500), 'other', GENERIC, 500],
+        ['a rejecting fetch', () => Promise.reject(new TypeError('offline')), 'other', GENERIC, null],
+    ])('%s', async (_label, respond, kind, message, status) => {
+        const expected = { ok: false, kind, message, status }
         stubFetch(respond)
         expect(await createNamedBuild(request)).toStrictEqual(expected)
         expect(await updateNamedBuild(ID, SECRET, 2, request)).toStrictEqual(expected)

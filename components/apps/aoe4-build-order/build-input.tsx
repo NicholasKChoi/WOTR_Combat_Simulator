@@ -11,10 +11,12 @@ import { SaveBuild } from './save-build'
 import { SetForm, type MemberOption, type SetFormKind } from './set-form'
 import styles from './workbench.module.css'
 
-export type EditorView = 'text' | 'table'
+export type EditorView = 'text' | 'table' | 'search'
 
 export interface SetControls {
     open: SetFormKind | null
+    // Bumped to mount a fresh form even when one of the same kind is already open.
+    generation?: number
     canEdit: boolean
     message: string | null
     unstored: boolean
@@ -46,6 +48,7 @@ interface BuildInputProps {
     onSubmit: () => void
     view: EditorView
     onViewChange: (view: EditorView) => void
+    searchRunning?: boolean
     runBarRef: RefObject<HTMLFormElement | null>
     memberPicker?: ReactNode
     sets: SetControls
@@ -54,9 +57,19 @@ interface BuildInputProps {
 const VIEWS: { view: EditorView; label: string }[] = [
     { view: 'text', label: 'Text' },
     { view: 'table', label: 'Table' },
+    { view: 'search', label: 'Search' },
 ]
 
-export function BuildInput({ entries, selected, edited, onBuildSelect, duration, onDurationChange, durationError, status, settled, conversion, hasResult, busy = false, entry, editSecret, onCreated, onUpdated, onRenamed, onSubmit, view, onViewChange, runBarRef, memberPicker, sets }: BuildInputProps) {
+export function viewLabel(view: EditorView, label: string, searchRunning: boolean): string {
+    return view === 'search' && searchRunning ? `${label} (running)` : label
+}
+
+export function setFormKey(sets: Pick<SetControls, 'open' | 'generation'>): string | undefined {
+    if (sets.open === null) return undefined
+    return sets.generation === undefined ? sets.open : `${sets.open}-${sets.generation}`
+}
+
+export function BuildInput({ entries, selected, edited, onBuildSelect, duration, onDurationChange, durationError, status, settled, conversion, hasResult, busy = false, entry, editSecret, onCreated, onUpdated, onRenamed, onSubmit, view, onViewChange, searchRunning = false, runBarRef, memberPicker, sets }: BuildInputProps) {
     return (
         <form
             ref={runBarRef}
@@ -127,7 +140,7 @@ export function BuildInput({ entries, selected, edited, onBuildSelect, duration,
                         className={cn('btn btn-outline-secondary', view === option && 'active')}
                         onClick={() => onViewChange(option)}
                     >
-                        {label}
+                        {viewLabel(option, label, searchRunning)}
                     </button>
                 ))}
             </div>
@@ -157,7 +170,7 @@ export function BuildInput({ entries, selected, edited, onBuildSelect, duration,
                 </div>
                 {sets.open !== null ? (
                     <SetForm
-                        key={sets.open}
+                        key={setFormKey(sets)}
                         kind={sets.open}
                         initialName={sets.prefill.name}
                         initialPicks={sets.prefill.picks}

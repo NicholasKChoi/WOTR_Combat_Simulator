@@ -110,14 +110,25 @@ Rules: [Route](../../docs/aoe4-build-order-format.md#route), with
 
 Rules: [the build search doc](../../docs/aoe4-build-order-search.md). Every module here is browser-safe: none imports `node:*`, `fs`, `process` or React.
 
-- `search/template.ts`: `parseSearchTemplate` and `expandSearchTemplate`, the template grammar (holes, `#if`, `#repeat`, `#search` directives).
+- `search/template.ts`: `parseSearchTemplate` and `expandSearchTemplate`, the template grammar (holes, `#if`, `#repeat`, `#search` directives), with `readSearchDirectives` (the `#search` lines of a text) and `parseTemplateSeconds` (the template's m:ss time grammar).
+- `search/template-form.ts`: the page's search form (`SearchForm`), written as `#search` lines and composed with the template body (`composeSearchTemplate`), `#search` lines moved from a body into the form (`importSearchDirectives`), and template issues mapped back to a form field or body line (`locateTemplateIssue`).
+- `search/worker-protocol.ts`: the message shapes between the page and the search worker (`SearchWorkerRequest`, `SearchWorkerMessage`, `SearchProgress`).
 - `search/score.ts`: `scoreSearchResult`, the score and constraints of one simulation.
 - `search/optimize.ts`: `searchBuilds`, the seeded sweep, neighbour and pair moves, and restarts.
 - `search/random.ts`: `seededRandom`, the seeded random stream.
 - `search/cli-format.ts`: the command's argument parsing, log and summary text, and the save request.
 - `search/cli-run.ts`: `runBuildSearch`, the whole command with its file reader, writer, `fetch` and game data injected.
 
-`scripts/build-search.ts` is the one entry point (`npm run build-search`); it wires `runBuildSearch` to the file system, the network and the process.
+`scripts/build-search.ts` is the command's entry point (`npm run build-search`); it wires `runBuildSearch` to the file system, the network and the process.
+
+The page's Search view ([Searching from the page](../../docs/aoe4-build-order-ui.md#searching-from-the-page)) runs the same search in the browser through these modules under `components/apps/aoe4-build-order/`:
+
+- `search-run.ts`: `createSearchRun`, the run controller (start, stop, and the run state).
+- `search-panel.tsx`: `SearchPanel`, the Search view's form, body, run controls and table.
+- `search-table-model.ts`: `searchTableModel`, what the results table shows.
+- `search-worker-handler.ts`: `handleSearchStart`, one search run with its messages posted.
+- `search.worker.ts`: the Web Worker entry, which runs `handleSearchStart` on `loadGameData('english')`.
+- `search-add-to-set.ts`: `bestBuildName`, `addToSetPlan` and `addToSetFailureMessage`, the Add to set decisions.
 
 ### Test support
 

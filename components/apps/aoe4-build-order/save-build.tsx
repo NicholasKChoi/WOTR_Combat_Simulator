@@ -46,7 +46,7 @@ interface Lock {
 const UNSTORED_SET_TEXT = 'This browser could not store the edit key, so you can edit this set only until you close the page.'
 const UNSTORED_TEXT = 'This browser could not store the edit key, so you can edit this build only until you close the page.'
 
-function remember(entry: MyBuildEntry): boolean {
+export function remember(entry: MyBuildEntry): boolean {
     const storage = browserStorage()
     return storage !== null && myBuildsAvailable(storage) && upsertMyBuild(storage, entry).persisted
 }

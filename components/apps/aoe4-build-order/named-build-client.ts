@@ -15,7 +15,7 @@ import { saveFailureMessage } from './save-build-client'
 
 const NAMED_BUILDS_PATH = '/api/aoe4-build-order/named-builds'
 
-export type NamedSaveFailure = { ok: false; kind: 'conflict' | 'forbidden' | 'not-found' | 'other'; message: string }
+export type NamedSaveFailure = { ok: false; kind: 'conflict' | 'forbidden' | 'not-found' | 'other'; message: string; status: number | null }
 
 const namedBuildBodySchema = storedNamedBuildSchema.omit({ secretHash: true }).extend({ id: z.string().regex(NAMED_BUILD_ID_PATTERN) })
 
@@ -40,16 +40,17 @@ const FAILURE_TEXT = {
 } as const
 
 function failureOf(reply: JsonReply): NamedSaveFailure {
-    switch (reply.status) {
+    const { status } = reply
+    switch (status) {
         case 412:
-            return { ok: false, kind: 'conflict', message: FAILURE_TEXT.conflict }
+            return { ok: false, kind: 'conflict', message: FAILURE_TEXT.conflict, status }
         case 401:
         case 403:
-            return { ok: false, kind: 'forbidden', message: FAILURE_TEXT.forbidden }
+            return { ok: false, kind: 'forbidden', message: FAILURE_TEXT.forbidden, status }
         case 404:
-            return { ok: false, kind: 'not-found', message: FAILURE_TEXT['not-found'] }
+            return { ok: false, kind: 'not-found', message: FAILURE_TEXT['not-found'], status }
         default:
-            return { ok: false, kind: 'other', message: saveFailureMessage(reply.status, reply.retryAfter, reply.body) }
+            return { ok: false, kind: 'other', message: saveFailureMessage(status, reply.retryAfter, reply.body), status }
     }
 }
 

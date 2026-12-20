@@ -58,6 +58,15 @@ describe('PageHelp markup', () => {
         expect(text).toMatch(/Units chart draws one unit line[^]*also draws the red vertical line/)
     })
 
+    it('describes the Search view by name in the second section, titled for three views, not two', () => {
+        const editors = sections[1]
+        expect(editors).toContain('id="help-editors"')
+        const text = editors.replace(/<[^>]*>/g, '')
+        expect(editors).toMatch(/<h3[^>]*>The three editor views<\/h3>/)
+        expect(text).not.toMatch(/two editor views/)
+        expect(text).toMatch(/The Search view tries many versions of the build/)
+    })
+
     it('describes the side-by-side compare table without naming a pin', () => {
         const compare = sections.find((section) => section.includes('id="help-compare"')) ?? ''
         const text = compare.replace(/<[^>]*>/g, '')

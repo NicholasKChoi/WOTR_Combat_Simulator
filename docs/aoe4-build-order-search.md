@@ -3,7 +3,8 @@
 A build search takes a build written as paste text with a few free parameters (the number of farms, the time a
 building goes up, the villagers on a resource) and looks for the values that score best. It simulates each
 candidate with the normal engine, so a result is what the page would show for that text. The code is in
-`lib/aoe4-build-order/search/`; the command that runs it is `npm run build-search`.
+`lib/aoe4-build-order/search/`; the command that runs it is `npm run build-search`. The page's Search view runs the
+same search in the browser; see [Searching from the page](aoe4-build-order-ui.md#searching-from-the-page).
 
 Everything here is deterministic: the same template, game data, seed and budget give the same candidates in the
 same order.
