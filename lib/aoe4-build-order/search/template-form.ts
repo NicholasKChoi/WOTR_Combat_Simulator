@@ -161,9 +161,13 @@ function readDirectiveIntoForm(form: SearchForm, { word, args }: SearchDirective
   return read !== undefined && read(form, args === '' ? [] : args.split(/\s+/), args);
 }
 
+export function copySearchForm(form: SearchForm): SearchForm {
+  return { ...form, holes: form.holes.map((hole) => ({ ...hole })), ageBy: { ...form.ageBy } };
+}
+
 /** Moves each readable `#search` line of the body into its form field; an unreadable line stays in the body and is reported at its body line. */
 export function importSearchDirectives(form: SearchForm, body: string): { form: SearchForm; body: string; issues: TemplateIssue[] } {
-  const next: SearchForm = { ...form, holes: form.holes.map((hole) => ({ ...hole })), ageBy: { ...form.ageBy } };
+  const next = copySearchForm(form);
   const moved = new Set<number>();
   const issues: TemplateIssue[] = [];
   for (const directive of readSearchDirectives(body).directives) {

@@ -108,12 +108,15 @@ describe('createSearchRun messages', () => {
         expect(last().terminated).toBe(1)
     })
 
-    it('gives issues with the issues and formLines and terminates the worker', () => {
+    it('gives issues with the issues, formLines and the form at start, and terminates the worker', () => {
         const { controller, last } = harness()
-        controller.start(FORM, BODY)
+        const form = { ...FORM, holes: FORM.holes.map((h) => ({ ...h })) }
+        controller.start(form, BODY)
+        form.name = 'changed'
+        form.holes[0].name = 'changed'
         const issues = [issueAt(2)]
         last().emit({ type: 'issues', runId: last().posts[0].runId, issues })
-        expect(controller.getState()).toEqual({ status: 'issues', issues, formLines: composeSearchTemplate(FORM, BODY).formLines })
+        expect(controller.getState()).toEqual({ status: 'issues', issues, formLines: composeSearchTemplate(FORM, BODY).formLines, form: FORM })
         expect(last().terminated).toBe(1)
     })
 
@@ -267,12 +270,16 @@ describe('createSearchRun #search lines in the body', () => {
 
     it('gives one directive issue per #search body line at the template line, and creates no worker', () => {
         const { controller, make } = harness()
-        controller.start(FORM, BODY_WITH_DIRECTIVES)
+        const form = { ...FORM, holes: FORM.holes.map((h) => ({ ...h })) }
+        controller.start(form, BODY_WITH_DIRECTIVES)
+        form.name = 'changed'
+        form.holes[0].name = 'changed'
         const { formLines } = composeSearchTemplate(FORM, BODY_WITH_DIRECTIVES)
         const state = controller.getState()
         expect(state).toEqual({
             status: 'issues',
             formLines,
+            form: FORM,
             issues: [
                 { code: 'directive', message: DIRECTIVE_IN_BODY_MESSAGE, line: formLines + 2 },
                 { code: 'directive', message: DIRECTIVE_IN_BODY_MESSAGE, line: formLines + 5 },

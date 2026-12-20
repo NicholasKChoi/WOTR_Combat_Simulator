@@ -57,11 +57,11 @@ interface ListedIssue {
     location: TemplateIssueLocation
 }
 
-function listIssues(run: SearchRunState, form: SearchForm, moveIssues: readonly TemplateIssue[]): ListedIssue[] {
+function listIssues(run: SearchRunState, moveIssues: readonly TemplateIssue[]): ListedIssue[] {
     const moved = moveIssues.map((issue, i): ListedIssue => ({ key: `move-${i}`, text: `line ${issue.line}: ${issue.message}`, location: { where: 'body', line: issue.line } }))
     if (run.status !== 'issues') return moved
     const located = run.issues.map((issue, i): ListedIssue => {
-        const location = locateTemplateIssue(issue, run.formLines, form)
+        const location = locateTemplateIssue(issue, run.formLines, run.form)
         const text = location.where === 'body' ? `line ${location.line}: ${bodyIssueMessage(issue, run.formLines)}` : `${fieldName(location)}: ${bodyIssueMessage(issue, run.formLines)}`
         return { key: `issue-${i}`, text, location }
     })
@@ -122,7 +122,7 @@ export interface SearchPanelViewProps {
 
 export function SearchPanelView(props: SearchPanelViewProps) {
     const { form, run, moveIssues, addToSet, onFormChange } = props
-    const issues = listIssues(run, form, moveIssues)
+    const issues = listIssues(run, moveIssues)
     const marks = marksOf(issues)
     const set = (patch: Partial<SearchForm>) => onFormChange({ ...form, ...patch })
     const textField = (field: TextField) => (

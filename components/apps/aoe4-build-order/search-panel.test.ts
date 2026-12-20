@@ -38,10 +38,10 @@ function view(patch: Partial<SearchPanelViewProps> = {}): string {
     return renderToStaticMarkup(createElement(SearchPanelView, props))
 }
 
-const issuesState = (form: SearchForm, body: string, issues: TemplateIssue[]): Partial<SearchPanelViewProps> => ({
+const issuesState = (form: SearchForm, body: string, issues: TemplateIssue[], runForm: SearchForm = form): Partial<SearchPanelViewProps> => ({
     form,
     body,
-    run: { status: 'issues', issues, formLines: composeSearchTemplate(form, body).formLines },
+    run: { status: 'issues', issues, formLines: composeSearchTemplate(runForm, body).formLines, form: runForm },
 })
 
 const tags = (markup: string): string[] => markup.match(/<[a-z][^>]*>/g) ?? []
@@ -74,6 +74,15 @@ describe('SearchPanelView issues', () => {
         const markup = view(issuesState(DEFAULT_SEARCH_FORM, 'x', [{ code: 'directive', message: 'budget 0 is outside 1..20000', line: 5 }]))
         expect(invalidTags(markup).map((t) => /data-testid="([^"]+)"/.exec(t)?.[1])).toEqual(['search-budget'])
         expect(textOf(markup, 'search-issue')).toBe('Budget (candidates): budget 0 is outside 1..20000')
+    })
+
+    it('keeps an issue on the field of the run after a form edit adds a line above it', () => {
+        const issues: TemplateIssue[] = [{ code: 'directive', message: 'budget 0 is outside 1..20000', line: 5 }]
+        const edited = { ...DEFAULT_SEARCH_FORM, name: 'Mine' }
+        expect(composeSearchTemplate(edited, 'x').formLines).toBeGreaterThan(composeSearchTemplate(DEFAULT_SEARCH_FORM, 'x').formLines)
+        const markup = view(issuesState(edited, 'x', issues, DEFAULT_SEARCH_FORM))
+        expect(textOf(markup, 'search-issue')).toBe('Budget (candidates): budget 0 is outside 1..20000')
+        expect(invalidTags(markup).map((t) => /data-testid="([^"]+)"/.exec(t)?.[1])).toEqual(['search-budget'])
     })
 
     it('marks the row of a hole issue by its index and no other field', () => {

@@ -1,6 +1,6 @@
 import { parseTemplateSeconds, readSearchDirectives } from '../../../lib/aoe4-build-order/search/template'
 import type { TemplateIssue } from '../../../lib/aoe4-build-order/search/template'
-import { composeSearchTemplate } from '../../../lib/aoe4-build-order/search/template-form'
+import { composeSearchTemplate, copySearchForm } from '../../../lib/aoe4-build-order/search/template-form'
 import type { SearchForm } from '../../../lib/aoe4-build-order/search/template-form'
 import type { SearchProgress, SearchWorkerMessage, SearchWorkerRequest } from '../../../lib/aoe4-build-order/search/worker-protocol'
 
@@ -14,7 +14,7 @@ export interface SearchRunTemplate {
 
 export type SearchRunState =
     | { status: 'idle' }
-    | { status: 'issues'; issues: TemplateIssue[]; formLines: number }
+    | { status: 'issues'; issues: TemplateIssue[]; formLines: number; form: SearchForm }
     | { status: 'running' | 'done' | 'stopped'; progress: SearchProgress; stoppedBy?: 'budget' | 'exhausted' | 'stopped'; template: SearchRunTemplate }
     | { status: 'failed'; message: string; progress: SearchProgress | null; template: SearchRunTemplate | null }
 
@@ -31,8 +31,6 @@ export const DIRECTIVE_IN_BODY_MESSAGE = 'Move this line into the search form (u
 export const COULD_NOT_START_MESSAGE = 'The search could not start in this browser.'
 
 const EMPTY_PROGRESS: SearchProgress = { evaluated: 0, budget: 0, best: [], rejected: [] }
-
-const copyForm = (form: SearchForm): SearchForm => ({ ...form, holes: form.holes.map((hole) => ({ ...hole })), ageBy: { ...form.ageBy } })
 
 interface Run {
     id: number
@@ -66,7 +64,7 @@ export function createSearchRun(deps: { createWorker: () => Worker }, onChange: 
             return
         }
         end()
-        if (message.type === 'issues') set({ status: 'issues', issues: message.issues, formLines })
+        if (message.type === 'issues') set({ status: 'issues', issues: message.issues, formLines, form: template.form })
         else if (message.type === 'done') set({ status: 'done', progress: message.progress, stoppedBy: message.stoppedBy, template })
         else set({ status: 'failed', message: message.message, progress: mine.received, template })
     }
@@ -79,7 +77,7 @@ export function createSearchRun(deps: { createWorker: () => Worker }, onChange: 
         const directives = readSearchDirectives(body).directives
         if (directives.length > 0) {
             const issues = directives.map(({ line }) => ({ code: 'directive' as const, message: DIRECTIVE_IN_BODY_MESSAGE, line: composed.formLines + line }))
-            set({ status: 'issues', issues, formLines: composed.formLines })
+            set({ status: 'issues', issues, formLines: composed.formLines, form: copySearchForm(form) })
             return
         }
         let worker: Worker
@@ -89,7 +87,7 @@ export function createSearchRun(deps: { createWorker: () => Worker }, onChange: 
             set({ status: 'failed', message: COULD_NOT_START_MESSAGE, progress: null, template: null })
             return
         }
-        const template = { durationSeconds: parseTemplateSeconds(form.durationText) ?? 0, name: form.name.trim(), form: copyForm(form) }
+        const template = { durationSeconds: parseTemplateSeconds(form.durationText) ?? 0, name: form.name.trim(), form: copySearchForm(form) }
         const mine: Run = { id: runId, worker, template, formLines: composed.formLines, received: null }
         run = mine
         worker.onmessage = (event: MessageEvent<SearchWorkerMessage>) => handle(mine, event.data)
