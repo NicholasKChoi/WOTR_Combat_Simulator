@@ -5,7 +5,8 @@ import { expandSearchTemplate, parseSearchTemplate } from '../../../lib/aoe4-bui
 import { templateOf } from '../../../lib/aoe4-build-order/search/test-helpers'
 import { BEST_ROWS, SEARCH_PROGRESS_INTERVAL } from '../../../lib/aoe4-build-order/search/worker-protocol'
 import type { SearchWorkerMessage } from '../../../lib/aoe4-build-order/search/worker-protocol'
-import { ENGLISH } from '../../../lib/aoe4-build-order/test-helpers'
+import type { CivId } from '../../../lib/aoe4-build-order/model'
+import { ABBASID, ENGLISH } from '../../../lib/aoe4-build-order/test-helpers'
 import { handleSearchStart } from './search-worker-handler'
 
 const engine = vi.hoisted(() => ({ calls: 0, throwAt: 0, thrown: undefined as unknown }))
@@ -64,20 +65,26 @@ interface Run {
     messages: SearchWorkerMessage[]
     // Each message as it was when posted.
     atPost: SearchWorkerMessage[]
+    // The civ of each data load.
+    loads: CivId[]
 }
 
 function run(text: string, now: () => number = steppedClock(SEARCH_PROGRESS_INTERVAL)): Run {
     const messages: SearchWorkerMessage[] = []
     const atPost: SearchWorkerMessage[] = []
+    const loads: CivId[] = []
     handleSearchStart({ type: 'start', runId: RUN_ID, templateText: text }, {
         post: (message) => {
             messages.push(message)
             atPost.push(structuredClone(message))
         },
-        data: ENGLISH,
+        data: (civ) => {
+            loads.push(civ)
+            return civ === 'abbasid' ? ABBASID : ENGLISH
+        },
         now,
     })
-    return { messages, atPost }
+    return { messages, atPost, loads }
 }
 
 function done(messages: SearchWorkerMessage[]): Extract<SearchWorkerMessage, { type: 'done' }> {
@@ -111,6 +118,26 @@ describe('handleSearchStart finish', () => {
         expect(finish.progress.evaluated).toBe(stoppedBy === 'budget' ? budget : 30)
         expect(finish.progress.budget).toBe(budget)
         expect(messages.map((message) => message.runId)).toStrictEqual(messages.map(() => RUN_ID))
+    })
+})
+
+describe('handleSearchStart data', () => {
+    const civText = (line: string) => withBudget([line, ...HOUSES], 6)
+
+    it.each<[string, string, CivId]>([
+        ['civ: abbasid', civText('civ: abbasid'), 'abbasid'],
+        ['no civ line', withBudget(HOUSES, 6), 'english'],
+        ['an unknown civ id', civText('civ: french'), 'english'],
+    ])('loads the data of the template civ for a template with %s', (_label, text, civ) => {
+        expect(run(text).loads).toStrictEqual([civ])
+    })
+
+    it('finishes an Abbasid template on the Abbasid data with candidates whose best text starts with the civ line', () => {
+        const { messages } = run(civText('civ: abbasid'))
+        expect(types(messages).at(-1)).toBe('done')
+        const { best } = done(messages).progress
+        expect(best.length).toBeGreaterThan(0)
+        expect(best[0].text).toMatch(/^civ: abbasid\nstart /)
     })
 })
 

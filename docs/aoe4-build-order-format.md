@@ -9,7 +9,8 @@ request and response contract (see [Route](#route)).
 
 ## Build order input
 
-**JSON.** A `BuildOrder` is `{ civ, name, source?, start?, steps }` with `civ` = `english`.
+**JSON.** A `BuildOrder` is `{ civ, name, source?, start?, steps }` with `civ` a `CivId`, `english` or
+`abbasid`; `english` is the default civ, which paste text with no civ line gets (see Paste format).
 `BuildStart` is `{ villagers?, rally? }`: `villagers` maps node refs to villager counts at t=0 (see
 [Starting state and population](aoe4-build-order.md#model-rules)), and `rally` is the rally node for starting villager producers. Each `BuildStep` has an
 optional `trigger` and one `action`:
@@ -65,8 +66,34 @@ unchanged; the paste parser reports no node issue of its own.
 `houseBuilderSource: "gold#2"` and a `trips["gold#2"]` key are `unknown-id` (`unknown node "gold#2"`).
 `houseBuilderSource: "gold"` means deposit 1, and every deposit shares the `trips.gold` timings.
 
-**Paste format.** One step per line. `#` comment lines and blank lines are ignored. An optional trigger
-prefix comes first, then the action:
+**Paste format.** An optional civ line, an optional `start` line, then one step per line. `#` comment lines and
+blank lines are ignored.
+
+The civ line is `civ: <id>`: the token `civ:`, whitespace, then one civ id token, for example
+`civ: abbasid`. It sets the order's `civ`; text without one gets `english`. These rules decide it:
+
+- It must come before every line that is not blank or a `#` line, whether or not that line parses: before the
+  `start` line, every step, and every line that fails to parse. Blank, `#` comment and `#search` lines before it
+  are allowed and keep their line numbers.
+- Only the first civ line can set the civ. A civ line is one whose first token is exactly `civ:`, so
+  `civ:abbasid` (no space) is not a civ line; it fails as any unknown line does.
+- `civ: english` written out is accepted, and `formatBuildOrderText` omits the line for an `english` order, so
+  English text has no civ line. For any other civ it writes `civ: <id>` as the first line.
+- A rejected civ line is a `syntax` issue on that line; when the first civ line is rejected the order's civ is
+  `english`. Each civ line gets at most one issue, checked in this order:
+  - a civ line after the first: `only one civ line is allowed` (it never sets the civ, whether or not the first
+    was valid);
+  - a first civ line after a line that is not blank or a `#` line: `the civ line must come before the start line
+    and every step`;
+  - a first civ line with no id: `expected a civ id, got end of line`; with a token after the id:
+    `unexpected token '<token>'`;
+  - an id that is not a civ: `unknown civ "<id>"`.
+
+Validation then checks the order, its civ included, against the catalog it is given: a civ other than the
+catalog's is the catalog's `unknown-id` issue `civ: unknown civ "<id>"`, which `textToBuildOrder` places on the
+civ line (see Issues).
+
+On a step line an optional trigger prefix comes first, then the action:
 
 | line prefix | trigger | action syntax |
 |---|---|---|
@@ -152,12 +179,13 @@ Grammar details:
   repeated node, a second `start`, or a `start` after a step is a `syntax` issue. Only a step line that
   parsed counts as a step here: a line that fails to parse is its own issue and does not make a later `start`
   an issue. A `start` line that fails to parse still counts as the first `start`. `formatBuildOrderText`
-  emits it first, with nodes in node-ref order (`gold`, then `gold#2`..`gold#8`).
+  emits it first, after the civ line when it writes one, with nodes in node-ref order (`gold`, then `gold#2`..`gold#8`).
 
 **Issues.** Problems with the input are `BuildOrderIssue`s `{ code, message, step?, line?, suggestion? }`. Only the
 page-side paste conversion (`textToBuildOrder`) sets `line`: a validation issue on a parsed paste step carries
 both `step` and the 1-based `line` when the text parses, and `line` only while another line fails to parse; a `syntax` issue raised while parsing a paste line carries `line` only, as
-does a paste `start` issue. The route never sets `line`: a JSON step issue carries `step` only and a JSON
+does a paste `start` issue. A civ-line `syntax` issue carries the civ line, and so does the catalog's
+`civ: unknown civ "<id>"` issue when the text has an accepted civ line, whether or not the rest parses. The route never sets `line`: a JSON step issue carries `step` only and a JSON
 `start` issue carries neither. The codes are complete and the
 same for JSON and paste. `suggestion` is set only on an `unknown-id` issue for a unit, building, producer,
 technology, research `at` or node field, and on an `unknown-trigger-kind` issue: it is the closest catalog
@@ -168,7 +196,7 @@ length (at least 1), and is absent when nothing is that close.
 |---|---|
 | `syntax` | text cannot be parsed, or JSON structure is wrong: bad paste grammar, a step that is not an object, a missing or mistyped field, an unknown `action` value, a wrong-typed `trigger` |
 | `unknown-trigger-kind` | the trigger's `kind` is not `time`, `villagers`, `depleted` or `bank` (an omitted trigger means no condition) (paste: unknown line prefix is `syntax`, and so is a `when` or `whenever` line that matches none of the forms above) |
-| `unknown-id` | a well-formed id not in the civilization's data (unit, producer, building, technology, node, resource, civilization), including an unknown `start` node key |
+| `unknown-id` | a well-formed id not in the civilization's data (unit, producer, building, technology, node, resource, civilization), including an unknown `start` node key; in paste the civ comes from the civ line, and a civ id that is not a `CivId` is a `syntax` issue on that line instead |
 | `unsupported-tech`, `unknown-tech-effect` | a technology rejected by `classifyTech` for its effects or, for an upgrade, a missing upgrade target |
 | `unmodeled-age-up` | a technology that is an age-up the simulator does not model yet (class `age_up_upgrade`, the Abbasid wings) |
 | `out-of-range` | a number outside `SIM_INPUT_BOUNDS` (including a `start.villagers` value outside 0..200 and a trigger `atLeast` outside 0..100,000), a non-integer, or a non-finite number; also a gold deposit number outside 2..8 (Node references) |

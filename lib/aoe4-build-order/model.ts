@@ -273,8 +273,10 @@ export interface BuildOrderNote {
   properties: string[];
 }
 
-// Pasted-text line numbers, 1-based. steps[i] is the line of order.steps[i]; no start means no start line.
+// Pasted-text line numbers, 1-based. steps[i] is the line of order.steps[i]; no start means no start line, and no
+// civ means no accepted civ line.
 export interface BuildOrderLines {
+  civ?: number;
   start?: number;
   steps: number[];
 }

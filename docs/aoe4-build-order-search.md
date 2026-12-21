@@ -16,6 +16,15 @@ additions: `{expr}` holes, `#if` and `#repeat` blocks, and `#search` directive l
 `#search`, `#if`, `#repeat` or `#end` line is a comment, as in paste text. The `skip after Ns` suffix is part of
 the paste grammar and is described in the format doc.
 
+A template names its civ with the paste text's `civ: <id>` line, under the same rule: the first line whose first
+token is `civ:` counts, and only when no line before it is anything but blank or a `#` line (`#search`, `#if`,
+`#repeat` and `#end` lines included). A step line with `{expr}` holes before it makes it misplaced. A template
+without an accepted civ line is English. The template's civ picks the game data the search runs on (see The
+runner), and the line is written out like any other text line. The civ is read from the raw template, so a civ line
+inside an `#if` block counts even when a point skips the block. A point that skips it writes text with no civ line,
+which parses as English and so fails validation against non-English data: when the start point skips it, that is a
+`paste` issue; when another grid point skips it, that point is an `invalid` candidate.
+
 ### Holes and expressions
 
 A hole is a parameter the search chooses. `#search hole` declares it and the text uses it as `{expr}` anywhere in
@@ -70,7 +79,7 @@ A template with any issue is rejected, and every issue carries its 1-based templ
 | `hole` | a `{name}` or block expression naming no declared hole; a declared hole used nowhere |
 | `expr` | an expression syntax error (`{F+}`, unbalanced parentheses, a comparison inside `{}`) |
 | `block` | `#end` with no open block, a block left open at the end of the file, nesting deeper than 8 |
-| `paste` | the text written out at the start point is rejected by the paste parser; the line is the template line it came from, and the message starts with `at start point: ` |
+| `paste` | the text written out at the start point is rejected by the paste parser; the line is the template line it came from, and the message starts with `at start point: `. Also the template's civ differing from the search data's civ, `template civ "<template civ>" does not match the search data "<data civ>"`, on the first line whose first token is `civ:` (accepted or not) or else line 1; it is reported with the template's other issues |
 | `empty` | no holes declared |
 
 ## Scoring
@@ -126,7 +135,9 @@ npm run build-search -- <template file> [--seed N] [--budget N] [--save [name]] 
 
 It needs Node and, only for `--save`, network access to the site. The pieces are `search/cli-format.ts`
 (arguments, text, the save request), `search/cli-run.ts` (the whole flow with its input and output injected) and
-`scripts/build-search.ts` (the one file that reads the file system, the network and the process).
+`scripts/build-search.ts` (the one file that reads the file system, the network and the process). Once it has read
+the template, the runner loads the game data of the template's civ, and the page's search worker does the same, so a
+template with `civ: abbasid` runs on the Abbasid data and one with no civ line on the English data.
 
 | flag | meaning |
 |------|---------|

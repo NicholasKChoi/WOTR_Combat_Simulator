@@ -2,7 +2,7 @@
 import type { GameData } from '../data';
 import { formatMinSec } from '../format-time';
 import type { SpendCategory } from '../model';
-import { SECONDS, quote } from '../parse-text';
+import { SECONDS, firstCivLine, quote, textCiv } from '../parse-text';
 import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../schema';
 import { textToBuildOrder } from '../text-to-build';
 
@@ -484,7 +484,7 @@ function pasteIssues(template: SearchTemplate, data: GameData): TemplateIssue[] 
     .sort((a, b) => a.line - b.line);
 }
 
-/** Parses a search template in one pass, returning it or its issues sorted by template line; `data` gives the catalog for the start-point paste check, which runs only when no other issue was found. */
+/** Parses a search template in one pass, returning it or its issues sorted by template line; `data` gives the civ the template must have (its `textCiv`) and the catalog for the start-point paste check, which runs only when no other issue was found. */
 export function parseSearchTemplate(text: string, data: GameData): { ok: true; template: SearchTemplate } | { ok: false; issues: TemplateIssue[] } {
   const state: ParseState = {
     issues: [],
@@ -520,6 +520,10 @@ export function parseSearchTemplate(text: string, data: GameData): { ok: true; t
   state.issues.push(...fitIssues(state));
   if (state.holeLines.size === 0) state.issues.push({ code: 'empty', message: "no holes declared; add a '#search hole' line", line: 1 });
   state.issues.push(...holeIssues(state));
+  const civ = textCiv(text);
+  if (civ !== data.civ) {
+    state.issues.push({ code: 'paste', message: `template civ "${civ}" does not match the search data "${data.civ}"`, line: firstCivLine(text) ?? 1 });
+  }
   if (state.issues.length > 0) return { ok: false, issues: state.issues.sort((a, b) => a.line - b.line) };
   state.template.constraints.ages.sort((a, b) => a.age - b.age);
   const template: SearchTemplate = { ...state.template, lines: state.root, holes: state.holes };

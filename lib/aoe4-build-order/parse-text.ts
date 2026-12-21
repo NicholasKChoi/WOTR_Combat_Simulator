@@ -1,7 +1,8 @@
-// Paste text <-> BuildOrder. Grammar only: ids, bounds and cross-field rules are checked by validation.
+// Paste text <-> BuildOrder, with an optional first `civ: <id>` line naming the civ. Grammar only: ids, bounds and
+// cross-field rules are checked by validation.
 import { formatMinSec } from './format-time';
-import { NODE_REFS, shortText } from './model';
-import type { BuildOrder, BuildOrderIssue, BuildOrderLines, BuildStart, BuildStep, FiniteNodeRef, NodeRef, ResourceKind, Trigger } from './model';
+import { DEFAULT_CIV, NODE_REFS, isCivId, shortText } from './model';
+import type { BuildOrder, BuildOrderIssue, BuildOrderLines, BuildStart, BuildStep, CivId, FiniteNodeRef, NodeRef, ResourceKind, Trigger } from './model';
 
 /** The result of parsing paste text: the order with its line numbers, or syntax issues with the partial order (Build order input). */
 export type ParseTextResult =
@@ -266,7 +267,78 @@ function parseStart(t: Tokens): BuildStart {
   return start;
 }
 
-/** Parses paste text, one step per line, into a BuildOrder with its source line numbers; grammar errors are `syntax` issues (Build order input). */
+const CIV_WORD = 'civ:';
+
+type LineKind = 'skipped' | 'civ' | 'content';
+
+function textLineTokens(text: string): string[][] {
+  return text.split('\n').map((raw) => raw.split(WHITESPACE).filter((token) => token !== ''));
+}
+
+// Lexical only, so a line that fails to parse, or a search-template step holding `{...}` holes, is still content.
+function lineKind(tokens: readonly string[]): LineKind {
+  if (tokens.length === 0 || tokens[0].startsWith('#')) {
+    return 'skipped';
+  }
+  return tokens[0] === CIV_WORD ? 'civ' : 'content';
+}
+
+interface CivScan {
+  civ: CivId;
+  line?: number;
+  problems: Map<number, string>;
+}
+
+function civLineProblem(tokens: readonly string[], sawCivLine: boolean, sawContent: boolean): string | undefined {
+  if (sawCivLine) {
+    return 'only one civ line is allowed';
+  }
+  if (sawContent) {
+    return 'the civ line must come before the start line and every step';
+  }
+  if (tokens.length < 2) {
+    return `expected a civ id, got ${quote(undefined)}`;
+  }
+  if (tokens.length > 2) {
+    return `unexpected token ${quote(tokens[2])}`;
+  }
+  return isCivId(tokens[1]) ? undefined : `unknown civ "${shortText(tokens[1])}"`;
+}
+
+function scanCivLines(lines: readonly string[][]): CivScan {
+  const scan: CivScan = { civ: DEFAULT_CIV, problems: new Map() };
+  let sawCivLine = false;
+  let sawContent = false;
+  lines.forEach((tokens, index) => {
+    const kind = lineKind(tokens);
+    sawContent ||= kind === 'content';
+    if (kind !== 'civ') {
+      return;
+    }
+    const problem = civLineProblem(tokens, sawCivLine, sawContent);
+    sawCivLine = true;
+    if (problem !== undefined) {
+      scan.problems.set(index + 1, problem);
+    } else {
+      scan.civ = tokens[1] as CivId;
+      scan.line = index + 1;
+    }
+  });
+  return scan;
+}
+
+/** The civ parseBuildOrderText puts on the order for this text, read without a full parse; DEFAULT_CIV when no civ line is accepted (Build order input). */
+export function textCiv(text: string): CivId {
+  return scanCivLines(textLineTokens(text)).civ;
+}
+
+/** The 1-based line of the first line whose first token is `civ:`, accepted or not, or undefined when there is none. */
+export function firstCivLine(text: string): number | undefined {
+  const index = textLineTokens(text).findIndex((tokens) => lineKind(tokens) === 'civ');
+  return index < 0 ? undefined : index + 1;
+}
+
+/** Parses paste text, an optional first `civ:` line then one step per line, into a BuildOrder with its source line numbers; grammar errors are `syntax` issues (Build order input). */
 export function parseBuildOrderText(text: string): ParseTextResult {
   const steps: BuildStep[] = [];
   const lines: BuildOrderLines = { steps: [] };
@@ -274,11 +346,23 @@ export function parseBuildOrderText(text: string): ParseTextResult {
   let start: BuildStart | undefined;
   let sawStart = false;
   let sawStep = false;
+  const tokenLines = textLineTokens(text);
+  const civ = scanCivLines(tokenLines);
+  if (civ.line !== undefined) {
+    lines.civ = civ.line;
+  }
 
-  text.split('\n').forEach((raw, index) => {
+  tokenLines.forEach((tokens, index) => {
     const line = index + 1;
-    const tokens = raw.split(WHITESPACE).filter((token) => token !== '');
-    if (tokens.length === 0 || tokens[0].startsWith('#')) {
+    const kind = lineKind(tokens);
+    if (kind === 'skipped') {
+      return;
+    }
+    if (kind === 'civ') {
+      const problem = civ.problems.get(line);
+      if (problem !== undefined) {
+        issues.push({ code: 'syntax', message: `line ${line}: ${problem}`, line });
+      }
       return;
     }
     let isStart = false;
@@ -319,7 +403,7 @@ export function parseBuildOrderText(text: string): ParseTextResult {
     sawStart ||= isStart;
   });
 
-  const order: BuildOrder = { civ: 'english', name: PASTED_ORDER_NAME, steps };
+  const order: BuildOrder = { civ: civ.civ, name: PASTED_ORDER_NAME, steps };
   if (start !== undefined) {
     order.start = start;
   }
@@ -412,9 +496,12 @@ export function formatBuildStep(step: BuildStep): string {
   return words(formatTrigger(step), formatAction(step), skip);
 }
 
-/** Formats a BuildOrder as paste text, one line per step. Total: never throws. Numbers print as String(n), so only non-negative integer orders re-parse equal (Build order input). */
+/** Formats a BuildOrder as paste text, one line per step; a civ other than DEFAULT_CIV is written as a first `civ:` line, and English is omitted. Total: never throws. Numbers print as String(n), so only non-negative integer orders re-parse equal (Build order input). */
 export function formatBuildOrderText(order: BuildOrder): string {
   const out: string[] = [];
+  if (order.civ !== DEFAULT_CIV) {
+    out.push(`${CIV_WORD} ${order.civ}`);
+  }
   const start = order.start === undefined ? undefined : formatStart(order.start);
   if (start !== undefined) {
     out.push(start);

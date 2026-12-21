@@ -128,7 +128,7 @@ The page's Search view ([Searching from the page](../../docs/aoe4-build-order-ui
 - `search-panel.tsx`: `SearchPanel`, the Search view's form, body, run controls and table.
 - `search-table-model.ts`: `searchTableModel`, what the results table shows.
 - `search-worker-handler.ts`: `handleSearchStart`, one search run with its messages posted.
-- `search.worker.ts`: the Web Worker entry, which runs `handleSearchStart` on `loadGameData('english')`.
+- `search.worker.ts`: the Web Worker entry, which runs `handleSearchStart` with `loadGameData`, so each run loads the data of its template's civ.
 - `search-add-to-set.ts`: `bestBuildName`, `addToSetPlan` and `addToSetFailureMessage`, the Add to set decisions.
 
 ### Test support

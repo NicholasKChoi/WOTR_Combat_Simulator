@@ -1,5 +1,7 @@
 // The whole build-search command with its input and output injected, so it runs without a process. Browser-safe.
 import type { GameData } from '../data';
+import type { CivId } from '../model';
+import { textCiv } from '../parse-text';
 import { buildOrderCatalog } from '../schema';
 import { textToBuildOrder } from '../text-to-build';
 import { USAGE, candidateLine, noBestLines, parseCliArguments, saveName, saveNamedBuild, summaryLines } from './cli-format';
@@ -24,8 +26,8 @@ function readTemplateText(options: CliOptions, io: CliIo): { ok: true; text: str
   }
 }
 
-/** Runs the command: arguments, template, search, summary and `--save`; returns the exit code (0 ok, 1 template issues, 2 usage or unreadable file, 3 no best, 4 save failed). */
-export async function runBuildSearch(argv: readonly string[], io: CliIo, data: GameData): Promise<number> {
+/** Runs the command: arguments, template, search, summary and `--save`, on the data `loadData` gives for the template's civ; returns the exit code (0 ok, 1 template issues, 2 usage or unreadable file, 3 no best, 4 save failed). */
+export async function runBuildSearch(argv: readonly string[], io: CliIo, loadData: (civ: CivId) => GameData): Promise<number> {
   const args = parseCliArguments(argv);
   if (!args.ok) {
     io.write(args.message);
@@ -38,6 +40,7 @@ export async function runBuildSearch(argv: readonly string[], io: CliIo, data: G
     io.write(file.message);
     return EXIT.usage;
   }
+  const data = loadData(textCiv(file.text));
   const parsed = parseSearchTemplate(file.text, data);
   if (!parsed.ok) {
     for (const issue of parsed.issues) io.write(`line ${issue.line}: ${issue.message}`);
