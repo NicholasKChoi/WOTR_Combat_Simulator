@@ -121,6 +121,23 @@ describe('SearchPanelView controls', () => {
         expect(tag(markup, 'search-add-hole').includes('disabled')).toBe(disabled)
     })
 
+    it('shows the Holes heading, the {NAME} hint and the empty-state line at zero rows, and no column labels', () => {
+        const markup = view({ form: withHoles(0) })
+        expect(markup).toContain('>Holes</div>')
+        expect(textOf(markup, 'search-holes-hint')).toContain('{NAME}')
+        expect(textOf(markup, 'search-holes-hint')).toContain('Copy build into the template does not add holes')
+        expect(textOf(markup, 'search-holes-empty')).toBe('No holes yet. Add one to search over a number.')
+        expect(markup).not.toContain('data-testid="search-holes-labels"')
+    })
+
+    it.each([1, 3])('with %i hole rows, shows the Name, Values and Start labels with the values example and no empty-state line', (count) => {
+        const markup = view({ form: withHoles(count) })
+        expect(textOf(markup, 'search-holes-hint')).toContain('{NAME}')
+        expect(markup).not.toContain('data-testid="search-holes-empty"')
+        const labels = markup.slice(markup.indexOf('data-testid="search-holes-labels"'), markup.indexOf('data-testid="search-hole"'))
+        expect(labels.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|')).toContain('|Name|Values| |(e.g. 6..25)|Start|')
+    })
+
     it('disables Apply and Add to set for the empty state and for no run, and enables them with an accepted row', () => {
         const empty = view({ run: { status: 'running', progress: EMPTY, template: template(DEFAULT_SEARCH_FORM) } })
         expect(tag(empty, 'search-apply')).toContain('disabled')

@@ -335,6 +335,24 @@ test.describe('the Search view', () => {
     await expect.poll(() => workers[0].closed).toBe(true)
   })
 
+  test('the Holes section is visible with no rows, and Add hole swaps the empty-state line for the row labels', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    const holes = byId(page, 'search-holes')
+    await expect(page.getByText('Holes', { exact: true })).toBeVisible()
+    await expect(byId(page, 'search-holes-hint')).toBeVisible()
+    await expect(byId(page, 'search-holes-hint')).toContainText('{NAME}')
+    await expect(byId(page, 'search-holes-empty')).toBeVisible()
+    await expect(holes.getByText('Name', { exact: true })).toHaveCount(0)
+    expect((await holes.boundingBox())?.height ?? 0).toBeGreaterThan(0)
+
+    await byId(page, 'search-add-hole').click()
+    await expect(byId(page, 'search-holes-empty')).toHaveCount(0)
+    for (const label of ['Name', 'Start']) await expect(holes.getByText(label, { exact: true })).toBeVisible()
+    await expect(holes.getByText('Values', { exact: true })).toBeVisible()
+    await expect(holes.getByText('(e.g. 6..25)', { exact: true })).toBeVisible()
+  })
+
   test('Enter in a form field neither runs the search nor sends a simulate request', async ({ page }) => {
     const workers = trackWorkers(page)
     await openPage(page)
