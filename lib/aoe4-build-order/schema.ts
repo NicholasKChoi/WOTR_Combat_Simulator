@@ -157,7 +157,7 @@ export function nodeRefIssue(value: unknown, finiteOnly: boolean): NodeRefProble
   return null;
 }
 
-type RejectedTech = { code: 'unsupported-tech' | 'unknown-tech-effect'; property: string };
+type RejectedTech = { code: 'unsupported-tech' | 'unknown-tech-effect' | 'unmodeled-age-up'; property: string };
 
 /** What validation and the editor read from the game data: the step options plus start, rejected-tech, landmark and default-input facts (Build order input). */
 export interface BuildOrderCatalog extends StepOptions {
@@ -169,7 +169,7 @@ export interface BuildOrderCatalog extends StepOptions {
   defaultStart: BuildStart;
   // Starting buildings that produce villagers: start.rally is required when non-empty.
   startVillagerProducers: readonly string[];
-  // Every tech baseId with an entry classifyTech rejects, with the first rejection by age.
+  // Every tech baseId with an entry classifyTech rejects, with the first rejection by age: its code and the property or class that rejects it.
   rejectedTechs: Readonly<Record<string, RejectedTech>>;
   // Every unit baseId, producible or not, so an unproducible unit reads "cannot produce" rather than unknown.
   units: readonly string[];
@@ -327,6 +327,7 @@ function knownId(name: string, kind: CatalogKind, catalog: BuildOrderCatalog | u
     const id = value as string;
     if (kind === 'tech' && Object.hasOwn(catalog.rejectedTechs, id)) {
       const { code, property } = catalog.rejectedTechs[id];
+      if (code === 'unmodeled-age-up') return { code, text: `technology "${id}" is an age-up the simulator does not model yet` };
       return { code, text: `technology "${id}" is not supported: property ${property}` };
     }
     const ids = { building: catalog.buildings, unit: catalog.units, tech: catalog.techs }[kind];

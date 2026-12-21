@@ -256,7 +256,7 @@ export type SimWarning =
 
 /** A problem with the input: a code, a message and where it is (Build order input). */
 export interface BuildOrderIssue {
-  code: 'syntax' | 'unknown-trigger-kind' | 'unknown-id' | 'unsupported-tech' | 'unknown-tech-effect' | 'out-of-range' | 'invalid';
+  code: 'syntax' | 'unknown-trigger-kind' | 'unknown-id' | 'unsupported-tech' | 'unknown-tech-effect' | 'unmodeled-age-up' | 'out-of-range' | 'invalid';
   message: string;
   step?: number;
   line?: number;
@@ -279,12 +279,12 @@ export interface BuildOrderLines {
   steps: number[];
 }
 
-/** How the engine treats a technology or upgrade: supported, effects ignored or unmodeled, or rejected (Technologies). */
+/** How the engine treats a technology or upgrade: supported, effects ignored or unmodeled, or rejected with the property or class that rejects it (Technologies). */
 export type TechSupport =
   | { kind: 'supported' }
   | { kind: 'effects-ignored'; properties: string[] }
   | { kind: 'effects-unmodeled' }
-  | { kind: 'rejected'; code: 'unsupported-tech' | 'unknown-tech-effect'; property: string };
+  | { kind: 'rejected'; code: 'unsupported-tech' | 'unknown-tech-effect' | 'unmodeled-age-up'; property: string };
 
 /** A hand-entered effect row that adds to the snapshot's effects, with what grants it and when it applies (Model rules). */
 export interface OverlayEffect extends SnapshotEffect {

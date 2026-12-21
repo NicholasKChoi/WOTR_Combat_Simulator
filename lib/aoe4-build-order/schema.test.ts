@@ -19,7 +19,7 @@ import {
     nodeRefIssue,
     resolveSimInputs,
 } from './schema'
-import { ENGLISH, editGameData } from './test-helpers'
+import { ABBASID, ENGLISH, editGameData } from './test-helpers'
 
 const catalog = buildOrderCatalog(ENGLISH)
 
@@ -152,6 +152,27 @@ describe('checkBuildOrder ids and rules', () => {
             step: 0,
         })
         expect(catalog.techs).not.toContain(tech)
+    })
+
+    describe('on Abbasid data', () => {
+        const abbasidCatalog = buildOrderCatalog(ABBASID)
+        const ageUps = [...ABBASID.byId.values()].filter((e) => e.type === 'technology' && e.classes.includes('age_up_upgrade'))
+
+        it('lists every technology with the age-up class as rejected unmodeled-age-up and never as a tech', () => {
+            expect(ageUps.length).toBeGreaterThan(0)
+            for (const { baseId } of ageUps) {
+                expect(abbasidCatalog.rejectedTechs[baseId]).toStrictEqual({ code: 'unmodeled-age-up', property: 'age_up_upgrade' })
+                expect(abbasidCatalog.techs).not.toContain(baseId)
+            }
+        })
+
+        it('reports research of a wing technology as an age-up the simulator does not model', () => {
+            const wing = { action: 'research', tech: 'culture-wing' }
+            const result = checkBuildOrder({ ...order([{ action: 'produce', producer: TC, unit: 'villager' }, wing]), civ: 'abbasid' }, abbasidCatalog)
+            expect(result.ok ? [] : result.issues).toStrictEqual([
+                { code: 'unmodeled-age-up', message: 'steps[1]: technology "culture-wing" is an age-up the simulator does not model yet', step: 1 },
+            ])
+        })
     })
 
     const build = (building: string) => ({ action: 'build', building, from: 'wood' })

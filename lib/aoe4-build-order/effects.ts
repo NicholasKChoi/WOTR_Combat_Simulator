@@ -34,6 +34,7 @@ export const IGNORED_EFFECT_PROPERTIES: ReadonlySet<string> = new Set([
 ]);
 
 const UNKNOWN_PROPERTY = 'unknown';
+const AGE_UP_CLASS = 'age_up_upgrade';
 const MODELED_EFFECT_KINDS = new Set(['change', 'multiply']);
 const MODELED_EFFECT_TYPE = 'passive';
 
@@ -46,6 +47,10 @@ function classifyUpgrade(entry: SnapshotEntry, data: GameData): TechSupport {
 
 // buildTime is in neither property set on purpose: modeling it as ignored would silently mis-time builds.
 function classifyTechnology(entry: SnapshotEntry, data: GameData): TechSupport {
+  // Checked before the effects: an age-up tech's own effects (HP or none) would otherwise let it run as a no-op.
+  if (entry.classes.includes(AGE_UP_CLASS)) {
+    return { kind: 'rejected', code: 'unmodeled-age-up', property: AGE_UP_CLASS };
+  }
   const effects = entry.effects ?? [];
   if (effects.some((e) => e.property === UNKNOWN_PROPERTY)) {
     return { kind: 'rejected', code: 'unknown-tech-effect', property: UNKNOWN_PROPERTY };
@@ -66,7 +71,11 @@ function classifyTechnology(entry: SnapshotEntry, data: GameData): TechSupport {
   return ignored.length > 0 ? { kind: 'effects-ignored', properties: ignored } : { kind: 'supported' };
 }
 
-/** Classifies a technology or upgrade as supported, effects-ignored, effects-unmodeled or rejected; throws for any other entry (Technologies). */
+/**
+ * Classifies a technology or upgrade as supported, effects-ignored, effects-unmodeled or rejected; throws for any
+ * other entry (Technologies). A technology is rejected as an unmodeled age-up when it has the age-up class, or for
+ * an unknown or unsupported effect; an upgrade is rejected when it has no upgrade target.
+ */
 export function classifyTech(entry: SnapshotEntry, data: GameData): TechSupport {
   switch (entry.type) {
     case 'technology':

@@ -2,13 +2,13 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 import { BUILDS_PATH, NAMED_BUILDS_PATH, WARM_UP_TIMEOUT_MS, buildPath, namedBuildUrl, postBuild, postNamedBuild, putNamedBuild, saveBody, uniqueClient } from './helpers'
 import { expectValid, routeBodyLimitBytes } from './openapi-schemas'
 import { worstCaseSaveBody } from '../lib/aoe4-build-order/cap-test-helpers'
-import { englishCatalog } from '../lib/aoe4-build-order/english-catalog'
+import { civCatalog } from '../lib/aoe4-build-order/civ-catalog'
 import { SAVED_BUILD_MAX_BYTES, SAVED_NAME_MAX_CHARS } from '../lib/aoe4-build-order/saved-builds'
 import { SIM_INPUT_BOUNDS } from '../lib/aoe4-build-order/schema'
 
 test.describe.configure({ timeout: 120_000 })
 
-const worstCase = worstCaseSaveBody(englishCatalog())
+const worstCase = worstCaseSaveBody(civCatalog('english'))
 const small = saveBody('Over the byte cap')
 const overCap = Buffer.from(JSON.stringify({ ...small, buildOrder: { ...small.buildOrder, source: '€'.repeat(Math.ceil(SAVED_BUILD_MAX_BYTES / 3)) } }))
 const jsonHeaders = (client: string) => ({ 'Content-Type': 'application/json', 'x-forwarded-for': client })

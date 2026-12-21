@@ -1,8 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import type { SimulateError, SimulateResponse } from '../../../lib/aoe4-build-order/api';
 import { isPlainObject, issuesError, methodNotAllowed, notAnObjectError, sendReply } from '../../../lib/aoe4-build-order/api-route';
+import { catalogForRequest } from '../../../lib/aoe4-build-order/civ-catalog';
 import { loadGameData } from '../../../lib/aoe4-build-order/data';
-import { englishCatalog } from '../../../lib/aoe4-build-order/english-catalog';
 import type { BuildOrderIssue } from '../../../lib/aoe4-build-order/model';
 import { checkBuildOrder, checkSimInputs, type BuildOrderCatalog } from '../../../lib/aoe4-build-order/schema';
 import { simulateBuildOrder } from '../../../lib/aoe4-build-order/simulate';
@@ -35,8 +35,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponse<Simula
     return;
   }
 
-  const data = loadGameData('english');
-  const catalog = englishCatalog();
+  const catalog = catalogForRequest(body);
+  const data = loadGameData(catalog.civ);
   const order = checkOrder(body, catalog);
   const inputs = checkSimInputs(body.inputs ?? {}, catalog);
   if (order.ok && inputs.ok) {

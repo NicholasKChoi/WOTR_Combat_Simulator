@@ -4,7 +4,8 @@ import { sendReply } from '../../../../lib/aoe4-build-order/api-route';
 import { buildStoreFromEnv } from '../../../../lib/aoe4-build-order/build-store';
 import type { BuildSet, UpdateBuildSetResponse } from '../../../../lib/aoe4-build-order/build-sets';
 import { buildSetReply } from '../../../../lib/aoe4-build-order/build-sets-routes';
-import { englishCatalog } from '../../../../lib/aoe4-build-order/english-catalog';
+import { civCatalog } from '../../../../lib/aoe4-build-order/civ-catalog';
+import { DEFAULT_CIV } from '../../../../lib/aoe4-build-order/model';
 import { deploymentEnv } from '../../../../lib/aoe4-build-order/saved-builds';
 import { clientKey } from '../../../../lib/aoe4-build-order/save-rate-limit';
 
@@ -22,7 +23,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
     },
     {
       store: buildStoreFromEnv,
-      dataPatch: englishCatalog().dataPatch,
+      dataPatch: civCatalog(DEFAULT_CIV).dataPatch,
       env: deploymentEnv({ VERCEL: process.env.VERCEL, VERCEL_ENV: process.env.VERCEL_ENV }),
       nowMs: Date.now(),
     },
