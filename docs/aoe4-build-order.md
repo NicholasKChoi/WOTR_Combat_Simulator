@@ -116,10 +116,12 @@ entry's `costs`. Its production time and population always come from the entry's
   `byId` and `byBaseId`.
 
 Every hand-entered value carries its own `source` and its own `unverified` label: as a `HandValue`, or,
-for an overlay effect row, as fields of the `OverlayEffect` itself. Supply, the starting state, the overlay
-effect rows, the trip walk and drop-off defaults, and the six starting node amounts are labeled unverified. Not every value is: the sheep,
-deer and boar carry capacities are observed in game, and the Abbasid starting scout and building, supply and House of Wisdom age are
-confirmed by a cited page; none of these is labeled unverified. The rules files are
+for an overlay effect row, as fields of the `OverlayEffect` itself. The overlay effect rows, the trip walk and
+drop-off defaults, the six starting node amounts, the English upgrade targets, and the English starting age,
+resources and villagers are labeled unverified. Not every value is: the sheep, deer and boar carry capacities are observed in game,
+the English starting scout and building and its four supply values (Capital Town Center, Town Center,
+House, King's Palace) are confirmed by a cited page, and so are the Abbasid starting scout and building,
+supply and House of Wisdom age; none of these is labeled unverified. The rules files are
 the record of which value is which.
 
 **Gather rates.** Raw per-resource rates come from the *Age of Empires* fandom wiki (Resource and Villager

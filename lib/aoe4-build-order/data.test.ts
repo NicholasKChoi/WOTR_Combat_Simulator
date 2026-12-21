@@ -99,7 +99,16 @@ describe('snapshot', () => {
 
 describe('hand-entered values', () => {
     const found = [...handValues(data.base, 'base'), ...handValues(data.civData, 'english')]
-    const ownerObserved = new Set(['base.gatherNodes.sheep.capacity', 'base.gatherNodes.deer.capacity', 'base.gatherNodes.boar.capacity'])
+    const ownerObserved = ['base.gatherNodes.sheep.capacity', 'base.gatherNodes.deer.capacity', 'base.gatherNodes.boar.capacity']
+    const pageConfirmed = {
+        'english.startingState.units': 'Scout (Age of Empires IV)',
+        'english.startingState.buildings': 'Capital Town Center',
+        'english.supply.capital-town-center': 'Capital Town Center',
+        'english.supply.town-center': 'Town Center (Age of Empires IV)',
+        'english.supply.house': 'House (Age of Empires IV)',
+        'english.supply.kings-palace': "King's Palace",
+    }
+    const verified = new Set([...ownerObserved, ...Object.keys(pageConfirmed)])
 
     it('finds every value in both rules files', () => {
         expect(handValues(data.base, 'base').length).toBeGreaterThanOrEqual(50)
@@ -107,12 +116,22 @@ describe('hand-entered values', () => {
         expect(found.length).toBeGreaterThanOrEqual(77)
     })
 
-    it('marks only the owner-observed carry capacities as verified', () => {
+    it('marks only the owner-observed carry capacities and the six page-confirmed English values as verified', () => {
         for (const { path, value } of found) {
-            expect(value.unverified, path).toBe(!ownerObserved.has(path))
+            expect(value.unverified, path).toBe(!verified.has(path))
         }
         for (const path of ownerObserved) {
             expect(found.find((f) => f.path === path)?.value.source).toBe('owner, in-game observation 2026-10-30')
+        }
+    })
+
+    it('cites the page title and a read date after 2026-10-30 for each page-confirmed English value', () => {
+        for (const [path, title] of Object.entries(pageConfirmed)) {
+            const source = found.find((f) => f.path === path)?.value.source as string
+            expect(source, path).toContain(`"${title}"`)
+            const date = /read (\d{4}-\d{2}-\d{2})/.exec(source)?.[1]
+            expect(date, path).toBeDefined()
+            expect(date! > '2026-10-30', path).toBe(true)
         }
     })
 })
