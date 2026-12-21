@@ -35,14 +35,16 @@ test.describe('the Civ select in the run bar', () => {
         }
         return fields.map((f) => measure(f.label, f.control))
       }, FIELDS)
-    const [civ, build, duration] = await read()
-    expect(civ.fontSize).toBe(build.fontSize)
-    expect(civ.height).toBe(build.height)
-    for (const field of [civ, build, duration]) {
-      expect(field.labelAbove, field.control).toBe(true)
-      expect(field.underLabel, field.control).toBe(true)
-      expect(field.inBar, field.control).toBe(true)
-      expect(field.gap, field.control).toBeLessThanOrEqual(8)
-    }
+    await expect(async () => {
+      const [civ, build, duration] = await read()
+      expect(civ.fontSize).toBe(build.fontSize)
+      expect(civ.height).toBe(build.height)
+      for (const field of [civ, build, duration]) {
+        expect(field.labelAbove, field.control).toBe(true)
+        expect(field.underLabel, field.control).toBe(true)
+        expect(field.inBar, field.control).toBe(true)
+        expect(field.gap, field.control).toBeLessThanOrEqual(8)
+      }
+    }).toPass()
   })
 })
