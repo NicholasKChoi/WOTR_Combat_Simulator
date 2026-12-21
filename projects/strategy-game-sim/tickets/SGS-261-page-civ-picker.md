@@ -80,3 +80,18 @@ none
 - Underspecified: the page's civ decisions (select value, disabled flag, which catalog a text or the search best converts against) were review-checked runnable code; "the same condition" for the disabled flag was wrong, since the Build select is disabled by `busy` alone; the acceptance specs that measure the run bar were not named and nothing said who fixes a layout break.
 - Changed: added `catalogForText`, `bestBuildOrder` and `civSelectState` as pure tested functions the page calls, with unit criteria; the disabled flag is `busy || openSet !== null`, with a set-open row distinct from the busy row; the civ field uses the run bar's existing field markup, and every run-bar layout spec must pass unchanged, a break being fixed in the layout.
 - No branch work exists yet.
+
+## Rework 1 - 2026-12-21 (review)
+Source: reports/SGS-261-review-6.md; passed tips: none; bounced tip: 84f7972f0691ee41196a14fe922723f1cd06e32f
+
+### Required fixes
+- [ ] pages/apps/aoe4-build-order.tsx:217 - Rename the local `catalog` to `activeCatalog` and update its uses at `:253`, `:254`, `:525`, `:607`, `:687`, `:709`, `:754`, so no `catalog` variable is left and a leftover reference fails the typecheck (criterion 9).
+- [ ] components/apps/aoe4-build-order/use-set-runs.test.ts:256 - Replace the `textToBuildOrder` guard with a single-catalog controller run using `setup`'s parameter: `const single = setup({ ...catalogs, abbasid: catalogs.english }); single.controller.setMembers([member(2, ABBASID_ONLY)]); expect(single.controller.getRuns()).toEqual({ 2: { status: 'failed', result: null } })`. It fails when `lib/aoe4-build-order/civ-catalog.ts:11` loads Abbasid data for every civ (the member then posts and reads `running`). Record the break in the mutation table.
+- [ ] docs/aoe4-build-order-ui.md:410 - (text) Replace the sentence with exactly: "The select is disabled while a set is open, and in every state that disables the Build select (a load, a set save or an Add to set save in flight); a set being open alone disables only the Civ select."
+- [ ] docs/aoe4-build-order-ui.md:412 - (text) Replace the sentence with exactly: "Saved builds, links, named builds and sets keep the civ: a save stores the build order with its civ, and opening one writes the text back with a `civ:` line for a civ other than English."
+
+## Rework 2 - 2026-12-21 (acceptance-test)
+Source: reports/SGS-261-acceptance-test-9.md; passed tips: review=42f6001b5f6c3da5a0012f27e65d2eceb09e9437; bounced tip: 2476394f079b8945e526200db230ce53554c3cfd
+
+### Required fixes
+- [ ] components/apps/aoe4-build-order/civ-select.tsx:24 - Make the Civ field fit the run bar's existing row at 1280x800 so the bar keeps its base height (214.9 px, not 275.4 px) (the civ field's markup or width), so `aoe4-split-scroll.spec.ts:88` passes unchanged; no spec or threshold edits, per the ticket's Scope.
