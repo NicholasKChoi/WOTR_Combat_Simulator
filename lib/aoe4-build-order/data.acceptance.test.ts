@@ -118,7 +118,7 @@ describe('rules files', () => {
         expect(civ.upgradeTargets['early-men-at-arms'].value).toBe('man-at-arms')
     })
 
-    it('every value-bearing object has a source and verified flag, false only for owner-observed capacities', () => {
+    it('every value-bearing object has a source and verified flag, false only for owner-observed capacities and page-confirmed English values', () => {
         const falseAt: string[] = []
         let count = 0
         const walk = (node: unknown, path: string) => {
@@ -136,7 +136,17 @@ describe('rules files', () => {
         walk(baseRules, 'base')
         walk(englishRules, 'english')
         expect(count).toBeGreaterThanOrEqual(77)
-        expect(falseAt.sort()).toEqual(['base.gatherNodes.boar.capacity', 'base.gatherNodes.deer.capacity', 'base.gatherNodes.sheep.capacity'])
+        expect(falseAt.sort()).toEqual([
+            'base.gatherNodes.boar.capacity',
+            'base.gatherNodes.deer.capacity',
+            'base.gatherNodes.sheep.capacity',
+            'english.startingState.buildings',
+            'english.startingState.units',
+            'english.supply.capital-town-center',
+            'english.supply.house',
+            'english.supply.kings-palace',
+            'english.supply.town-center',
+        ])
     })
 
     it('references resolve inside the snapshot', () => {

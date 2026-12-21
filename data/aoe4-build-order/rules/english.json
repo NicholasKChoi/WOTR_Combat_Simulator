@@ -33,37 +33,37 @@
       "value": {
         "scout": 1
       },
-      "source": "fandom \"Scout (Age of Empires IV)\": every player starts with one Scout (read 2026-10-30)",
-      "unverified": true
+      "source": "fandom \"Scout (Age of Empires IV)\" intro: \"Every player starts with one Scout\", except the Mongols, Malians and Scots (read 2026-12-21)",
+      "unverified": false
     },
     "buildings": {
       "value": [
         "capital-town-center"
       ],
-      "source": "fandom \"Capital Town Center\" (read 2026-10-30); snapshot capital-town-center-1 has class town_center_capital",
-      "unverified": true
+      "source": "fandom \"Capital Town Center\" section \"Overview\": \"the only building with which almost every civilization starts\" (read 2026-12-21); snapshot capital-town-center-1 has class town_center_capital",
+      "unverified": false
     }
   },
   "supply": {
     "capital-town-center": {
       "value": 10,
-      "source": "fandom \"Capital Town Center\": provides ten population (read 2026-10-30)",
-      "unverified": true
+      "source": "fandom \"Capital Town Center\" infobox Pop = 10 and intro \"provides ten population\" (read 2026-12-21)",
+      "unverified": false
     },
     "town-center": {
       "value": 10,
-      "source": "fandom \"Town Center (Age of Empires IV)\": provides ten population (read 2026-10-30)",
-      "unverified": true
+      "source": "fandom \"Town Center (Age of Empires IV)\" infobox Pop = 10 and intro \"provides ten population\" (read 2026-12-21)",
+      "unverified": false
     },
     "house": {
       "value": 10,
-      "source": "fandom \"House (Age of Empires IV)\": increases unit population by 10 (read 2026-10-30)",
-      "unverified": true
+      "source": "fandom \"House (Age of Empires IV)\" infobox Pop = 10 and intro \"increases a player's population cap by 10\" (read 2026-12-21)",
+      "unverified": false
     },
     "kings-palace": {
       "value": 10,
-      "source": "fandom \"King's Palace\" infobox Pop 10 (read 2026-10-30)",
-      "unverified": true
+      "source": "fandom \"King's Palace\" infobox Pop = 10 (read 2026-12-21)",
+      "unverified": false
     }
   },
   "effects": [
