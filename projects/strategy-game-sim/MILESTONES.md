@@ -431,7 +431,7 @@ Confirmed by the owner in chat 2026-12-19 (`design/M18-criteria-draft.md`).
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M18.1 | Abbasid game data: an aoe4world snapshot `abbasid.json` at the same patch as English and a `rules/abbasid.json` overlay (starting state, supply); the refresh script and the data-freshness check cover both civs | code | SGS-258 | |
+| M18.1 | Abbasid game data: an aoe4world snapshot `abbasid.json` at the same patch as English and a `rules/abbasid.json` overlay (starting state, supply); the refresh script and the data-freshness check cover both civs | code | SGS-258 | done |
 | M18.2 | `CivId` is `english \| abbasid` in the model, loader, catalog, validation, simulate API (which picks data by the build's civ) and OpenAPI; each saved record's `dataPatch` comes from its own civ's snapshot; English results are unchanged | code | SGS-258, SGS-259 | |
 | M18.3 | Civ choice: an optional first paste line `civ: <id>` (absent means english, so existing builds, links and templates are unchanged) round-trips with the JSON `civ`; the page has a civ picker for a new build; saved builds, named builds, sets and links keep the civ; a set may mix civs; build-search templates take the same line | code | SGS-260, SGS-261 | |
 | M18.4 | A Dark Age Abbasid build (villagers, House of Wisdom, houses, Mill on berries, gathering) simulates; a wing age-up step is rejected with a named "not modeled yet" error rather than a wrong result, until M19 | code | SGS-259, SGS-262 | |

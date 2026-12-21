@@ -112,7 +112,7 @@ discovery:                        # scheduled scanners that file backlog items (
 
 ## CI behavior
 
-One GitHub Actions workflow, `AoE4 data freshness` (`.github/workflows/`), runs on a weekly schedule and `workflow_dispatch` only, never on PRs; it compares the English AoE4 snapshot with upstream. The only PR check is the Vercel preview deployment, reported as the commit
+One GitHub Actions workflow, `AoE4 data freshness` (`.github/workflows/`), runs on a weekly schedule and `workflow_dispatch` only, never on PRs; it compares the snapshots of every civ with upstream. The only PR check is the Vercel preview deployment, reported as the commit
 status `Vercel – wotr-combat-simulator` (project `nicholas-chois-projects/wotr-combat-simulator`, linked
 2026-10-29), plus a `vercel` bot comment with the preview URL. A failed Vercel build is the signal that
 `next build` broke. Builds take about a minute. No documented flakes.
