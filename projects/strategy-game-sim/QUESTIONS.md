@@ -26,19 +26,19 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q187
+next: Q188
 
-## Q186: SGS-258: how should the nine unsourced Abbasid start/supply values be sourced?
+## Q187: SGS-258: does a Fandom page read count as verified (unverified: false)?
 kind: decision
 blocks: SGS-258 (Abbasid game data: snapshot and overlay, refresh and freshn…)
-options: A) Accept as unverified: sources say plainly no page was read and the value matches English; no factory wording | B) You paste each value with its page and date, the implementer cites them | C) Point to another readable source (a mirror or in-game data)
-recommendation: A: the values match English and the game's own Abbasid start is the same shape; a wrong one would show as a small timing drift you can fix later, and unverified: true keeps it visible
-research: reports/SGS-258-review-4.md
+options: A) No: keep all nine Abbasid values unverified: true, matches the README rule and English | B) Yes for the six page-confirmed values: this ticket rewrites the README and doc rule to allow it; English's same-page values stay true, relabel later
+recommendation: A: no docs or English file change, and a page read is not an in-game check; B is a rule change the owner should want on purpose
+research: reports/SGS-258-review-9.md
 priority: high
-thread: 1584474614107476108
+thread: 1584634911191470310
 
-SGS-258 (Abbasid game data) is blocked at review rework 1. Review wants each of nine hand values in rules/abbasid.json (start age/resources/villagers/scout/building, pop per building, House of Wisdom age) sourced to a real page and read date. The fandom pages return HTTP 402 to our fetcher, and upstream aoe4world data lists none of these values (it contradicts none). Every other M18 ticket waits on SGS-258.
-- Values today: 1 age, 200/200/100/0, 6 villagers on sheep, 1 scout, Capital TC, pop 10 per TC/house, House of Wisdom age 1: all the same as English
-- All nine are marked unverified: true
+SGS-258 (Abbasid game data) passed its fixes: all nine hand values in rules/abbasid.json now cite a Fandom page and the 2026-12-21 read. Review stops on one conflict. The ticket marks six of them unverified: false (scout, starting building, three supply rows, House of Wisdom age), but the README (Hand-entered values) and the AoE4 doc say false is only for values checked in the game. English's rules file marks the same Capital Town Center supply (10) unverified: true from the same page.
+- Every other M18 ticket waits on SGS-258
+- Tests, tsc, lint:dup and next build pass
 
 ### Answer

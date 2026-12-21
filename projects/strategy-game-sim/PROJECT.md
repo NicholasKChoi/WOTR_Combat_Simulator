@@ -64,7 +64,6 @@ None.
 
 ## Out of scope
 
-- AoE4 civilizations other than English.
 - WOTR character and Nazgul leadership (a later milestone).
 - WOTR extensibility (owner, 2026-10-28): leave seams for later termination rules (max rounds, retreat)
   without building them. The battle splits into a per-round step and a loop with a stop check; `Battle`
