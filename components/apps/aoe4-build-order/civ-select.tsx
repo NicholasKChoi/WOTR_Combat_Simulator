@@ -23,7 +23,7 @@ export function CivSelect({ civ, disabled, onChange }: CivSelectProps) {
     return (
         <div className={styles.runField}>
             <label htmlFor="civ-select">Civ</label>
-            <select id="civ-select" data-testid="civ-select" className="form-select" value={civ} disabled={disabled} onChange={(e) => onChange(e.target.value as CivId)}>
+            <select id="civ-select" data-testid="civ-select" className="form-select form-select-sm" style={{ width: '7.9rem', paddingInline: '0.4rem 1.4rem', fontSize: '0.75rem' }} value={civ} disabled={disabled} onChange={(e) => onChange(e.target.value as CivId)}>
                 {CIV_IDS.map((id) => (
                     <option key={id} value={id}>
                         {CIV_NAMES[id]}
