@@ -91,6 +91,7 @@ test.describe('AoE4 split layout scrolls the columns separately', () => {
     await expect.poll(() => column(page, 'build-column').evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
     const last = page.locator('[data-testid="build-order-line-annotation"][data-status]').last()
     await expect(last).toHaveAttribute('data-status', 'completed')
+    await page.getByTestId(CHART_IDS[0]).scrollIntoViewIfNeeded()
     await last.scrollIntoViewIfNeeded()
     await last.hover()
     await expect
