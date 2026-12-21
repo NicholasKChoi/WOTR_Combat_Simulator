@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SimulateRequest, SimulateResponse } from '../../../lib/aoe4-build-order/api'
 import { civCatalog } from '../../../lib/aoe4-build-order/civ-catalog'
 import { SIM_INPUT_BOUNDS } from '../../../lib/aoe4-build-order/schema'
-import { textToBuildOrder } from '../../../lib/aoe4-build-order/text-to-build'
 import { createSetRunsController, useSetRuns, type SetMember, type SetRunPosition, type SetRuns } from './use-set-runs'
 
 const catalogs = { english: civCatalog('english'), abbasid: civCatalog('abbasid') }
@@ -253,7 +252,9 @@ describe('useSetRuns', () => {
 describe('createSetRunsController mixed civs', () => {
     const ABBASID_ONLY = 'civ: abbasid\nstart -> sheep\nbuild house-of-wisdom from wood'
     it('runs each member on its own civ and ends both ok', async () => {
-        expect(textToBuildOrder(ABBASID_ONLY, catalogs.english).ok).toBe(false)
+        const single = setup({ ...catalogs, abbasid: catalogs.english })
+        single.controller.setMembers([member(2, ABBASID_ONLY)])
+        expect(single.controller.getRuns()).toEqual({ 2: { status: 'failed', result: null } })
         const { controller, calls, answer } = setup()
         controller.setMembers([member(1), member(2, ABBASID_ONLY)])
         expect(calls.map((call) => call.request.buildOrder.civ)).toEqual(['english', 'abbasid'])

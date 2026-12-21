@@ -407,9 +407,9 @@ The notice follows what is open. Editing the open save keeps it, since the recor
 
 The Civ select (`civ-select`, a native select labelled Civ) sits in the run bar after the Build select and the member picker, so Tab reaches it before the text editor. It lists each civ by name and shows the civ of the current text: English when the text has no accepted `civ:` line, so a text whose civ line is rejected (an unknown civ, a second civ line, or one after the start line) shows English, and the issue list reports that line as for any parse issue.
 
-Choosing a civ rewrites the text: for a civ other than English it puts one `civ: <id>` line first, replacing any `civ:` line the text had, and for English it removes every `civ:` line. Every other line stays as it was. The steps are kept, issues for ids the new civ lacks show as for any edit, the Build select's `(edited)` marker follows as for any text edit, and the simulation re-runs after the usual pause. It never resets the steps or asks a question. The select is disabled while a set is open, and in every state that disables the Build select (a load or a save in flight); a set being open alone disables only the Civ select.
+Choosing a civ rewrites the text: for a civ other than English it puts one `civ: <id>` line first, replacing any `civ:` line the text had, and for English it removes every `civ:` line. Every other line stays as it was. The steps are kept, issues for ids the new civ lacks show as for any edit, the Build select's `(edited)` marker follows as for any text edit, and the simulation re-runs after the usual pause. It never resets the steps or asks a question. The select is disabled while a set is open, and in every state that disables the Build select (a load, a set save or an Add to set save in flight); a set being open alone disables only the Civ select.
 
-Saved builds, links, named builds and sets keep the civ, since the stored text carries the `civ:` line for a civ other than English.
+Saved builds, links, named builds and sets keep the civ: a save stores the build order with its civ, and opening one writes the text back with a `civ:` line for a civ other than English.
 
 ## Build sets
 
