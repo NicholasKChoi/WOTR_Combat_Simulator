@@ -6,7 +6,7 @@ import { RESULT_CHART_IDS } from '../components/apps/aoe4-build-order/chart-layo
 import { memberLabel, type RunPosition } from '../components/apps/aoe4-build-order/chart-rows'
 import { AUTO_RUN_DEBOUNCE_MS, type AutoRunStatus } from '../components/apps/aoe4-build-order/auto-run'
 import { FINITE_GATHER_NODES, type BreakdownReason, type BuildOrder, type SimulationResult, type StepWaitDetail, type StepWaitEntry } from '../lib/aoe4-build-order/model'
-import { buildOrderCatalog, type BuildOrderCatalog } from '../lib/aoe4-build-order/schema'
+import { textCiv } from '../lib/aoe4-build-order/parse-text'
 import { textToBuildOrder } from '../lib/aoe4-build-order/text-to-build'
 
 export const FIELDS = [
@@ -101,12 +101,11 @@ export function postSimulateRaw(request: APIRequestContext, raw: string, timeout
   })
 }
 
-let catalog: BuildOrderCatalog | undefined
-
-// The game data is required on first call so specs that never convert paste (the WOTR ones) do not load it.
+// The text's civ picks the catalog. The civ catalog module is required on first call so specs that never convert
+// paste (the WOTR ones) do not load game data.
 export function buildOrderFrom(text: string): BuildOrder {
-  catalog ??= buildOrderCatalog((require('../lib/aoe4-build-order/data') as typeof import('../lib/aoe4-build-order/data')).loadGameData('english'))
-  const converted = textToBuildOrder(text, catalog)
+  const { civCatalog } = require('../lib/aoe4-build-order/civ-catalog') as typeof import('../lib/aoe4-build-order/civ-catalog')
+  const converted = textToBuildOrder(text, civCatalog(textCiv(text)))
   if (converted.ok === false) throw new Error(converted.issues.map((found) => found.message).join('\n'))
   return converted.order
 }
