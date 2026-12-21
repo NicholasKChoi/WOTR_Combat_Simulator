@@ -5,7 +5,7 @@ import { effectiveGatherRate } from './gather'
 import { RESOURCE_KINDS } from './model'
 import type { BuildStart, BuildStep, GatherNodeId, SimulationResult } from './model'
 import { simulateBuildOrder } from './simulate'
-import { ENGLISH, INFINITE_NODES, at, buildOrder, editGameData, effectStateOf, inputsFor, noAutoVillagers, run, sampleIndex } from './test-helpers'
+import { ENGLISH, INFINITE_NODES, at, buildOrder, dataForCiv, editGameData, effectStateOf, inputsFor, noAutoVillagers, run, sampleIndex } from './test-helpers'
 import type { Parts } from './test-helpers'
 
 const noHouses = { autoHouses: false }
@@ -202,8 +202,9 @@ describe('gathered', () => {
     })
 
     it.each(listBuilds().map((build) => [build.name, build] as const))('balances floating and spent on the prebuilt build %s', (_, build) => {
-        const result = simulateBuildOrder(build, ENGLISH, inputsFor(ENGLISH, { durationSeconds: 600 }))
-        const start = ENGLISH.civData.startingState.resources.value
+        const data = dataForCiv(build.civ)
+        const result = simulateBuildOrder(build, data, inputsFor(data, { durationSeconds: 600 }))
+        const start = data.civData.startingState.resources.value
         for (const kind of RESOURCE_KINDS) {
             const gathered = result.gathered[kind]
             expect(gathered).toHaveLength(result.times.length)
@@ -269,7 +270,8 @@ describe('gatherers', () => {
     })
 
     it.each(listBuilds().map((build) => [build.name, build] as const))('is a non-negative integer per sample, 0 exactly where the rate is 0, on the prebuilt build %s', (_, build) => {
-        const result = simulateBuildOrder(build, ENGLISH, inputsFor(ENGLISH, { durationSeconds: 1200 }))
+        const data = dataForCiv(build.civ)
+        const result = simulateBuildOrder(build, data, inputsFor(data, { durationSeconds: 1200 }))
         for (const kind of RESOURCE_KINDS) {
             const counts = result.gatherers[kind]
             expect(counts).toHaveLength(result.times.length)
@@ -318,7 +320,13 @@ describe('productionBuildings', () => {
         ])
     })
 
-    it.each(listBuilds().map((build) => [build.name, build] as const))('is the same for two runs and non-decreasing per series on the prebuilt build %s', (_, build) => {
+    const englishBuilds = listBuilds().filter((build) => build.civ === 'english')
+
+    it('has English builds to check', () => {
+        expect(englishBuilds.length).toBeGreaterThan(0)
+    })
+
+    it.each(englishBuilds.map((build) => [build.name, build] as const))('is the same for two runs and non-decreasing per series on the English prebuilt build %s', (_, build) => {
         const simulate = () => simulateBuildOrder(build, ENGLISH, inputsFor(ENGLISH, { durationSeconds: 600 })).productionBuildings
         const first = simulate()
         expect(first.length).toBeGreaterThan(1)

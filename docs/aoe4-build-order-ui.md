@@ -254,17 +254,22 @@ error shows "The simulation could not be run. Please try again."
 
 Prebuilt builds live in `data/aoe4-build-order/builds/`, one `BuildOrder` JSON file per build, each with a
 `source`. Every prebuilt build is paste-representable: it re-parses from its own paste text to the same
-`start` and `steps`. At default inputs, with depletion on, every prebuilt build meets this bar: at 1200 s and
+`start` and `steps`, and with the same `civ`. At default inputs, with depletion on, every English prebuilt build meets this bar: at 1200 s and
 at 3600 s no step is `waiting`, every non-reaction step has started, and a `not-reached` reaction has
 `waitingOn: 'trigger'`; at both horizons every gold deposit that has run out has a `move all` reaction from it
 whose `startedAt` is its `depletedAt`, and no gold warning has severity `warning`; no `farm-idle` warning
-appears at 1200 s, 1800 s or 3600 s; and every `node-depleted` warning through 1800 s has `idleVillagers` 0. Each also meets its production floors and floating cap at 1200 s:
+appears at 1200 s, 1800 s or 3600 s; and every `node-depleted` warning through 1800 s has `idleVillagers` 0. Each English build also meets its production floors and floating cap at 1200 s:
 villager and unit counts and a food rate at least the build's row in
 `lib/aoe4-build-order/production-floors.ts`, and each floating resource at most that file's cap. Each build
 named with `1TC` has a `whenever gold runs out move all gold to gold#2` reaction as its first reaction.
 
-The four prebuilt builds are `ENG 1TC`, `ENG Knight/Longbow (King's Palace)`, `ENG Spear/Longbow into
-MAA/Crossbow` and `ENG 1TC Council Hall`.
+The Abbasid prebuilt build is a Dark Age opening, so it does not run the long-horizon bars above and has no
+production-floors row. Its own bar, at default inputs on Abbasid data at a Dark Age horizon: every non-reaction
+step has started, no step is `waiting`, there is no `step-stuck` warning, and the age is unchanged, though it
+builds the House of Wisdom (which completes at its own time without an age-up).
+
+The five prebuilt builds are `ENG 1TC`, `ENG Knight/Longbow (King's Palace)`, `ENG Spear/Longbow into
+MAA/Crossbow`, `ENG 1TC Council Hall` and the Abbasid `Abbasid Dark Age opening`.
 
 ## Searching from the page
 

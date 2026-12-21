@@ -1,0 +1,53 @@
+{
+  "civ": "abbasid",
+  "name": "Abbasid Dark Age opening",
+  "source": "Hand-written from the Abbasid game data: no published guide was transcribed.",
+  "start": {
+    "rally": "sheep"
+  },
+  "steps": [
+    {
+      "action": "produce",
+      "producer": "capital-town-center",
+      "unit": "villager"
+    },
+    {
+      "trigger": {
+        "kind": "time",
+        "seconds": 0
+      },
+      "action": "build",
+      "building": "house-of-wisdom",
+      "from": "sheep",
+      "builders": 2,
+      "then": "sheep"
+    },
+    {
+      "action": "build",
+      "building": "house",
+      "from": "sheep",
+      "then": "sheep"
+    },
+    {
+      "action": "build",
+      "building": "mill",
+      "from": "sheep",
+      "then": "berry"
+    },
+    {
+      "trigger": {
+        "kind": "villagers",
+        "count": 10
+      },
+      "action": "rally",
+      "producer": "capital-town-center",
+      "to": "wood"
+    },
+    {
+      "action": "build",
+      "building": "lumber-camp",
+      "from": "wood",
+      "then": "wood"
+    }
+  ]
+}

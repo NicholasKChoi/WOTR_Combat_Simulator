@@ -73,17 +73,19 @@ The exit code is the worst over the civs and upstream: 2 beats 1 beats 0.
 Each file in `builds/` is one `BuildOrder` the page offers in its prebuilt list, and one import line in
 `lib/aoe4-build-order/builds.ts`. Every number is a non-negative integer, so the build re-parses from its
 paste text unchanged. Ids are aoe4world `baseId`s. A guide step the paste grammar cannot express is left out,
-never approximated, and is listed under its build below. Every build meets a bar in the simulation, at default
+never approximated, and is listed under its build below. Every English build meets a bar in the simulation, at default
 inputs with depletion on: at 1200 s and at 3600 s no step is waiting, every non-reaction step has started, and
 a reaction that is not reached is only waiting for its trigger; at both horizons every gold deposit that has
 run out has a `move all` reaction from it that starts at the run-out instant, and no gold warning is a
 `warning`. A farm holds one villager (the engine enforces it), so each build times its `build farm` steps so
 that every villager sent to `farm` finds a built farm, and at 1200 s, 1800 s and 3600 s the run has no
-`farm-idle` warning. Each build also meets production floors and a floating cap at 1200 s (villager and unit
+`farm-idle` warning. Each English build also meets production floors and a floating cap at 1200 s (villager and unit
 counts, a food rate, and a ceiling on each floating resource), set in
 `lib/aoe4-build-order/production-floors.ts` and checked in `lib/aoe4-build-order/builds.test.ts`, so a build
 that starves its production or leaves its economy unspent fails. A guide step that would break a bar is left
-out and listed under its build with its reason. Entries describe what each build file does and why; measured
+out and listed under its build with its reason. The Abbasid build is a Dark Age opening and meets its own bar
+instead, by rule: at a Dark Age horizon on Abbasid data every non-reaction step starts, no step is waiting or
+stuck, and the age does not change. Entries describe what each build file does and why; measured
 results (run-out times, when a step fires, warnings' times) are not listed because they change whenever the
 engine or the build is tuned, and the page shows them for any run.
 
@@ -200,6 +202,19 @@ engine or the build is tuned, and the page shows them for any run.
   income, and the rest floats. The gold reaction `gold` to `gold#2` is the first reaction step;
   `gold#3`, `gold#4` and `gold#5` each move to the next deposit, `gold#5` to wood, and the last reaction moves
   the sheep gatherers to the farms built at 900 s.
+
+- `abbasid-dark-age` "Abbasid Dark Age opening", hand-written from the Abbasid game data (no guide
+  was transcribed, so the `source` says so). A Dark Age opening that builds the
+  House of Wisdom at 0:00 and ends before any wing. Villager production is continuous from the Capital Town
+  Center. The steps, in order: the House of Wisdom (`time` trigger 0, two builders from sheep, who return to
+  sheep), a house from sheep, a mill from sheep whose builder then gathers berries, a rally of new villagers
+  to wood from the 10th villager, and a lumber camp from wood. The House of Wisdom is built without
+  advancing the age: the snapshot gives it age 2 but no `age2_landmark1` class, so `rules/abbasid.json`
+  sets its entry age to 1 (`entryAgeOverrides`) and `isLandmark` is false for it, so completing it fires no
+  age-up. Omitted: any wing, research and the Golden Age (not modeled). Hand-written values: every step, its
+  trigger and its builder count are chosen so that every non-reaction step starts and none is stuck on Abbasid
+  data in the Dark Age; the 10-villager wood rally and the single house are an arbitrary reasonable opening,
+  not taken from a guide.
 
 ## Search templates
 

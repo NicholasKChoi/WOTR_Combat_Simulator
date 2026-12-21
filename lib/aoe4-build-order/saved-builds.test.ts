@@ -25,7 +25,7 @@ import {
     type SavedBuild,
 } from './saved-builds'
 import { SIM_INPUT_BOUNDS, buildOrderCatalog, checkBuildOrder } from './schema'
-import { ENGLISH } from './test-helpers'
+import { ENGLISH, dataForCiv } from './test-helpers'
 
 vi.mock('./parse-text', async (importOriginal) => {
     const original = await importOriginal<typeof import('./parse-text')>()
@@ -235,7 +235,7 @@ describe('checkSaveBuildRequest', () => {
 
     describe('paste round trip', () => {
         it.each(listBuilds().map((build) => [build.name, build] as const))('accepts the shipped build %s', (_name, build) => {
-            expect(checkSaveBuildRequest({ buildOrder: build, durationSeconds: 600 }, catalog).ok).toBe(true)
+            expect(checkSaveBuildRequest({ buildOrder: build, durationSeconds: 600 }, buildOrderCatalog(dataForCiv(build.civ))).ok).toBe(true)
         })
 
         it('accepts a repeat on a build step and on a move step', () => {

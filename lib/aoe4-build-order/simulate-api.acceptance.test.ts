@@ -2,10 +2,9 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { describe, expect, it } from 'vitest'
 import handler from '../../pages/api/aoe4-build-order/simulate'
 import { listBuilds } from './builds'
-import { loadGameData } from './data'
 import type { BuildOrderIssue, SimulationResult } from './model'
 import { simulateBuildOrder } from './simulate'
-import { ABBASID, ABBASID_DARK_AGE_ORDER, inputsFor } from './test-helpers'
+import { ABBASID, ABBASID_DARK_AGE_ORDER, dataForCiv, inputsFor } from './test-helpers'
 
 function send(method: string, body: unknown): { status: number; headers: Record<string, string>; body: unknown } {
     const sent = { status: 0, headers: {} as Record<string, string>, body: undefined as unknown }
@@ -30,7 +29,7 @@ const post = (body: unknown) => send('POST', body)
 
 describe.each(listBuilds().map((build) => [build.name, build] as const))('simulate API with the shipped build %s', (_, build) => {
     it('answers 200 with exactly what the engine produces for the default inputs', () => {
-        const data = loadGameData('english')
+        const data = dataForCiv(build.civ)
         const sent = post({ buildOrder: build })
         expect(sent.status).toBe(200)
         expect(JSON.stringify(sent.body)).toBe(JSON.stringify(simulateBuildOrder(build, data, inputsFor(data))))

@@ -1,11 +1,11 @@
-/** The least villagers, military units and food per minute a prebuilt build must reach at the 1200 s sample. */
+/** The least villagers, military units and food per minute an English prebuilt build must reach at the 1200 s sample. */
 export interface ProductionFloor {
   villager: number;
   military: Record<string, number>;
   foodPerMinute: number;
 }
 
-/** The production floors of each prebuilt build, keyed by build name. */
+/** The production floors of each English prebuilt build, keyed by build name. */
 export const PRODUCTION_FLOORS: Record<string, ProductionFloor> = {
   'ENG Spear/Longbow into MAA/Crossbow': {
     villager: 61,
@@ -29,7 +29,7 @@ export const PRODUCTION_FLOORS: Record<string, ProductionFloor> = {
   },
 };
 
-/** The most of any one resource a prebuilt build may leave floating at 1200 s. */
+/** The most of any one resource an English prebuilt build may leave floating at 1200 s. */
 export const MAX_FLOATING_AT_1200 = 2600;
 
 /** One floor or cap check: a label, the measured value and the bound. */

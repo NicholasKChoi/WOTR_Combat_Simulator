@@ -2,18 +2,23 @@ import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { listBuilds } from './builds'
 import { loadGameData } from './data'
-import { nodeKindOf } from './model'
+import { isLandmark } from './landmarks'
+import { CIV_IDS, nodeKindOf } from './model'
+import type { BuildOrder } from './model'
 import type { NodeRef } from './model'
 import { formatBuildOrderText, parseBuildOrderText } from './parse-text'
 import { PRODUCTION_FLOORS, productionChecks } from './production-floors'
 import { buildOrderCatalog, checkBuildOrder, resolveSimInputs } from './schema'
 import { simulateBuildOrder } from './simulate'
-import { countAt, ENGLISH, inputsFor, sampleIndex } from './test-helpers'
+import { ABBASID, countAt, dataForCiv, ENGLISH, inputsFor, sampleIndex } from './test-helpers'
 
 const BUILDS_DIR = new URL('../../data/aoe4-build-order/builds/', import.meta.url)
 const OWNER_BUILD_SOURCE = 'https://aoe4guides.com/builds/reinDv5vkVX6KUny571E'
 
 const data = loadGameData('english')
+const ENGLISH_NAMES = ['ENG 1TC', 'ENG Spear/Longbow into MAA/Crossbow', "ENG Knight/Longbow (King's Palace)", 'ENG 1TC Council Hall']
+const englishBuilds = (): BuildOrder[] => listBuilds().filter((b) => b.civ === 'english')
+const ABBASID_NAME = 'Abbasid Dark Age opening'
 
 describe('listBuilds', () => {
     it('lists every JSON file in the builds folder', () => {
@@ -34,26 +39,36 @@ describe('listBuilds', () => {
 })
 
 describe.each(listBuilds().map((build) => [build.name, build] as const))('prebuilt build %s', (_, build) => {
-    it('is an English build with a source and a start rally', () => {
-        expect(build.civ).toBe('english')
+    it('has a civ, a source and a start rally', () => {
+        expect(CIV_IDS).toContain(build.civ)
         expect(build.source).toBeTruthy()
         expect(build.start?.rally).toBeTruthy()
     })
 
-    it('round-trips through the paste format', () => {
+    it('round-trips through the paste format with its civ', () => {
         const parsed = parseBuildOrderText(formatBuildOrderText(build))
         expect(parsed.ok).toBe(true)
         if (parsed.ok) {
+            expect(parsed.order.civ).toBe(build.civ)
             expect(parsed.order.start).toStrictEqual(build.start)
             expect(parsed.order.steps).toStrictEqual(build.steps)
         }
     })
 
-    it('validates', () => {
-        const result = checkBuildOrder(build, buildOrderCatalog(ENGLISH))
+    it('validates against the catalog of its own civ', () => {
+        const result = checkBuildOrder(build, buildOrderCatalog(dataForCiv(build.civ)))
         expect(result.ok === false ? result.issues : []).toEqual([])
     })
+})
 
+describe('English prebuilt builds on the long-horizon bars', () => {
+    it('are the four English builds, listed first and in order', () => {
+        expect(englishBuilds().map((b) => b.name)).toEqual(ENGLISH_NAMES)
+        expect(listBuilds().slice(0, ENGLISH_NAMES.length).map((b) => b.name)).toEqual(ENGLISH_NAMES)
+    })
+})
+
+describe.each(englishBuilds().map((build) => [build.name, build] as const))('English prebuilt build %s', (_, build) => {
     function simulateTo(durationSeconds: number) {
         const resolved = resolveSimInputs({ durationSeconds }, data)
         if (resolved.ok === false) {
@@ -153,5 +168,107 @@ describe('ENG Spear/Longbow into MAA/Crossbow', () => {
         expect(depletions.find((d) => d.node === 'gold')?.depletedAt).toBe(1206.874034229912)
         expect(depletions.find((d) => d.node === 'gold#2')?.depletedAt).toBeNull()
         expect(depletions.find((d) => d.node === 'gold#3')?.depletedAt).toBeNull()
+    })
+})
+
+describe('Abbasid Dark Age build', () => {
+    const build = listBuilds().find((b) => b.name === ABBASID_NAME)
+
+    function fixture(): BuildOrder {
+        if (build === undefined) {
+            throw new Error('build missing')
+        }
+        return build
+    }
+
+    function simulateTo150() {
+        return simulateBuildOrder(fixture(), ABBASID, inputsFor(ABBASID, { durationSeconds: 150 }))
+    }
+
+    function numbersIn(value: unknown): number[] {
+        if (typeof value === 'number') {
+            return [value]
+        }
+        return value !== null && typeof value === 'object' ? Object.values(value).flatMap(numbersIn) : []
+    }
+
+    it('is the last shipped build and the only Abbasid one, behind the English builds in order', () => {
+        const builds = listBuilds()
+        expect(builds.at(-1)?.name).toBe(ABBASID_NAME)
+        expect(builds.filter((b) => b.civ === 'abbasid')).toHaveLength(1)
+        expect(builds.slice(0, -1).map((b) => b.name)).toEqual(ENGLISH_NAMES)
+    })
+
+    it('holds villager production, the House of Wisdom at time 0, a house, a mill on berries and a wood or gold step', () => {
+        const { steps } = fixture()
+        expect(steps.some((s) => s.action === 'produce' && s.producer === 'capital-town-center' && s.unit === 'villager')).toBe(true)
+        expect(steps.some((s) => s.action === 'build' && s.building === 'house-of-wisdom' && s.trigger?.kind === 'time' && s.trigger.seconds === 0)).toBe(true)
+        expect(steps.some((s) => s.action === 'build' && s.building === 'house')).toBe(true)
+        expect(steps.some((s) => s.action === 'build' && s.building === 'mill' && s.then === 'berry')).toBe(true)
+        expect(steps.some((s) => (s.action === 'rally' && (s.to === 'wood' || s.to === 'gold')) || (s.action === 'build' && (s.then === 'wood' || s.then === 'gold')))).toBe(true)
+    })
+
+    it('has a source, a start rally, no research step and only non-negative integers', () => {
+        const order = fixture()
+        expect(order.source).toBeTruthy()
+        expect(order.start?.rally).toBeTruthy()
+        expect(order.steps.filter((s) => s.action === 'research')).toEqual([])
+        const numbers = numbersIn(order)
+        expect(numbers.length).toBeGreaterThan(0)
+        for (const n of numbers) expect(Number.isInteger(n) && n >= 0, String(n)).toBe(true)
+    })
+
+    it('is rejected by the English catalog with an unknown-id issue, also as an English order, and valid on Abbasid data', () => {
+        const english = checkBuildOrder(fixture(), buildOrderCatalog(ENGLISH))
+        expect(english.ok === false ? english.issues.map((i) => i.code) : []).toContain('unknown-id')
+        const asEnglish = checkBuildOrder({ ...fixture(), civ: 'english' }, buildOrderCatalog(ENGLISH))
+        expect(asEnglish.ok === false ? asEnglish.issues.filter((i) => i.code === 'unknown-id').map((i) => i.message) : []).toEqual(expect.arrayContaining([expect.stringContaining('house-of-wisdom')]))
+        expect(checkBuildOrder(fixture(), buildOrderCatalog(ABBASID)).ok).toBe(true)
+    })
+
+    it('starts with the civ line in its paste text', () => {
+        expect(formatBuildOrderText(fixture()).split('\n')[0]).toBe('civ: abbasid')
+    })
+
+    it('starts every non-reaction step and leaves no step waiting or stuck by 150 s', () => {
+        const result = simulateTo150()
+        expect(result.steps).toHaveLength(fixture().steps.length)
+        expect(result.steps.filter((s) => s.status === 'waiting')).toEqual([])
+        expect(result.steps.filter((s) => !fixture().steps[s.step].reaction && s.startedAt === null)).toEqual([])
+        expect(result.warnings.filter((w) => w.code === 'step-stuck')).toEqual([])
+    })
+
+    it('completes the House of Wisdom within 150 s without advancing the age', () => {
+        const result = simulateTo150()
+        const index = fixture().steps.findIndex((s) => s.action === 'build' && s.building === 'house-of-wisdom')
+        expect(index).toBeGreaterThanOrEqual(0)
+        expect(result.steps[index].status).toBe('completed')
+        expect(result.steps[index].completedAt).toBeLessThanOrEqual(150)
+        expect(result.ages).toEqual([{ age: 1, reachedAt: 0 }])
+        expect(result.markers.filter((m) => m.kind === 'age-up')).toEqual([])
+    })
+
+    it('has no production-floors row', () => {
+        expect(Object.keys(PRODUCTION_FLOORS)).not.toContain(ABBASID_NAME)
+        expect(Object.keys(PRODUCTION_FLOORS).sort()).toEqual([...ENGLISH_NAMES].sort())
+    })
+
+    describe('House of Wisdom data', () => {
+        const inById = [...ABBASID.byId.values()].filter((e) => e.baseId === 'house-of-wisdom')
+        const inByBaseId = ABBASID.byBaseId.get('house-of-wisdom') ?? []
+
+        it('is at age 1 and a landmark by class only, in byId and byBaseId', () => {
+            expect(inById.length).toBeGreaterThan(0)
+            expect(inByBaseId.length).toBeGreaterThan(0)
+            for (const entry of [...inById, ...inByBaseId]) {
+                expect(entry.classes, `${entry.id} classes`).toContain('landmark')
+                expect(entry.age, `${entry.id} age`).toBe(1)
+                expect(isLandmark(entry), `${entry.id} isLandmark`).toBe(false)
+            }
+        })
+
+        it('is not in the Abbasid catalog landmarks', () => {
+            expect(buildOrderCatalog(ABBASID).landmarks).not.toContain('house-of-wisdom')
+        })
     })
 })

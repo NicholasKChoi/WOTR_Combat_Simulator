@@ -5,7 +5,7 @@ import type { BuildOrder, BuildStart, BuildStep, NodeRef, SimulationResult, Trig
 import { researchNotes } from './research'
 import { expandRepeats, expandedStepCount } from './repeat'
 import { simulateBuildOrder } from './simulate'
-import { ENGLISH, buildOrder, inputsFor, run } from './test-helpers'
+import { ENGLISH, buildOrder, dataForCiv, inputsFor, run } from './test-helpers'
 
 const house = (extra: Partial<Extract<BuildStep, { action: 'build' }>> = {}): BuildStep => ({ action: 'build', building: 'house', from: 'wood', ...extra })
 const move = (count: number | 'all', from: NodeRef, to: NodeRef, extra: Partial<Extract<BuildStep, { action: 'move' }>> = {}): BuildStep => ({ action: 'move', count, from, to, ...extra })
@@ -100,7 +100,8 @@ describe('source and copy', () => {
 describe('shipped builds carry no repeat', () => {
     it.each(listBuilds().map((build) => [build.name, build] as const))('gives %s one timing per written step with source step and copy 1', (_, build) => {
         expect(build.steps.some((step) => step.repeat !== undefined)).toBe(false)
-        const result = simulateBuildOrder(build, ENGLISH, inputsFor(ENGLISH, { durationSeconds: 600 }))
+        const data = dataForCiv(build.civ)
+        const result = simulateBuildOrder(build, data, inputsFor(data, { durationSeconds: 600 }))
         expect(result.steps).toHaveLength(build.steps.length)
         result.steps.forEach((timing) => expect(timing).toMatchObject({ source: timing.step, copy: 1 }))
     })

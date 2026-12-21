@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { listBuilds } from './builds'
-import type { SnapshotEntry } from './data'
+import type { GameData, SnapshotEntry } from './data'
 import { modifiedValue, SUPPORTED_EFFECT_PROPERTIES } from './effects'
 import { isLandmark } from './landmarks'
 import { researchMarkerKind } from './markers'
 import { simulateBuildOrder } from './simulate'
-import { editGameData, effectStateOf, ENGLISH, inputsFor, researchedOf } from './test-helpers'
+import { dataForCiv, editGameData, effectStateOf, ENGLISH, inputsFor, researchedOf } from './test-helpers'
 
 // What the current snapshot's refresh changed in a field a reader consumes, with the values before it.
 // A refresh replaces this list with its own changes.
@@ -71,15 +71,18 @@ describe('the snapshot refresh', () => {
 
     it('moves no prebuilt build result through the fields no reader consumes', () => {
         expect(Object.keys(entry('longbowman-2'))).toEqual(expect.arrayContaining(UNREAD_FIELDS))
-        const stripped = editGameData((parts) => {
-            for (const e of [...parts.snapshot.units, ...parts.snapshot.buildings, ...parts.snapshot.technologies, ...parts.snapshot.upgrades]) {
-                UNREAD_FIELDS.forEach((field) => delete (e as unknown as Record<string, unknown>)[field])
-            }
-        })
+        const stripped = (from: GameData) =>
+            editGameData((parts) => {
+                for (const e of [...parts.snapshot.units, ...parts.snapshot.buildings, ...parts.snapshot.technologies, ...parts.snapshot.upgrades]) {
+                    UNREAD_FIELDS.forEach((field) => delete (e as unknown as Record<string, unknown>)[field])
+                }
+            }, from)
         const builds = listBuilds()
         expect(builds.length).toBeGreaterThan(0)
         for (const build of builds) {
-            expect(simulateBuildOrder(build, stripped, inputsFor(stripped)), build.name).toEqual(simulateBuildOrder(build, ENGLISH, inputsFor(ENGLISH)))
+            const shipped = dataForCiv(build.civ)
+            const without = stripped(shipped)
+            expect(simulateBuildOrder(build, without, inputsFor(without)), build.name).toEqual(simulateBuildOrder(build, shipped, inputsFor(shipped)))
         }
     })
 })
