@@ -340,6 +340,7 @@ test.describe('the Search view', () => {
     await openSearch(page)
     const holes = byId(page, 'search-holes')
     await expect(page.getByText('Holes', { exact: true })).toBeVisible()
+    await expect(byId(page, 'search-holes-hint')).toBeVisible()
     await expect(byId(page, 'search-holes-hint')).toContainText('{NAME}')
     await expect(byId(page, 'search-holes-empty')).toBeVisible()
     await expect(holes.getByText('Name', { exact: true })).toHaveCount(0)
