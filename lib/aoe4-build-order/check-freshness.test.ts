@@ -7,21 +7,25 @@ import {
     checkFreshness,
     compareSnapshot,
 } from '../../data/aoe4-build-order/check-freshness.mjs'
-import { CIV, KINDS, REPO, filterEnglish, getJson } from '../../data/aoe4-build-order/snapshot-source.mjs'
+import { KINDS, REPO, filterCiv, getJson } from '../../data/aoe4-build-order/snapshot-source.mjs'
 
 type Entry = { id: string; civs: string[]; cost?: number }
 type Kinds = Record<(typeof KINDS)[number], Entry[]>
 
-const entry = (id: string, cost = 1): Entry => ({ id, civs: ['en'], cost })
-const makeKinds = (): Kinds => ({
-    units: [entry('a'), entry('b'), entry('c')],
-    buildings: [entry('house'), entry('mill')],
-    technologies: [entry('t1'), entry('t2')],
-    upgrades: [entry('u1')],
+const entry = (id: string, cost = 1, code = 'en'): Entry => ({ id, civs: [code], cost })
+const makeKinds = (code = 'en', cost = 1): Kinds => ({
+    units: [entry('a', cost, code), entry('b', cost, code), entry('c', cost, code)],
+    buildings: [entry('house', cost, code), entry('mill', cost, code)],
+    technologies: [entry('t1', cost, code), entry('t2', cost, code)],
+    upgrades: [entry('u1', cost, code)],
 })
 const makeSnapshot = (kinds = makeKinds()) => ({
     source: { repo: REPO, commit: 'c'.repeat(40), fetchedAt: '2026-01-01T00:00:00Z' },
     ...kinds,
+})
+const makeSnapshots = (english = makeKinds(), abbasid = makeKinds('ab', 2)) => ({
+    english: makeSnapshot(english),
+    abbasid: makeSnapshot(abbasid),
 })
 
 describe('compareSnapshot', () => {
@@ -71,9 +75,10 @@ describe('compareSnapshot', () => {
 const LATEST = 'f'.repeat(40)
 type Call = { url: string; headers: Record<string, string> }
 
-function fakeFetch(options: { kinds?: Kinds; headStatus?: number; failKind?: string; throwOn?: string } = {}) {
+function fakeFetch(options: { kinds?: Kinds; abKinds?: Kinds; headStatus?: number; failKind?: string; throwOn?: string } = {}) {
     const calls: Call[] = []
     const kinds = options.kinds ?? makeKinds()
+    const abKinds = options.abKinds ?? makeKinds('ab', 2)
     const impl = async (url: string, init: { headers: Record<string, string> }) => {
         calls.push({ url, headers: init.headers })
         if (options.throwOn && url.includes(options.throwOn)) {
@@ -87,15 +92,16 @@ function fakeFetch(options: { kinds?: Kinds; headStatus?: number; failKind?: str
         if (kind === options.failKind) {
             return { ok: false, status: 404, json: async () => ({}) }
         }
-        return ok({ data: [...kinds[kind as (typeof KINDS)[number]], { id: 'other-civ', civs: ['fr'] }] })
+        const key = kind as (typeof KINDS)[number]
+        return ok({ data: [...kinds[key], ...abKinds[key], { id: 'other-civ', civs: ['fr'] }] })
     }
     return { impl: impl as unknown as typeof fetch, calls }
 }
 
 describe('checkFreshness', () => {
-    it('is fresh at a different upstream commit with identical English content, fetching at the returned sha', async () => {
+    it('is fresh at a different upstream commit with identical content for both civs, fetching each kind once at the returned sha', async () => {
         const { impl, calls } = fakeFetch()
-        const result = await checkFreshness(makeSnapshot(), impl)
+        const result = await checkFreshness(makeSnapshots(), impl)
         expect(result.code).toBe(EXIT_FRESH)
         expect(result.message).toContain(LATEST)
         expect(calls[0].url).toBe(`https://api.github.com/repos/${REPO}/commits/HEAD`)
@@ -108,7 +114,7 @@ describe('checkFreshness', () => {
     it('reports stale with the pinned and latest commits, the differing kind and the README pointer', async () => {
         const kinds = makeKinds()
         kinds.buildings = [entry('house')]
-        const result = await checkFreshness(makeSnapshot(), fakeFetch({ kinds }).impl)
+        const result = await checkFreshness(makeSnapshots(), fakeFetch({ kinds }).impl)
         expect(result.code).toBe(EXIT_STALE)
         expect(result.message).toContain('c'.repeat(40))
         expect(result.message).toContain(LATEST)
@@ -117,26 +123,58 @@ describe('checkFreshness', () => {
         expect(result.message).toContain('Refreshing the snapshot')
     })
 
+    it('names only the Abbasid civ when only its entries differ', async () => {
+        const abKinds = makeKinds('ab', 2)
+        abKinds.units = abKinds.units.slice(1)
+        const result = await checkFreshness(makeSnapshots(), fakeFetch({ abKinds }).impl)
+        expect(result.code).toBe(EXIT_STALE)
+        expect(result.message).toContain('abbasid entries')
+        expect(result.message).toContain('units: 3 committed, 2 upstream; removed: a')
+        expect(result.message).not.toContain('english')
+    })
+
+    it('names both civs when both differ', async () => {
+        const kinds = makeKinds()
+        kinds.upgrades = []
+        const abKinds = makeKinds('ab', 2)
+        abKinds.units = abKinds.units.slice(1)
+        const result = await checkFreshness(makeSnapshots(), fakeFetch({ kinds, abKinds }).impl)
+        expect(result.code).toBe(EXIT_STALE)
+        expect(result.message).toContain('english entries')
+        expect(result.message).toContain('abbasid entries')
+    })
+
     it.each([
         ['the latest-commit lookup answers non-OK', { headStatus: 403 }, 'HTTP 403'],
         ['a kind answers non-OK', { failKind: 'upgrades' }, 'HTTP 404'],
         ['the network fails', { throwOn: 'api.github.com' }, 'fetch failed'],
     ])('exits with the unreachable code, not fresh or stale, when %s', async (_name, options, text) => {
-        const result = await checkFreshness(makeSnapshot(), fakeFetch(options).impl)
+        const result = await checkFreshness(makeSnapshots(), fakeFetch(options).impl)
         expect(result.code).toBe(EXIT_UNREACHABLE)
         expect([EXIT_FRESH, EXIT_STALE]).not.toContain(result.code)
         expect(result.message).toContain('Could not check')
         expect(result.message).toContain(text)
     })
+
+    it('exits with the unreachable code even when a civ is also stale', async () => {
+        const snapshots = makeSnapshots(makeKinds(), makeKinds('ab', 9))
+        expect((await checkFreshness(snapshots, fakeFetch().impl)).code).toBe(EXIT_STALE)
+        const result = await checkFreshness(snapshots, fakeFetch({ failKind: 'upgrades' }).impl)
+        expect(result.code).toBe(EXIT_UNREACHABLE)
+    })
 })
 
 describe('snapshot-source', () => {
-    it('keeps only entries whose civs include the snapshot civ', () => {
-        expect(CIV).toBe('en')
-        expect(filterEnglish([entry('a'), { id: 'b', civs: ['fr'] }, { id: 'c', civs: ['fr', 'en'] }]).map((e: Entry) => e.id)).toEqual([
-            'a',
-            'c',
-        ])
+    it('keeps only entries whose civs include the code, in order, including an entry listing two civs', () => {
+        const entries = [entry('a'), { id: 'b', civs: ['fr'] }, { id: 'c', civs: ['fr', 'en'] }, { id: 'd', civs: ['ab', 'en'] }, entry('e', 1, 'ab')]
+        expect(filterCiv(entries, 'en').map((e: Entry) => e.id)).toEqual(['a', 'c', 'd'])
+        expect(filterCiv(entries, 'ab').map((e: Entry) => e.id)).toEqual(['d', 'e'])
+    })
+
+    it('no longer exports the English-only names', async () => {
+        const source = await import('../../data/aoe4-build-order/snapshot-source.mjs')
+        expect(Object.keys(source)).not.toContain('CIV')
+        expect(Object.keys(source)).not.toContain('filterEnglish')
     })
 
     it('getJson throws on a non-OK status and sends the token only to the GitHub API', async () => {
@@ -168,6 +206,6 @@ describe('data scripts structure', () => {
     it.each(['check-freshness.mjs', 'refresh-snapshot.mjs'])('%s imports the shared source instead of defining it', (name) => {
         const source = read(name)
         expect(source).toContain("from './snapshot-source.mjs'")
-        expect(source).not.toMatch(/'aoe4world\/data'|const (KINDS|CIV|REPO)\b|function (getJson|filterEnglish)/)
+        expect(source).not.toMatch(/'aoe4world\/data'|const (KINDS|CIV_CODES|REPO)\b|function (getJson|filterCiv)/)
     })
 })

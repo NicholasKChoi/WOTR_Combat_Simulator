@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { refreshSnapshot } from '../../data/aoe4-build-order/refresh-snapshot.mjs'
-import { KINDS, REPO, unknownCostKeys } from '../../data/aoe4-build-order/snapshot-source.mjs'
+import { CIV_CODES, KINDS, REPO, unknownCostKeys } from '../../data/aoe4-build-order/snapshot-source.mjs'
 
 type Entry = { id: string; civs: string[]; costs?: Record<string, number> }
 
@@ -16,7 +16,7 @@ const COSTS = Object.fromEntries(ALLOWED_KEYS.map((key) => [key, 1]))
 
 const entry = (id: string, costs: Record<string, number> = COSTS, civs = ['en']): Entry => ({ id, civs, costs })
 const makeKinds = (): Record<string, Entry[]> => ({
-    units: [entry('b'), entry('a')],
+    units: [entry('b'), entry('a'), entry('ab-unit', COSTS, ['ab'])],
     buildings: [entry('house')],
     technologies: [entry('t1')],
     upgrades: [entry('u1')],
@@ -73,52 +73,89 @@ describe('unknownCostKeys', () => {
 
 describe('refreshSnapshot', () => {
     let dir: string
-    let out: string
+    const file = (civ: string) => join(dir, `${civ}.json`)
+    const read = (civ: string) => readFileSync(file(civ), 'utf8')
+    const written = (civ: string) => JSON.parse(read(civ))
+    const ids = (civ: string, kind: string) => written(civ)[kind].map((e: Entry) => e.id)
+    const run = (kinds: Record<string, Entry[]>, args = ARGS) => refreshSnapshot(args, fakeFetch(kinds).impl, dir)
+    const untouched = () => Object.keys(CIV_CODES).forEach((civ) => expect(read(civ), civ).toBe('previous contents\n'))
+
     beforeEach(() => {
         dir = mkdtempSync(join(tmpdir(), 'refresh-snapshot-'))
-        out = join(dir, 'english.json')
-        writeFileSync(out, 'previous contents\n')
+        Object.keys(CIV_CODES).forEach((civ) => writeFileSync(file(civ), 'previous contents\n'))
     })
     afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-    it('refuses an unknown cost key on an English entry with one line per hit and leaves the file untouched', async () => {
+    it('writes one file per civ with its entries in upstream order and one shared source block', async () => {
         const kinds = makeKinds()
-        kinds.units = [entry('b'), entry('a', { ...COSTS, oliveoil: 5 })]
+        kinds.units = [entry('b'), entry('fr-only', COSTS, ['fr']), entry('ab-1', COSTS, ['ab']), entry('both', COSTS, ['en', 'ab']), entry('a')]
+        const result = await run(kinds)
+        expect(result.code).toBe(0)
+        expect(result.stderr).toEqual([])
+        expect(ids('english', 'units')).toEqual(['b', 'both', 'a'])
+        expect(ids('abbasid', 'units')).toEqual(['ab-1', 'both'])
+        expect(written('english').source).toMatchObject({ repo: REPO, commit: SHA, patch: PATCH, patchSource: PATCH_SOURCE })
+        expect(written('abbasid').source).toEqual(written('english').source)
+        expect(result.stdout).toEqual([
+            `wrote ${file('english')}: 3 units, 1 buildings, 1 technologies, 1 upgrades`,
+            `wrote ${file('abbasid')}: 2 units, 0 buildings, 0 technologies, 0 upgrades`,
+        ])
+    })
+
+    it('refuses an unknown cost key with one line per hit naming the civ, and writes no file', async () => {
+        const kinds = makeKinds()
+        kinds.units = [entry('b'), entry('a', { ...COSTS, oliveoil: 5 }), entry('ab-unit', COSTS, ['ab'])]
         kinds.buildings = [entry('house', { ...COSTS, oliveoil: 5, extra: 2 })]
-        const { impl } = fakeFetch(kinds)
-        const result = await refreshSnapshot(ARGS, impl, out)
+        const result = await run(kinds)
         expect(result.code).toBe(1)
         expect(result.stdout).toEqual([])
         expect(result.stderr).toEqual([
-            'unknown cost key oliveoil on units a',
-            'unknown cost key oliveoil on buildings house',
-            'unknown cost key extra on buildings house',
+            'unknown cost key oliveoil on english units a',
+            'unknown cost key oliveoil on english buildings house',
+            'unknown cost key extra on english buildings house',
         ])
-        expect(readFileSync(out, 'utf8')).toBe('previous contents\n')
+        untouched()
     })
 
-    it('writes the English entries in upstream order when only allowed keys are present', async () => {
+    it('refuses an unknown cost key on an Abbasid-only entry and leaves English untouched', async () => {
         const kinds = makeKinds()
-        kinds.units = [entry('b'), entry('fr-only', COSTS, ['fr']), entry('a')]
-        const { impl } = fakeFetch(kinds)
-        const result = await refreshSnapshot(ARGS, impl, out)
-        expect(result.code).toBe(0)
-        expect(result.stderr).toEqual([])
-        expect(result.stdout).toEqual([`wrote ${out}: 2 units, 1 buildings, 1 technologies, 1 upgrades`])
-        expect(readFileSync(out, 'utf8')).not.toBe('previous contents\n')
-        const written = JSON.parse(readFileSync(out, 'utf8'))
-        expect(written.source).toMatchObject({ repo: REPO, commit: SHA, patch: PATCH, patchSource: PATCH_SOURCE })
-        expect(written.units.map((e: Entry) => e.id)).toEqual(['b', 'a'])
-        expect(written.buildings.map((e: Entry) => e.id)).toEqual(['house'])
+        kinds.units = [entry('b'), entry('ab-unit', { ...COSTS, oliveoil: 5 }, ['ab'])]
+        const result = await run(kinds)
+        expect(result.code).toBe(1)
+        expect(result.stderr).toEqual(['unknown cost key oliveoil on abbasid units ab-unit'])
+        untouched()
     })
 
-    it('does not refuse an extra cost key on an entry of another civ', async () => {
+    it('names both civs for an unknown cost key on an entry that carries both codes', async () => {
         const kinds = makeKinds()
-        kinds.units = [entry('b'), entry('fr-only', { ...COSTS, oliveoil: 5 }, ['fr'])]
-        const { impl } = fakeFetch(kinds)
-        const result = await refreshSnapshot(ARGS, impl, out)
+        kinds.units = [entry('both', { ...COSTS, oliveoil: 5 }, ['en', 'ab'])]
+        const result = await run(kinds)
+        expect(result.code).toBe(1)
+        expect(result.stderr).toEqual([
+            'unknown cost key oliveoil on english units both',
+            'unknown cost key oliveoil on abbasid units both',
+        ])
+        untouched()
+    })
+
+    it('does not refuse an extra cost key on an entry of a civ with no file', async () => {
+        const kinds = makeKinds()
+        kinds.units = [entry('b'), entry('ab-unit', COSTS, ['ab']), entry('fr-only', { ...COSTS, oliveoil: 5 }, ['fr'])]
+        const result = await run(kinds)
         expect(result.code).toBe(0)
-        expect(JSON.parse(readFileSync(out, 'utf8')).units.map((e: Entry) => e.id)).toEqual(['b'])
+        expect(ids('english', 'units')).toEqual(['b'])
+    })
+
+    it.each([
+        ['English', 'en', 'ab'],
+        ['Abbasid', 'ab', 'en'],
+    ])('refuses a civ with no entries when only %s has some, and writes nothing', async (_name, kept, emptied) => {
+        const kinds = { units: [entry('x', COSTS, [kept])], buildings: [], technologies: [], upgrades: [] }
+        const result = await run(kinds)
+        expect(result.code).toBe(1)
+        expect(result.stdout).toEqual([])
+        expect(result.stderr).toEqual([`no entries for civ "${emptied}"`])
+        untouched()
     })
 
     it.each([
@@ -128,10 +165,17 @@ describe('refreshSnapshot', () => {
         ['no arguments', []],
     ])('returns the usage line without fetching or writing for %s', async (_name, args) => {
         const { impl, urls } = fakeFetch(makeKinds())
-        const result = await refreshSnapshot(args, impl, out)
+        const result = await refreshSnapshot(args, impl, dir)
         expect(result.code).toBe(1)
         expect(result.stderr).toEqual(['usage: refresh-snapshot.mjs <40-char commit sha> <patch> <patch-source-url>'])
         expect(urls).toEqual([])
-        expect(readFileSync(out, 'utf8')).toBe('previous contents\n')
+        untouched()
+    })
+
+    it('overwrites an existing file whole instead of merging', async () => {
+        writeFileSync(file('abbasid'), JSON.stringify({ source: {}, units: [{ id: 'stale', civs: ['ab'] }], buildings: [], technologies: [], upgrades: [] }))
+        const result = await run(makeKinds())
+        expect(result.code).toBe(0)
+        expect(ids('abbasid', 'units')).toEqual(['ab-unit'])
     })
 })

@@ -88,10 +88,11 @@ The result is sampled every `sampleSeconds` = 5 seconds.
 ## Data sources
 
 **Game data snapshot.** Costs, build times, production times and technology effects come from a pinned
-snapshot of aoe4world data (github.com/aoe4world/data), committed as
-`data/aoe4-build-order/aoe4world/english.json`. Its entries are copied verbatim and filtered to those whose
-`civs` contain `en`; the file holds `{ source, units, buildings, technologies, upgrades }`. Its
-`SnapshotSource` records `repo`, `commit`, `committedAt`, `fetchedAt`, `patch` (the game patch live on
+snapshot of aoe4world data (github.com/aoe4world/data), committed as one file per civ,
+`data/aoe4-build-order/aoe4world/<civ>.json` (`english.json`, `abbasid.json`). Its entries are copied verbatim and
+filtered to those whose `civs` contain the civ's upstream code (`en`, `ab`); each file holds
+`{ source, units, buildings, technologies, upgrades }`. One refresh writes every civ's file with the same
+`source`, so every civ is on one commit and one patch. The `SnapshotSource` records `repo`, `commit`, `committedAt`, `fetchedAt`, `patch` (the game patch live on
 `committedAt`, since upstream files carry none) and `patchSource` (the URL stating that patch). The refresh
 script and the data test reject an entry whose `costs` has a key outside food, wood, gold, stone, total,
 popcap and time, because the engine pays only food, wood, gold and stone, so a new resource cost would go unpaid; the runtime loader does not check it.
@@ -101,18 +102,23 @@ another key or a non-numeric value. A unit paid at a building that has a row pay
 gold and stone (the snapshot's Council Hall rows are its 10% discount); at any other building it pays its
 entry's `costs`. Its production time and population always come from the entry's `costs`, never from a row.
 
-**Hand-entered rules.** Values the snapshot lacks are entered by hand in two files:
+**Hand-entered rules.** Values the snapshot lacks are entered by hand in `rules/base.json` and one file per civ:
 
 - `data/aoe4-build-order/rules/base.json`, civilization-agnostic: `gatherNodes` (per-node rate, carry
   capacity, the effect properties that modify them, drop-off buildings and trip seconds), `builderScaling`,
   `maxPopCap` (200), `villagerTarget` (100) and `walkSeconds`.
-- `data/aoe4-build-order/rules/english.json`, the English overlay: `startingState`, `supply`, `effects`
-  and `upgradeTargets`.
+- `data/aoe4-build-order/rules/<civ>.json`, the civ's overlay (`english.json`, `abbasid.json`): `startingState`,
+  `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides`. Abbasid has no effects and no
+  upgrade targets yet, so its upgrades are rejected as `unsupported-tech`. `entryAgeOverrides` maps a `baseId` to
+  the age its entries report instead of the snapshot's, for an upstream age that is wrong: Abbasid's
+  `house-of-wisdom` is age 1, though upstream says 2. The loader applies it to copies of the entries, in both
+  `byId` and `byBaseId`.
 
 Every hand-entered value carries its own `source` and its own `unverified` label: as a `HandValue`, or,
 for an overlay effect row, as fields of the `OverlayEffect` itself. Supply, the starting state, the overlay
 effect rows, the trip walk and drop-off defaults, and the six starting node amounts are labeled unverified. Not every value is: the sheep,
-deer and boar carry capacities are observed in game and are not labeled unverified. The rules files are
+deer and boar carry capacities are observed in game, and the Abbasid starting scout and building, supply and House of Wisdom age are
+confirmed by a cited page; none of these is labeled unverified. The rules files are
 the record of which value is which.
 
 **Gather rates.** Raw per-resource rates come from the *Age of Empires* fandom wiki (Resource and Villager
@@ -151,13 +157,13 @@ text are listed in `data/aoe4-build-order/README.md` under Known data gaps.
 
 ## Model rules
 
-**Starting state and population.** `startingState` in `rules/english.json` has exactly the fields `age`,
+**Starting state and population.** `startingState` in the civ's rules file (`rules/<civ>.json`) has exactly the fields `age`,
 `resources`, `villagers`, `units` and `buildings`. `villagers` maps each gather node to the villagers on
 it at t=0. `units` maps a unit `baseId` to the count of non-villager units present at t=0; English starts
 with one scout. Starting units count toward population, so English starts at 7/10 (6 villagers and 1
 scout), but they are not produced. Sheep are not units: sheep are the `sheep` gather node. The
 `startingState` hook of `CivRules` may override the whole object. The starting values themselves live in
-`rules/english.json`.
+the civ's rules file.
 
 A build order's `start.villagers`, when present, replaces the civ's `villagers` split whole (omitted nodes
 get 0). It is placed at t=0 with no walk, as the civ split is, and must sum to the civ's starting villager
@@ -382,7 +388,7 @@ them off `from` for the walk, gathering ones first. Its `completedAt` is their a
 starts and completes at that instant and moves nobody, so a second `move all` from the same node at the
 same instant is a no-op.
 
-**Houses and supply.** `supply` in `rules/english.json` gives the supply each building provides; total
+**Houses and supply.** `supply` in the civ's rules file gives the supply each building provides; total
 supply is capped at `maxPopCap`, 200, and never rises past it; production continues past it under the
 population limit below. With `autoHouses` on (the default), the simulator builds houses on
 its own so supply does not block production. The planner projects the population one window ahead. The
@@ -459,7 +465,7 @@ villagers). `influenceCoverage`
 gives, per building `baseId`, the share of gatherers inside that building's influence once one exists;
 the default is `{ mill: 1 }`.
 
-**Overlay effects.** `effects` in `rules/english.json` are `OverlayEffect` rows in the aoe4world effect
+**Overlay effects.** `effects` in the civ's rules file are `OverlayEffect` rows in the aoe4world effect
 schema, each active once its `grantedBy` (`civ`, or a building or technology `baseId`) is built or
 researched, and each with its own `source` and `unverified` label. An optional `condition` holds only when
 all its present fields hold:
@@ -610,8 +616,8 @@ optional:
 A value hook is `(defaultValue, ctx) => value`; an event hook is `(state, ctx) => void`. The engine calls
 every hook as `rules.hook?.(...) ?? default`, so an absent hook leaves the default behavior.
 `onBuildingComplete` is called once per completed building, after its instance exists, and `onAgeAdvance`
-after a landmark moves the age, in the order given in Ages and landmarks. English needs
-none: `civRules('english')` returns `NO_CIV_RULES`, a frozen `{}`. English bonuses that the data can
+after a landmark moves the age, in the order given in Ages and landmarks. English and Abbasid need
+none: `civRules('english')` and `civRules('abbasid')` return `NO_CIV_RULES`, a frozen `{}`. English bonuses that the data can
 express, such as the farm bonus and the King's Palace bonus, are `OverlayEffect` rows, not hooks.
 
 `productionModifier` must return a positive finite number for a unit. When a unit's production time
@@ -627,13 +633,13 @@ fields and results unchanged.
 
 | direction | seam |
 |---|---|
-| Other civilizations | a new `CivId` value with `aoe4world/<civ>.json` and `rules/<civ>.json`; the engine keys on ids only; `CivRules` hooks for rules the data cannot express |
+| Other civilizations | a new `CivId` value in `CIV_IDS`, its code in `CIV_CODES`, `aoe4world/<civ>.json` and `rules/<civ>.json` and a row in `CIV_FILES` and `CIV_RULES`; the engine keys on ids only; `CivRules` hooks for rules the data cannot express |
 | More triggers, combinators | four kinds exist (`time`, `villagers`, `depleted`, `bank`); a new `Trigger.kind` is one `triggerHolds` case and one `triggerWakeAt` case in `simulate.ts`, plus its row in the validation kind table; validation keeps rejecting unknown kinds |
 | A spread of outcomes | every variable quantity is already in `SimInputs` and the simulator uses no randomness or clock; a `spread` field on `SimulationResult` and `runs` and `seed` on `SimulateRequest` |
 | New step kinds (holding villagers idle, sacred sites, trade) | `BuildStep` is tagged on `action`; one handler per action |
 | Military rally points, more `start` fields (resources, units) | an optional `unit` on the `rally` step; new optional `BuildStart` fields |
 | More technology effects (`buildTime`, `influence`), unit combat stats and combat | move a property into `SUPPORTED_EFFECT_PROPERTIES` and the interpreter; `IGNORED_EFFECT_PROPERTIES` shrinks; combat stats also need a combat model, which does not exist |
-| More English bonuses (Council Hall production speed, Network of Castles, Abbey of Kings) | `OverlayEffect` rows in `rules/english.json`; no code (the Council Hall unit discount is the snapshot's `productionVariations` rows, not an overlay row) |
+| More English bonuses (Council Hall production speed, Network of Castles, Abbey of Kings) | `OverlayEffect` rows in `data/aoe4-build-order/rules/english.json`; no code (the Council Hall unit discount is the snapshot's `productionVariations` rows, not an overlay row) |
 | Node positions, per-deposit trips | `TripInputs` (stock and run-outs already in `depletion.ts`); rates live only in `gather.ts` |
 | More series or notes (rates by node, idle villagers over time) | new `SimulationResult` fields; new `BuildOrderNote` codes |
 | Community build order formats | a new parser beside `parseBuildOrderText` that produces a `BuildOrder` |

@@ -1,0 +1,73 @@
+{
+  "startingState": {
+    "age": {
+      "value": 1,
+      "source": "no page read lists the Abbasid starting age: fandom \"Abbasid Dynasty\" (read 2026-12-21) has no starting-age line; the value is the Dark Age every civilization starts in, and snapshot capital-town-center-1 is age 1",
+      "unverified": true
+    },
+    "resources": {
+      "value": {
+        "food": 200,
+        "wood": 200,
+        "gold": 100,
+        "stone": 0
+      },
+      "source": "fandom \"Abbasid Dynasty\" section \"Starting resources\": food 200, wood 200, gold 100 (read 2026-12-21); stone 0 is assumed because that section lists no stone and no page read lists it",
+      "unverified": true
+    },
+    "villagers": {
+      "value": {
+        "sheep": 6,
+        "berry": 0,
+        "deer": 0,
+        "boar": 0,
+        "farm": 0,
+        "wood": 0,
+        "gold": 0,
+        "stone": 0
+      },
+      "source": "no page read lists the Abbasid starting villagers: fandom \"Abbasid Dynasty\" (read 2026-12-21) has no starting-villager line; six villagers on sheep is the English start (rules/english.json villagers)",
+      "unverified": true
+    },
+    "units": {
+      "value": {
+        "scout": 1
+      },
+      "source": "fandom \"Scout (Age of Empires IV)\" intro: \"Every player starts with one Scout, except the Mongols, Malians and Scots\" (read 2026-12-21); snapshot scout-1 is an Abbasid ('ab') unit",
+      "unverified": false
+    },
+    "buildings": {
+      "value": [
+        "capital-town-center"
+      ],
+      "source": "fandom \"Capital Town Center\" section \"Overview\": \"the only building with which almost every civilization starts\" (read 2026-12-21); snapshot capital-town-center-1 is an Abbasid ('ab') building",
+      "unverified": false
+    }
+  },
+  "supply": {
+    "capital-town-center": {
+      "value": 10,
+      "source": "fandom \"Capital Town Center\" infobox Pop = 10 (read 2026-12-21)",
+      "unverified": false
+    },
+    "town-center": {
+      "value": 10,
+      "source": "fandom \"Town Center (Age of Empires IV)\" infobox Pop = 10 (read 2026-12-21)",
+      "unverified": false
+    },
+    "house": {
+      "value": 10,
+      "source": "fandom \"House (Age of Empires IV)\" intro: \"increases a player's population cap by 10\"; only the Malians differ, at 5 (read 2026-12-21)",
+      "unverified": false
+    }
+  },
+  "effects": [],
+  "upgradeTargets": {},
+  "entryAgeOverrides": {
+    "house-of-wisdom": {
+      "value": 1,
+      "source": "fandom \"House of Wisdom\" intro: \"It can be built in the Dark Age\" and infobox Age = Dark Age (read 2026-12-21); the aoe4world snapshot at commit 4152ba7 gives house-of-wisdom-2 age 2",
+      "unverified": false
+    }
+  }
+}

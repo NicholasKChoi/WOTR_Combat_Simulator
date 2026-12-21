@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import baseRules from '../../data/aoe4-build-order/rules/base.json'
 import englishRules from '../../data/aoe4-build-order/rules/english.json'
+import abbasidSnapshot from '../../data/aoe4-build-order/aoe4world/abbasid.json'
 import snapshot from '../../data/aoe4-build-order/aoe4world/english.json'
 import { buildGameData, loadGameData } from './data'
 import type { BaseRules, CivData, Snapshot } from './data'
@@ -30,6 +31,10 @@ describe('snapshot file', () => {
     it('has exactly the documented top-level keys and entry counts', () => {
         expect(Object.keys(snapshot).sort()).toEqual(['buildings', 'source', 'technologies', 'units', 'upgrades'])
         expect([snapshot.units.length, snapshot.buildings.length, snapshot.technologies.length, snapshot.upgrades.length]).toEqual([43, 30, 69, 11])
+    })
+
+    it('pins abbasid.json to the same source block as english.json, field for field', () => {
+        expect(abbasidSnapshot.source).toEqual(snapshot.source)
     })
 
     it('records a complete source with a full commit sha', () => {
@@ -343,6 +348,10 @@ describe('repository constraints', () => {
             'UnitSeries',
         ])
         expect([...src.matchAll(/^export (?:const|function|class|enum) (\w+)/gm)].map((m) => m[1])).toEqual([
+            'CIV_IDS',
+            'DEFAULT_CIV',
+            'CIV_NAMES',
+            'isCivId',
             'GATHER_NODES',
             'RESOURCE_KINDS',
             'shortText',

@@ -21,14 +21,15 @@ const sourceSchema = z.object({
   patchSource: text.startsWith('http'),
 });
 
+const effectSelect = z.object({ id: strings.optional(), class: z.array(strings).optional() });
 const snapshotEffectFields = {
   property: z.string(),
-  select: z.object({ id: strings.optional(), class: z.array(strings).optional() }),
   effect: z.string(),
   value: z.number(),
   type: z.string(),
 };
-const snapshotEffectSchema = z.object(snapshotEffectFields);
+// Upstream omits `select` on some hitpoints effects.
+const snapshotEffectSchema = z.object({ ...snapshotEffectFields, select: effectSelect.optional() });
 
 const costsSchema = z.strictObject({
   food: z.number(),
@@ -87,6 +88,7 @@ export const baseRulesFileSchema: z.ZodType<BaseRules> = z.object({
 
 const overlayEffectSchema = z.object({
   ...snapshotEffectFields,
+  select: effectSelect,
   grantedBy: z.string(),
   condition: z.object({ age: z.number().optional(), nearBuilding: z.string().optional(), producer: z.string().optional() }).optional(),
   source: text,
@@ -105,4 +107,5 @@ export const civRulesFileSchema: z.ZodType<CivData> = z.object({
   supply: z.record(z.string(), handNumber),
   effects: z.array(overlayEffectSchema),
   upgradeTargets: z.record(z.string(), handValue(z.string())),
+  entryAgeOverrides: z.record(z.string(), handValue(z.number().int().min(1).max(4))).optional(),
 });

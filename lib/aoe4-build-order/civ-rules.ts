@@ -21,10 +21,13 @@ export interface CivRules {
   onAgeAdvance?(state: EngineState, ctx: CivRuleContext & { age: number }): void;
 }
 
-/** The frozen empty rule set that English uses (CivRules seams). */
+/** The frozen empty rule set that English and Abbasid use (CivRules seams). */
 export const NO_CIV_RULES: CivRules = Object.freeze({});
 
-const CIV_RULES = new Map<CivId, CivRules>([['english', NO_CIV_RULES]]);
+const CIV_RULES = new Map<CivId, CivRules>([
+  ['english', NO_CIV_RULES],
+  ['abbasid', NO_CIV_RULES],
+]);
 
 /** Returns the CivRules for a civ; throws when none is registered (CivRules seams). */
 export function civRules(civ: CivId): CivRules {

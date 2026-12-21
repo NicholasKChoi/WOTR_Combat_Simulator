@@ -10,6 +10,7 @@ import { simulateBuildOrder, stepHandlers } from './simulate'
 import type { StepHandler } from './simulate'
 
 export const ENGLISH: GameData = loadGameData('english')
+export const ABBASID: GameData = loadGameData('abbasid')
 
 export interface Parts {
     snapshot: Snapshot

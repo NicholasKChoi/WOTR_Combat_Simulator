@@ -1,8 +1,18 @@
 // Build order input and simulation result types. Ids are aoe4world baseIds, never display names.
 import type { SnapshotEffect } from './data';
 
-/** A civilization id; English is the only civ with data (Data sources). */
-export type CivId = 'english';
+/** A civilization id; each has a snapshot and a rules file (Data sources). */
+export type CivId = 'english' | 'abbasid';
+/** Every CivId, in display order. */
+export const CIV_IDS: readonly CivId[] = ['english', 'abbasid'];
+/** The civ a build uses when it names none. */
+export const DEFAULT_CIV: CivId = 'english';
+/** The display name of each civ. */
+export const CIV_NAMES: Record<CivId, string> = { english: 'English', abbasid: 'Abbasid Dynasty' };
+/** True only for a value listed in CIV_IDS; prototype names such as `constructor` are not civs. */
+export function isCivId(value: unknown): value is CivId {
+  return CIV_IDS.some((id) => id === value);
+}
 /** The four resources a build gathers and spends. */
 export type ResourceKind = 'food' | 'wood' | 'gold' | 'stone';
 /** The kinds of node villagers gather from (Model rules). */

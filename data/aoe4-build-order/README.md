@@ -5,26 +5,30 @@ none.
 
 | file | contents |
 |---|---|
-| `aoe4world/english.json` | English entries from [aoe4world/data](https://github.com/aoe4world/data), verbatim, plus `source`; on patch `17.1.12388`, `aoe4world/data` commit `4152ba70`. The refresh to this patch changes no result the prebuilt builds produce |
+| `aoe4world/english.json` | English entries (`civs` includes `en`) from [aoe4world/data](https://github.com/aoe4world/data), verbatim, plus `source`; on patch `17.1.12388`, `aoe4world/data` commit `4152ba70`. The refresh to this patch changes no result the prebuilt builds produce |
+| `aoe4world/abbasid.json` | Abbasid entries (`civs` includes `ab`) from the same upstream, verbatim, with the same `source` as `english.json`: one refresh run writes both files at one commit and patch |
 | `rules/base.json` | civ-agnostic hand-entered values: gather nodes, builder scaling, max population, task-switch walk |
 | `rules/english.json` | English hand-entered values: starting state, supply, overlay effects, upgrade targets |
-| `refresh-snapshot.mjs` | rewrites `aoe4world/english.json`, or exits 1 and writes nothing when an English entry has a cost key outside the allowed list; not imported by the app |
-| `snapshot-source.mjs` | upstream repo, the four kinds, the civ id, the English filter, the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
-| `check-freshness.mjs` | read-only comparison of `aoe4world/english.json` with the latest `aoe4world/data` commit; not imported by the app |
+| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, no overlay effects, no upgrade targets, and `entryAgeOverrides` |
+| `refresh-snapshot.mjs` | rewrites `aoe4world/<civ>.json` for every civ in `CIV_CODES`, or exits 1 and writes nothing when any of those civs has a cost key outside the allowed list or no entries; not imported by the app |
+| `snapshot-source.mjs` | upstream repo, the four kinds, the upstream code of each civ (`CIV_CODES`), the per-civ filter (`filterCiv`), the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
+| `check-freshness.mjs` | read-only comparison of every `aoe4world/<civ>.json` with the latest `aoe4world/data` commit; not imported by the app |
 | `builds/<slug>.json` | user-authored prebuilt `BuildOrder`s (paste-representable, each with a `source`); not game data and not patch-labeled |
 | `search/<slug>.search.txt` | build-search templates the runner and the example tests read: paste text with holes and `#search` directives. They hold hand-tuned build parameters (villager counts, times, loop counts), not game data, so every game number still comes from `aoe4world/` and `rules/` |
 
 ## Checking for staleness
 
 `node data/aoe4-build-order/check-freshness.mjs` resolves the latest commit of the snapshot's `source.repo`,
-fetches the four kinds at that commit, keeps the English entries, and compares them with `aoe4world/english.json`
-kind by kind. Entry content and order count; `source` is ignored. Commits that change no English entry do not make
-the snapshot stale. It writes nothing. The workflow `.github/workflows/aoe4-data-freshness.yml` runs it weekly and
+fetches the four kinds once at that commit, keeps each civ's entries (`CIV_CODES` gives the upstream code), and
+compares them with that civ's `aoe4world/<civ>.json` kind by kind. Entry content and order count; `source` is
+ignored. Commits that change no entry of a civ do not make its snapshot stale. It writes nothing. The workflow `.github/workflows/aoe4-data-freshness.yml` runs it weekly and
 on manual dispatch. Exit codes:
 
-- 0: fresh.
-- 1: stale; the output names the pinned and latest commits and the kinds that differ. Refresh the snapshot below.
-- 2: upstream could not be reached or answered with an error; the snapshot's state is unknown. Rerun later.
+The exit code is the worst over the civs and upstream: 2 beats 1 beats 0.
+
+- 0: every civ is fresh.
+- 1: at least one civ is stale; the output names each stale civ with its pinned and latest commits and the kinds that differ. Refresh the snapshots below.
+- 2: upstream could not be reached or answered with an error; the snapshots' state is unknown, even when one is stale. Rerun later.
 
 ## Refreshing the snapshot
 
@@ -32,21 +36,26 @@ on manual dispatch. Exit codes:
 2. Find the game patch that was live when that commit was made. The upstream files carry no patch, so use
    the official patch notes (https://www.ageofempires.com/news/) and keep the URL that names the patch.
 3. Run `node data/aoe4-build-order/refresh-snapshot.mjs <sha> <patch> <patch-notes-url>`. It fetches
-   `units`, `buildings`, `technologies` and `upgrades` `all.json` at that commit, keeps the entries whose
-   `civs` contains `en` (all fields, upstream order), and writes them with a `source` block:
+   `units`, `buildings`, `technologies` and `upgrades` `all.json` at that commit, keeps, for every civ in
+   `CIV_CODES`, the entries whose `civs` contains that civ's code (all fields, upstream order), and writes each
+   civ's `aoe4world/<civ>.json` with one `source` block shared by every file:
    `repo`, `commit`, `committedAt` (from the GitHub API), `fetchedAt` (now), `patch`, `patchSource`.
-   Exit codes: 0 written; 1 usage error, or an English entry has a cost key outside `SNAPSHOT_COST_KEYS`
-   (food, wood, gold, stone, total, popcap, time). In the second case it prints one
-   `unknown cost key <key> on <kind> <id>` line per hit and writes nothing. Teach the simulator the new key, add it to
-   `SNAPSHOT_COST_KEYS` and `entrySchema.costs`, then rerun.
-4. Check each kind is complete and verbatim:
+   Every check runs before any write, so either every file is written or none is. Existing files are
+   overwritten, never merged. Exit codes: 0 written; 1 usage error, a civ with no entries (it prints
+   `no entries for civ "<code>"`), or an entry of a civ in `CIV_CODES` with a cost key outside
+   `SNAPSHOT_COST_KEYS` (food, wood, gold, stone, total, popcap, time). In the last case it prints one
+   `unknown cost key <key> on <civ> <kind> <id>` line per hit. Teach the simulator the new key, add it to
+   `SNAPSHOT_COST_KEYS` and `entrySchema.costs`, then rerun. A civ stays on the patch of the other: there is
+   no way to refresh one civ alone.
+4. Check each kind is complete and verbatim, for each civ (`<code>` is `en` or `ab`, `<civ>` is `english` or `abbasid`):
 
    ```sh
    curl -s https://raw.githubusercontent.com/aoe4world/data/<sha>/<kind>/all.json \
-     | jq -S '[.data[]|select(.civs|index("en"))]' | diff - <(jq -S .<kind> data/aoe4-build-order/aoe4world/english.json)
+     | jq -S '[.data[]|select(.civs|index("<code>"))]' | diff - <(jq -S .<kind> data/aoe4-build-order/aoe4world/<civ>.json)
    ```
 
-5. Run `npm test`. The data test fails on a cost key outside `SNAPSHOT_COST_KEYS`. The drift guard fails if an English technology uses an effect property that is
+5. Run `npm test`. The data test fails on a cost key outside `SNAPSHOT_COST_KEYS`, and the data acceptance test fails when
+   `abbasid.json`'s `source` differs from `english.json`'s in any field. The drift guard fails if an English technology uses an effect property that is
    neither supported nor ignored; classify it in `lib/aoe4-build-order/effects.ts` before committing.
    The reference tests fail if a rules file names an id the new snapshot no longer has.
    Each refresh also updates the patch and commit in the `aoe4world/english.json` row of the table above,
@@ -225,9 +234,16 @@ whenever the engine or a template is tuned.
 
 Each hand-entered leaf is a `HandValue`: `{ "value": ..., "source": "...", "unverified": true }`.
 `source` names where the number came from (page, section, date read, patch if stated) or says plainly
-that there is none. `unverified` is `false` only for a value someone checked in the current game, with
-`source` naming who and when. Overlay effects in `rules/english.json` use the aoe4world `effects` schema
+that there is none. `unverified` is `false` only for a value someone checked in the current game or a cited page
+confirms, with `source` naming who or which page (and section) and when. Overlay effects in
+`data/aoe4-build-order/rules/english.json` use the aoe4world `effects` schema
 plus `grantedBy`, an optional `condition`, `source` and `unverified`.
+
+`entryAgeOverrides` in a civ's rules file maps a baseId to the age every entry of that baseId reports, where
+upstream's age is wrong. The loader applies it to a copy of each entry, in both `byId` and `byBaseId`, so the
+snapshot file keeps the upstream age; a key that names no baseId in the snapshot is a load error. Abbasid sets
+`house-of-wisdom` to age 1: upstream lists `house-of-wisdom-2` at age 2, but the building is built in the Dark Age.
+A refresh that corrects the age upstream makes the data test for the override fail, so the override is revisited.
 
 ## Known data gaps
 
@@ -235,7 +251,7 @@ plus `grantedBy`, an optional `condition`, `source` and `unverified`.
   `woodGatherRate` x1.15. It is classified from `effects`, so the +5 is not simulated; that would need a
   per-resource carry capacity property.
 - `shaft-mining-3`: its `effects` are empty upstream. Its +15% gold and stone gather rate comes from the
-  two overlay rows in `rules/english.json`.
+  two overlay rows in `data/aoe4-build-order/rules/english.json`.
 - The five starting sheep are not units. They are the `sheep` gather node, with a finite starting total
   from `rules/base.json` (owner-supplied, unverified) that runs out like any finite node; herding is
   still not modeled.
