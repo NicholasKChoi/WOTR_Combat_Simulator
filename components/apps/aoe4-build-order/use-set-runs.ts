@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { SimulateRequest, SimulateResponse } from '../../../lib/aoe4-build-order/api'
+import type { CivId } from '../../../lib/aoe4-build-order/model'
 import type { BuildOrderCatalog } from '../../../lib/aoe4-build-order/schema'
 import { readOutcome, settledFields, type AutoRunDeps, type Outcome } from './auto-run'
 import { postSimulation } from './simulate-client'
@@ -99,7 +100,7 @@ export function createSetRunsController(deps: AutoRunDeps, onChange: (runs: SetR
         const answer = answers.get(key)
         if (answer !== undefined) return answer
         if (inflight.has(key)) return RUNNING
-        const { request } = settledFields({ text: member.text, duration: String(member.durationSeconds), selected: '' }, deps.catalog)
+        const { request } = settledFields({ text: member.text, duration: String(member.durationSeconds), selected: '' }, deps.catalogs)
         if (request === null) {
             answers.set(key, FAILED)
             return FAILED
@@ -144,7 +145,7 @@ export function createSetRunsController(deps: AutoRunDeps, onChange: (runs: SetR
 
 // The controller is created in an effect, never during render, so the prerendered HTML and the first
 // client render come from the empty initial state and nothing is posted before hydration.
-export function useSetRuns(members: readonly SetMember[], catalog: BuildOrderCatalog): SetRuns {
+export function useSetRuns(members: readonly SetMember[], catalogs: Record<CivId, BuildOrderCatalog>): SetRuns {
     const controller = useRef<SetRunsController | null>(null)
     const latest = useRef(members)
     latest.current = members
@@ -153,7 +154,7 @@ export function useSetRuns(members: readonly SetMember[], catalog: BuildOrderCat
     const signature = JSON.stringify(members)
 
     useEffect(() => {
-        const created = createSetRunsController({ catalog, post: (request, signal) => postSimulation(request.buildOrder, request.inputs?.durationSeconds ?? 0, signal) }, setRuns)
+        const created = createSetRunsController({ catalogs, post: (request, signal) => postSimulation(request.buildOrder, request.inputs?.durationSeconds ?? 0, signal) }, setRuns)
         controller.current = created
         return () => {
             created.dispose()

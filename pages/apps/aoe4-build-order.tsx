@@ -8,13 +8,14 @@ import cn from 'classnames'
 
 import Layout from '../../components/layout'
 import { BuildInput, type EditorView, type SetControls } from '../../components/apps/aoe4-build-order/build-input'
+import { civSelectState, withCiv } from '../../components/apps/aoe4-build-order/civ-select'
 import { BuildTextEditor } from '../../components/apps/aoe4-build-order/build-text-editor'
 import { PageHelp } from '../../components/apps/aoe4-build-order/page-help'
 import { IssueList } from '../../components/apps/aoe4-build-order/issue-list'
 import { statusDescribesResults } from '../../components/apps/aoe4-build-order/auto-run-status'
 import { buildAnnotations } from '../../components/apps/aoe4-build-order/step-annotations'
 import { issueLines } from '../../components/apps/aoe4-build-order/text-lines'
-import { type LiveInput, resultsStale, sameInput } from '../../components/apps/aoe4-build-order/auto-run'
+import { type LiveInput, catalogForText, resultsStale, sameInput } from '../../components/apps/aoe4-build-order/auto-run'
 import { browserStorage } from '../../components/apps/aoe4-build-order/browser-storage'
 import {
     entryKey,
@@ -41,7 +42,7 @@ import { MY_SETS_STORAGE_KEY, type MySetEntry, readMySets, upsertMySet } from '.
 import { createNamedBuild, loadNamedBuild } from '../../components/apps/aoe4-build-order/named-build-client'
 import { remember as rememberMyBuild } from '../../components/apps/aoe4-build-order/save-build'
 import { SearchPanel } from '../../components/apps/aoe4-build-order/search-panel'
-import { NOT_ADDED_MESSAGE, NOT_SAVED_MESSAGE, addToSetFailureMessage, addToSetPlan, bestBuildName } from '../../components/apps/aoe4-build-order/search-add-to-set'
+import { NOT_ADDED_MESSAGE, NOT_SAVED_MESSAGE, addToSetFailureMessage, addToSetPlan, bestBuildName, bestBuildOrder } from '../../components/apps/aoe4-build-order/search-add-to-set'
 import { createBuildSet, loadBuildSet, updateBuildSet } from '../../components/apps/aoe4-build-order/build-set-client'
 import {
     chartRunList,
@@ -74,10 +75,10 @@ import { useChartLayout } from '../../components/apps/aoe4-build-order/use-chart
 import { WorkbenchColumns } from '../../components/apps/aoe4-build-order/workbench-columns'
 import type { BuildSetRequest } from '../../lib/aoe4-build-order/build-sets'
 import { listBuilds } from '../../lib/aoe4-build-order/builds'
-import { loadGameData } from '../../lib/aoe4-build-order/data'
+import { CIV_IDS, type CivId } from '../../lib/aoe4-build-order/model'
 import { formatBuildOrderText, parseBuildOrderText } from '../../lib/aoe4-build-order/parse-text'
-import { type BuildOrderCatalog, buildOrderCatalog } from '../../lib/aoe4-build-order/schema'
-import { textToBuildOrder } from '../../lib/aoe4-build-order/text-to-build'
+import type { BuildOrderCatalog } from '../../lib/aoe4-build-order/schema'
+import { civCatalog } from '../../lib/aoe4-build-order/civ-catalog'
 import type { SimulateResponse } from '../../lib/aoe4-build-order/api'
 import type { CreateNamedBuildResponse, UpdateNamedBuildResponse } from '../../lib/aoe4-build-order/named-builds'
 
@@ -86,13 +87,13 @@ const DEFAULT_DURATION_SECONDS = 1200
 
 interface PageProps {
     builds: { name: string; text: string }[]
-    catalog: BuildOrderCatalog
+    catalogs: Record<CivId, BuildOrderCatalog>
 }
 
 export const getStaticProps: GetStaticProps<PageProps> = async () => ({
     props: {
         builds: listBuilds().map((order) => ({ name: order.name, text: formatBuildOrderText(order) })),
-        catalog: buildOrderCatalog(loadGameData('english')),
+        catalogs: Object.fromEntries(CIV_IDS.map((civ) => [civ, civCatalog(civ)])) as Record<CivId, BuildOrderCatalog>,
     },
 })
 
@@ -178,7 +179,7 @@ function confirmDiscard(label: string): boolean {
     return window.confirm(`Discard your edits to "${label}"?`)
 }
 
-export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
+export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
     const router = useRouter()
     const [entries, setEntries] = useState(() => templateEntries(builds))
     const [text, setText] = useState(builds[0]?.text ?? '')
@@ -213,14 +214,16 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const chooseAbort = useRef<AbortController | null>(null)
     const initialLoadInFlight = initialQuery !== null && initialQuery.kind !== 'none' && !loadEnded
     const busy = initialLoadInFlight || choosing || setSaving || adding
-    const autoRun = useAutoRun({ text, duration, selected, catalog, hold: initialQuery === null || initialLoadInFlight })
+    const activeCatalog = catalogForText(catalogs, text)
+    const civState = civSelectState({ text, busy, setOpen: openSet !== null })
+    const autoRun = useAutoRun({ text, duration, selected, catalogs, hold: initialQuery === null || initialLoadInFlight })
     const { status, conversion, result, shown, settled } = autoRun
     const settledRef = useRef(settled)
     const selectedRef = useRef(selected)
     const runLabel = shown === null ? '' : runName(entries, shown.text, shown.selected)
     const setMembers = useMemo(() => openSet?.members.map((member) => currentMember(member, entries)) ?? null, [openSet, entries])
     const runMembers = useMemo(() => (openSet === null || setMembers === null ? [] : setRunMembers(setMembers, openSet.active)), [openSet, setMembers])
-    const setRuns = useSetRuns(runMembers, catalog)
+    const setRuns = useSetRuns(runMembers, catalogs)
     const shownRun = useMemo(() => (result === null || shown === null ? null : { selected: shown.selected, name: runLabel, result }), [result, shown, runLabel])
     const runList = useMemo(() => chartRunList(setMembers, shownRun, setRuns), [setMembers, shownRun, setRuns])
     const compareRuns = useMemo(
@@ -247,8 +250,8 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     const liveSteps = parsed.ok ? parsed.order.steps : parsed.partial.order.steps
     const stale = useMemo(() => resultsStale({ status, result, shown }, { text, duration, selected }), [status, result, shown, text, duration, selected])
     const annotations = useMemo(
-        () => buildAnnotations({ result, shown, live: { text, duration, selected }, liveSteps, landmarks: catalog.landmarks, stale }),
-        [result, shown, text, duration, selected, liveSteps, catalog.landmarks, stale],
+        () => buildAnnotations({ result, shown, live: { text, duration, selected }, liveSteps, landmarks: activeCatalog.landmarks, stale }),
+        [result, shown, text, duration, selected, liveSteps, activeCatalog.landmarks, stale],
     )
     const onActiveStepChange = (step: number | null) => setActive(step === null || result === null ? null : { result, step })
     const activeStep =
@@ -448,7 +451,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
     }
 
     function recordCreated(response: CreateNamedBuildResponse, input: LiveInput, name: string) {
-        const entry = savedMineEntry(response.id, name, input, 1, catalog.dataPatch)
+        const entry = savedMineEntry(response.id, name, input, 1, catalogForText(catalogs, input.text).dataPatch)
         setSecrets((known) => ({ ...known, [response.id]: response.editSecret }))
         const selectedBefore = selectedRef.current
         setEntries((list) => withCreatedEntry(list, entry, selectedBefore))
@@ -461,7 +464,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
 
     function recordUpdated(response: UpdateNamedBuildResponse, input: LiveInput) {
         const key = entryKey.named(response.id)
-        const loaded = { text: input.text, duration: input.duration, revision: response.revision, dataPatch: catalog.dataPatch }
+        const loaded = { text: input.text, duration: input.duration, revision: response.revision, dataPatch: catalogForText(catalogs, input.text).dataPatch }
         setEntries((list) => list.map((entry) => (entry.key === key ? { ...entry, loaded } : entry)))
         if (selectedRef.current === key && openSetRef.current === null) replaceBuildQuery({ kind: 'mine', id: response.id })
     }
@@ -519,7 +522,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
             const { updated } = sent
             rememberSet({ id: openSetId, name: request.name, editSecret: setSecret, revision: updated.revision, updatedAt: updated.updatedAt })
             setEntries((list) => list.map((entry) => (entry.key === key ? { ...entry, name: request.name } : entry)))
-            setOpenSet((current) => (current?.key === key ? { ...current, revision: updated.revision, dataPatch: catalog.dataPatch } : current))
+            setOpenSet((current) => (current?.key === key ? { ...current, revision: updated.revision, dataPatch: activeCatalog.dataPatch } : current))
             setSetForm(null)
             if (changed) startOpenSet(openSetId, { preferred: activeId ?? undefined })
         } else if (sent.status === 412) {
@@ -560,7 +563,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         const plan = (newId: string) => addToSetPlan({ openSet: openSet === null ? null : { ids: openSet.ids, owned: setSecret !== null }, selectedId: savedId, newId })
         if (plan('').kind === 'append' && discardDeclined()) return
         setAddMessage(null)
-        const converted = textToBuildOrder(bestText, catalog)
+        const converted = bestBuildOrder(bestText, catalogs)
         if (!converted.ok) {
             setAddMessage(NOT_SAVED_MESSAGE)
             return
@@ -576,7 +579,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
             const { response } = sent
             rememberMyBuild({ id: response.id, name, editSecret: response.editSecret, revision: 1, updatedAt: response.updatedAt })
             setSecrets((known) => ({ ...known, [response.id]: response.editSecret }))
-            const entry = savedMineEntry(response.id, name, { text: bestText, duration: String(durationSeconds) }, 1, catalog.dataPatch)
+            const entry = savedMineEntry(response.id, name, { text: bestText, duration: String(durationSeconds) }, 1, catalogForText(catalogs, bestText).dataPatch)
             setEntries((list) => withCreatedEntry(list, entry, selectedRef.current))
             const next = plan(response.id)
             if (next.kind === 'new-set') {
@@ -601,7 +604,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
         }
         const { updated } = sent
         rememberSet({ id: target.id, name: target.name, editSecret: target.secret, revision: updated.revision, updatedAt: updated.updatedAt })
-        setOpenSet((current) => (current?.key === target.key ? { ...current, revision: updated.revision, dataPatch: catalog.dataPatch } : current))
+        setOpenSet((current) => (current?.key === target.key ? { ...current, revision: updated.revision, dataPatch: activeCatalog.dataPatch } : current))
         setSetForm(null)
         startOpenSet(target.id, { preferred: newId })
     }
@@ -658,6 +661,9 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                     settled={settled}
                     conversion={conversion}
                     busy={busy}
+                    civ={civState.civ}
+                    civDisabled={civState.disabled}
+                    onCivChange={(civ) => editText(withCiv(text, civ))}
                     entry={selectedEntry}
                     editSecret={editSecret}
                     onCreated={recordCreated}
@@ -678,7 +684,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                         {loadError}
                     </div>
                 ) : null}
-                <OlderPatchNotice current={catalog.dataPatch} saves={openedPatches} />
+                <OlderPatchNotice current={activeCatalog.dataPatch} saves={openedPatches} />
                 <WorkbenchColumns
                     build={
                         <>
@@ -700,7 +706,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                             ) : view === 'search' ? null : parsed.ok === true ? (
                                 <StepTable
                                     order={parsed.order}
-                                    catalog={catalog}
+                                    catalog={activeCatalog}
                                     onChange={(order) => setText(formatBuildOrderText(order))}
                                     openRows={openRows}
                                     onOpenRowsChange={setOpenRows}
@@ -745,7 +751,7 @@ export default function AoE4BuildOrder({ builds, catalog }: PageProps) {
                             <h2 className="h4 border-bottom" data-testid="results-heading">
                                 Results
                             </h2>
-                            <DataPatchLine dataPatch={catalog.dataPatch} />
+                            <DataPatchLine dataPatch={activeCatalog.dataPatch} />
                             <ComparePanel
                                 runs={compareRuns}
                                 activePosition={openSet?.active ?? null}

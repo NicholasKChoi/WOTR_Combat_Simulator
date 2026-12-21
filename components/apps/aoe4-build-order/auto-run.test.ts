@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SimulateRequest, SimulateResponse } from '../../../lib/aoe4-build-order/api'
-import { loadGameData } from '../../../lib/aoe4-build-order/data'
+import { civCatalog } from '../../../lib/aoe4-build-order/civ-catalog'
 import type { BuildOrderIssue } from '../../../lib/aoe4-build-order/model'
-import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../../../lib/aoe4-build-order/schema'
-import { AUTO_RUN_DEBOUNCE_MS, createAutoRunController, durationError, requestKey, resultsStale, type AutoRunController, type AutoRunState, type LiveInput } from './auto-run'
+import { SIM_INPUT_BOUNDS } from '../../../lib/aoe4-build-order/schema'
+import { AUTO_RUN_DEBOUNCE_MS, catalogForText, createAutoRunController, durationError, requestKey, resultsStale, settledFields, type AutoRunController, type AutoRunState, type LiveInput } from './auto-run'
+import { textToBuildOrder } from '../../../lib/aoe4-build-order/text-to-build'
 import { simulationFailureMessage } from './simulate-client'
 
-const catalog = buildOrderCatalog(loadGameData('english'))
+const catalogs = { english: civCatalog('english'), abbasid: civCatalog('abbasid') }
 
 const VALID = 'start -> sheep'
 const OTHER = 'start -> sheep\nproduce villager from capital-town-center'
@@ -60,7 +61,7 @@ function setup(initial: LiveInput = live(), held = false) {
         return response.promise
     })
     const history: AutoRunState[] = []
-    const controller = createAutoRunController({ catalog, post }, initial, held, (state) => history.push(state))
+    const controller = createAutoRunController({ catalogs, post }, initial, held, (state) => history.push(state))
     const state = () => controller.getState()
     const answer = async (index: number, response: Response) => {
         calls[index].response.resolve(response)
@@ -665,5 +666,39 @@ describe('resultsStale', () => {
 
     it('ignores a change of selected alone', () => {
         expect(resultsStale({ status: 'current', result, shown }, live(VALID, '1200', 'Other'))).toBe(false)
+    })
+})
+
+describe('civ catalogs', () => {
+    const ABBASID_ONLY = 'civ: abbasid\nstart -> sheep\nbuild house-of-wisdom from wood'
+
+    it.each([
+        ['an English text', VALID, 'english'],
+        ['a civ: abbasid text', ABBASID_ONLY, 'abbasid'],
+        ['a civ: french text', `civ: french\n${VALID}`, 'english'],
+        ['a text with its civ line after the start line', `${VALID}\nciv: abbasid`, 'english'],
+    ] as const)('catalogForText picks the catalog of the civ of %s', (_name, text, civ) => {
+        expect(catalogForText(catalogs, text)).toBe(catalogs[civ])
+    })
+
+    it('the controller converts a settled Abbasid-only text against Abbasid data and posts its civ', () => {
+        expect(textToBuildOrder(ABBASID_ONLY, catalogs.english).ok).toBe(false)
+        const { calls } = setup(live(ABBASID_ONLY), false)
+        expect(calls.map((call) => call.request.buildOrder.civ)).toEqual(['abbasid'])
+    })
+
+    it('flush with an Abbasid text converts against Abbasid at once, without recreating the controller', () => {
+        const { controller, calls, state } = setup(live(VALID), false)
+        controller.flush(live(ABBASID_ONLY))
+        expect(state().conversion.ok).toBe(true)
+        expect(calls.map((call) => call.request.buildOrder.civ)).toEqual(['english', 'abbasid'])
+    })
+
+    it('a civ: french text converts against English and keeps the parser civ issue', () => {
+        const { state } = setup(live(`civ: french\n${ABBASID_ONLY.split('\n').slice(1).join('\n')}`), false)
+        const { conversion } = state()
+        const messages = conversion.ok ? [] : conversion.issues.map((found) => found.message)
+        expect(messages.some((message) => message.includes('unknown civ'))).toBe(true)
+        expect(messages.some((message) => message.includes('house-of-wisdom'))).toBe(true)
     })
 })

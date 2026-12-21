@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { listBuilds } from './builds'
 import { catalogForRequest, civCatalog } from './civ-catalog'
+import { CIV_IDS } from './model'
 import { checkBuildOrder } from './schema'
 
 describe('civCatalog', () => {
@@ -21,6 +22,16 @@ describe('civCatalog', () => {
     it('knows the English unit ids of a shipped build', () => {
         const [build] = listBuilds()
         expect(checkBuildOrder(build, civCatalog('english')).ok).toBe(true)
+    })
+})
+
+describe('page catalogs', () => {
+    it('differ by civ, share one game patch, and survive a JSON round trip', () => {
+        expect(civCatalog('abbasid').civ).not.toBe(civCatalog('english').civ)
+        for (const id of CIV_IDS) {
+            expect(civCatalog(id)).toStrictEqual(JSON.parse(JSON.stringify(civCatalog(id))))
+            expect(civCatalog(id).dataPatch).toBe(civCatalog('english').dataPatch)
+        }
     })
 })
 

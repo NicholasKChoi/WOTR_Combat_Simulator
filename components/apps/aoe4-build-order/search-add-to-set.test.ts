@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BUILD_SET_MAX_MEMBERS } from '../../../lib/aoe4-build-order/build-sets'
 import { SAVED_NAME_MAX_CHARS } from '../../../lib/aoe4-build-order/saved-builds'
-import { addToSetFailureMessage, addToSetPlan, bestBuildName } from './search-add-to-set'
+import { civCatalog } from '../../../lib/aoe4-build-order/civ-catalog'
+import { addToSetFailureMessage, addToSetPlan, bestBuildName, bestBuildOrder } from './search-add-to-set'
 
 const ids = (count: number) => Array.from({ length: count }, (_, i) => `id${i}`)
 
@@ -53,5 +54,22 @@ describe('addToSetFailureMessage', () => {
         [null, 'The best build could not be saved.'],
     ])('status %s gives %s', (status, expected) => {
         expect(addToSetFailureMessage({ status, message: status === 429 ? 'Too many saves. Try again in 2 minutes.' : 'own message' })).toBe(expected)
+    })
+})
+
+describe('bestBuildOrder', () => {
+    const catalogs = { english: civCatalog('english'), abbasid: civCatalog('abbasid') }
+    const ABBASID_ONLY = 'civ: abbasid\nstart -> sheep\nbuild house-of-wisdom from wood'
+
+    it('converts a civ: abbasid text holding an Abbasid-only id against the Abbasid catalog', () => {
+        expect(bestBuildOrder(ABBASID_ONLY, { ...catalogs, abbasid: catalogs.english }).ok).toBe(false)
+        const converted = bestBuildOrder(ABBASID_ONLY, catalogs)
+        expect(converted.ok).toBe(true)
+        if (converted.ok) expect(converted.order.civ).toBe('abbasid')
+    })
+
+    it('converts an English text against the English catalog', () => {
+        const converted = bestBuildOrder('start -> sheep', catalogs)
+        expect(converted.ok && converted.order.civ).toBe('english')
     })
 })

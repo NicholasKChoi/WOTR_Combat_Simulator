@@ -1,5 +1,6 @@
 import type { SimulateRequest, SimulateResponse } from '../../../lib/aoe4-build-order/api'
-import type { BuildOrderIssue } from '../../../lib/aoe4-build-order/model'
+import type { BuildOrderIssue, CivId } from '../../../lib/aoe4-build-order/model'
+import { textCiv } from '../../../lib/aoe4-build-order/parse-text'
 import { SIM_INPUT_BOUNDS, outOfRange, type BuildOrderCatalog } from '../../../lib/aoe4-build-order/schema'
 import { textToBuildOrder, type TextToBuildResult } from '../../../lib/aoe4-build-order/text-to-build'
 import { readRejection, simulationFailureMessage } from './simulate-client'
@@ -21,7 +22,7 @@ export interface ShownInput {
 }
 
 export interface AutoRunDeps {
-    catalog: BuildOrderCatalog
+    catalogs: Record<CivId, BuildOrderCatalog>
     post(request: SimulateRequest, signal: AbortSignal): Promise<Response>
 }
 
@@ -77,15 +78,19 @@ export type Outcome =
 const NO_ISSUES: BuildOrderIssue[] = []
 const CLEARED = { serverIssues: NO_ISSUES, omittedIssues: 0, errorMessage: null } as const
 
-export function settledFields(settled: LiveInput, catalog: BuildOrderCatalog): SettledFields {
-    const conversion = textToBuildOrder(settled.text, catalog)
+export function catalogForText(catalogs: Record<CivId, BuildOrderCatalog>, text: string): BuildOrderCatalog {
+    return catalogs[textCiv(text)]
+}
+
+export function settledFields(settled: LiveInput, catalogs: Record<CivId, BuildOrderCatalog>): SettledFields {
+    const conversion = textToBuildOrder(settled.text, catalogForText(catalogs, settled.text))
     const error = durationError(settled.duration)
     const request = conversion.ok && error === null ? { buildOrder: conversion.order, inputs: { durationSeconds: Number(settled.duration) } } : null
     return { settled, conversion, durationError: error, request }
 }
 
-export function initialAutoRunState(settled: LiveInput, catalog: BuildOrderCatalog): AutoRunState {
-    return { ...settledFields(settled, catalog), status: 'loading', result: null, resultRequestKey: null, shown: null, ...CLEARED }
+export function initialAutoRunState(settled: LiveInput, catalogs: Record<CivId, BuildOrderCatalog>): AutoRunState {
+    return { ...settledFields(settled, catalogs), status: 'loading', result: null, resultRequestKey: null, shown: null, ...CLEARED }
 }
 
 export function sameInput(a: LiveInput, b: LiveInput): boolean {
@@ -122,7 +127,7 @@ export function createAutoRunController(deps: AutoRunDeps, initial: LiveInput, h
     let inflight: { key: string; abort: AbortController } | null = null
     let seq = 0
     let rejectedKey: string | null = null
-    let state = initialAutoRunState(initial, deps.catalog)
+    let state = initialAutoRunState(initial, deps.catalogs)
 
     function update(patch: Partial<AutoRunState>): void {
         const keys = Object.keys(patch) as (keyof AutoRunState)[]
@@ -182,7 +187,7 @@ export function createAutoRunController(deps: AutoRunDeps, initial: LiveInput, h
     }
 
     function fire(): void {
-        const fields = sameInput(live, state.settled) ? settledOf(state) : settledFields(live, deps.catalog)
+        const fields = sameInput(live, state.settled) ? settledOf(state) : settledFields(live, deps.catalogs)
         const { request } = fields
         if (request === null) {
             abortInflight()
