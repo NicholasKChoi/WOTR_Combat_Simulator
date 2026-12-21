@@ -118,7 +118,7 @@ function activeEffects(state: EffectState): (SnapshotEffect | OverlayEffect)[] {
 }
 
 function selects(select: SnapshotEffect['select'], target: ModifierTarget): boolean {
-  if (!select.id && !select.class) {
+  if (!select || (!select.id && !select.class)) {
     return false;
   }
   const idMatches = !select.id || select.id.includes(target.baseId);

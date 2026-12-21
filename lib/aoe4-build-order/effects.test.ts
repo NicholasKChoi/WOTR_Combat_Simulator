@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GameData, SnapshotEntry, loadGameData } from './data'
-import { IGNORED_EFFECT_PROPERTIES, SUPPORTED_EFFECT_PROPERTIES, classifyTech } from './effects'
+import { IGNORED_EFFECT_PROPERTIES, SUPPORTED_EFFECT_PROPERTIES, classifyTech, modifiedValue } from './effects'
+import { effectStateOf } from './test-helpers'
 
 const data = loadGameData('english')
 const technologies = [...data.byId.values()].filter((e) => e.type === 'technology')
@@ -105,5 +106,19 @@ describe('classifyTech', () => {
             'horticulture', 'lumber-preservation', 'precision-cross-breeding', 'shaft-mining', 'specialized-pick',
             'survival-techniques', 'wheelbarrow',
         ])
+    })
+})
+
+describe('modifiedValue', () => {
+    const target = { baseId: 'villager', classes: ['worker'] }
+    const withTechEffect = (select?: { id: string[] }) => {
+        const tech = { ...data.byId.get('wheelbarrow-1')!, id: 'x-1', effects: [{ property: 'woodGatherRate', ...(select && { select }), effect: 'multiply', value: 2, type: 'passive' }] }
+        const game = { ...data, byId: new Map(data.byId).set(tech.id, tech) }
+        return effectStateOf({ data: game, researchedIds: new Set([tech.id]) })
+    }
+
+    it('applies a researched effect that selects the target and skips one with no select', () => {
+        expect(modifiedValue(10, 'woodGatherRate', target, withTechEffect({ id: ['villager'] }))).toBe(20)
+        expect(modifiedValue(10, 'woodGatherRate', target, withTechEffect())).toBe(10)
     })
 })

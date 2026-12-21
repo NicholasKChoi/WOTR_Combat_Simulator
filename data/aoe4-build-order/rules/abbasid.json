@@ -1,0 +1,73 @@
+{
+  "startingState": {
+    "age": {
+      "value": 1,
+      "source": "not read from a page by the implementer 2026-12-20 (no web access); the design's Abbasid starting value, the same as English (rules/english.json age); aoe4world snapshot capital-town-center-1 is age 1",
+      "unverified": true
+    },
+    "resources": {
+      "value": {
+        "food": 200,
+        "wood": 200,
+        "gold": 100,
+        "stone": 0
+      },
+      "source": "not read from a page by the implementer 2026-12-20 (no web access); the design's Abbasid starting value, the same 200/200/100/0 as English (rules/english.json resources)",
+      "unverified": true
+    },
+    "villagers": {
+      "value": {
+        "sheep": 6,
+        "berry": 0,
+        "deer": 0,
+        "boar": 0,
+        "farm": 0,
+        "wood": 0,
+        "gold": 0,
+        "stone": 0
+      },
+      "source": "not read from a page by the implementer 2026-12-20 (no web access); the design's Abbasid starting value, six villagers on sheep as English (rules/english.json villagers)",
+      "unverified": true
+    },
+    "units": {
+      "value": {
+        "scout": 1
+      },
+      "source": "not read from a page by the implementer 2026-12-20 (no web access); the design's Abbasid starting value: one scout as English; snapshot scout-1 is an Abbasid ('ab') unit",
+      "unverified": true
+    },
+    "buildings": {
+      "value": [
+        "capital-town-center"
+      ],
+      "source": "not read from a page by the implementer 2026-12-20 (no web access); the design's Abbasid starting value; snapshot capital-town-center-1 is an Abbasid ('ab') building",
+      "unverified": true
+    }
+  },
+  "supply": {
+    "capital-town-center": {
+      "value": 10,
+      "source": "not read from a page by the implementer 2026-12-20 (no web access); the design's Abbasid supply value, the same ten as English (rules/english.json supply)",
+      "unverified": true
+    },
+    "town-center": {
+      "value": 10,
+      "source": "not read from a page by the implementer 2026-12-20 (no web access); the design's Abbasid supply value, the same ten as English (rules/english.json supply)",
+      "unverified": true
+    },
+    "house": {
+      "value": 10,
+      "source": "not read from a page by the implementer 2026-12-20 (no web access); the design's Abbasid supply value, the same ten as English (rules/english.json supply)",
+      "unverified": true
+    }
+  },
+  "effects": [],
+  "upgradeTargets": {},
+  "entryAgeOverrides": {
+    "house-of-wisdom": {
+      "value": 1,
+      "source": "not read from a page by the implementer 2026-12-20 (no web access); aoe4world data gives house-of-wisdom-2 age 2 (snapshot at commit 4152ba7), but the House of Wisdom is built in the Dark Age at 0:00 in every guide (design M18)",
+      "unverified": true
+    }
+  }
+}

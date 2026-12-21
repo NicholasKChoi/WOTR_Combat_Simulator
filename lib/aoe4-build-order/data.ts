@@ -1,5 +1,7 @@
+import abbasidSnapshot from '../../data/aoe4-build-order/aoe4world/abbasid.json';
 import englishSnapshot from '../../data/aoe4-build-order/aoe4world/english.json';
 import baseRules from '../../data/aoe4-build-order/rules/base.json';
+import abbasidRules from '../../data/aoe4-build-order/rules/abbasid.json';
 import englishRules from '../../data/aoe4-build-order/rules/english.json';
 import type { CivId, GatherNodeId, HandValue, OverlayEffect, ResourceKind } from './model';
 
@@ -17,7 +19,8 @@ export interface SnapshotSource {
 /** One effect row of a snapshot entry, in the aoe4world effect format (Data sources). */
 export interface SnapshotEffect {
   property: string;
-  select: { id?: string[]; class?: string[][] };
+  // Absent on some upstream effects that select nothing (hitpoints).
+  select?: { id?: string[]; class?: string[][] };
   effect: string;
   value: number;
   type: string;
@@ -79,7 +82,7 @@ export interface BaseRules {
   walkSeconds: HandValue<number>;
 }
 
-/** The hand-entered rules of one civ: starting state, supply, overlay effects and upgrade targets (Data sources). */
+/** The hand-entered rules of one civ: starting state, supply, overlay effects, upgrade targets and entry age fixes (Data sources). */
 export interface CivData {
   startingState: {
     age: HandValue<number>;
@@ -91,6 +94,8 @@ export interface CivData {
   supply: Record<string, HandValue<number>>;
   effects: OverlayEffect[];
   upgradeTargets: Record<string, HandValue<string>>;
+  // baseId to the age every entry of that baseId reports instead of the snapshot's, where upstream's age is wrong.
+  entryAgeOverrides?: Record<string, HandValue<number>>;
 }
 
 /** The indexed data of one civ that the engine reads; look ids up only through the Maps, since a user id such as __proto__ must find nothing (Data sources). */
@@ -116,6 +121,7 @@ export interface Snapshot {
 
 const CIV_FILES = new Map<CivId, { snapshot: Snapshot; civData: CivData }>([
   ['english', { snapshot: englishSnapshot as unknown as Snapshot, civData: englishRules as unknown as CivData }],
+  ['abbasid', { snapshot: abbasidSnapshot as unknown as Snapshot, civData: abbasidRules as unknown as CivData }],
 ]);
 
 const loaded = new Map<CivId, GameData>();
@@ -138,14 +144,28 @@ function checkStartingUnits(civData: CivData, byBaseId: ReadonlyMap<string, read
   }
 }
 
+function withEntryAges(entries: SnapshotEntry[], overrides: CivData['entryAgeOverrides']): SnapshotEntry[] {
+  const ages = new Map(Object.entries(overrides ?? {}).map(([baseId, hand]) => [baseId, hand.value]));
+  for (const baseId of ages.keys()) {
+    if (!entries.some((entry) => entry.baseId === baseId)) {
+      throw new Error(`entryAgeOverrides: unknown entry "${baseId}"`);
+    }
+  }
+  return entries.map((entry) => (ages.has(entry.baseId) ? { ...entry, age: ages.get(entry.baseId)! } : entry));
+}
+
 /**
- * Indexes a snapshot with its rules into GameData, rejecting duplicate ids and unknown starting units (Data sources).
+ * Indexes a snapshot with its rules into GameData, rejecting duplicate ids, unknown starting units and age fixes for unknown entries (Data sources).
  * The engine shares one GameData across requests, so everything reachable from it is frozen: a stray write would
  * otherwise leak into later runs and break same-input, same-timings. The snapshot, base and civData passed in are
- * frozen in place; pass copies to keep them writable.
+ * frozen in place; pass copies to keep them writable. An entry whose baseId has an age fix is indexed as a copy,
+ * so the snapshot object keeps its upstream age.
  */
 export function buildGameData(civ: CivId, snapshot: Snapshot, base: BaseRules, civData: CivData): GameData {
-  const entries = [...snapshot.units, ...snapshot.buildings, ...snapshot.technologies, ...snapshot.upgrades];
+  const entries = withEntryAges(
+    [...snapshot.units, ...snapshot.buildings, ...snapshot.technologies, ...snapshot.upgrades],
+    civData.entryAgeOverrides,
+  );
   const byId = new Map<string, SnapshotEntry>();
   const byBaseId = new Map<string, SnapshotEntry[]>();
   for (const entry of entries) {

@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Compare the English snapshot with upstream
+      - name: Compare the civ snapshots with upstream
         run: node data/aoe4-build-order/check-freshness.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

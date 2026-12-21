@@ -1,6 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { FINITE_GATHER_NODES, FINITE_NODE_REFS, GATHER_NODES, NODE_REFS, SEVERITIES, nodeKindOf } from './model'
+import { CIV_IDS, CIV_NAMES, DEFAULT_CIV, FINITE_GATHER_NODES, FINITE_NODE_REFS, GATHER_NODES, NODE_REFS, SEVERITIES, isCivId, nodeKindOf } from './model'
 import type { DepositRef } from './model'
+
+describe('civ ids', () => {
+    it('lists english then abbasid, names both, and defaults to english', () => {
+        expect(CIV_IDS).toEqual(['english', 'abbasid'])
+        expect(DEFAULT_CIV).toBe('english')
+        expect(CIV_NAMES).toEqual({ english: 'English', abbasid: 'Abbasid Dynasty' })
+    })
+
+    it.each([
+        ['english', true],
+        ['abbasid', true],
+        ['french', false],
+        ['', false],
+        [undefined, false],
+        [null, false],
+        ['constructor', false],
+        ['__proto__', false],
+        ['toString', false],
+    ])('isCivId(%j) is %s', (value, expected) => {
+        expect(isCivId(value)).toBe(expected)
+    })
+})
 
 const DEPOSITS = ['gold#2', 'gold#3', 'gold#4', 'gold#5', 'gold#6', 'gold#7', 'gold#8']
 
