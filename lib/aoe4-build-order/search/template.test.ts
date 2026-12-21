@@ -1,11 +1,15 @@
+import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import type { GameData } from '../data'
+import { formatBuildOrderText, parseBuildOrderText } from '../parse-text'
 import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../schema'
-import { ENGLISH } from '../test-helpers'
+import { ABBASID, ENGLISH } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
 import { expandSearchTemplate, parseSearchTemplate, parseTemplateSeconds, readSearchDirectives } from './template'
 import type { SearchPoint, SearchTemplate } from './template'
 import { templateIssues, templateOf } from './test-helpers'
 
+const SEARCH_DIR = new URL('../../../data/aoe4-build-order/search/', import.meta.url)
 const HOLE = '#search hole F 6..10'
 // Uses F only in an #if condition, so the start-point paste check sees nothing but the start line.
 const BODY = 'start -> sheep\n#if F\n#end'
@@ -416,6 +420,61 @@ describe('expandSearchTemplate', () => {
         const before = structuredClone(source)
         expandSearchTemplate(source, point)
         expect(source).toStrictEqual(before)
+    })
+})
+
+describe('the template civ', () => {
+    const ABBASID_TEMPLATE = `${HOLE}\nciv: abbasid\n${BODY}`
+    const mismatch = (civ: string, data: string, line: number) => ({ code: 'paste', message: `template civ "${civ}" does not match the search data "${data}"`, line })
+    const issuesFor = (text: string, data: GameData) => {
+        const result = parseSearchTemplate(text, data)
+        return result.ok ? [] : result.issues
+    }
+
+    it.each<[string, string, GameData, ReturnType<typeof mismatch>]>([
+        ['an Abbasid template against English data, on the civ line', ABBASID_TEMPLATE, ENGLISH, mismatch('abbasid', 'english', 2)],
+        ['an English template against Abbasid data, on line 1', `${HOLE}\n${BODY}`, ABBASID, mismatch('english', 'abbasid', 1)],
+        ['an unknown first civ line against Abbasid data, on that line', `${HOLE}\nciv: french\n${BODY}`, ABBASID, mismatch('english', 'abbasid', 2)],
+    ])('reports one mismatch issue for %s', (_label, text, data, expected) => {
+        expect(issuesFor(text, data)).toStrictEqual([expected])
+    })
+
+    it('reports the mismatch together with the other issues', () => {
+        const text = `${HOLE}\n#search budget 0\nciv: abbasid\n${BODY}`
+        expect(issuesFor(text, ENGLISH)).toStrictEqual([
+            { code: 'directive', message: 'budget 0 is outside 1..20000', line: 2 },
+            mismatch('abbasid', 'english', 3),
+        ])
+    })
+
+    // The start-point paste check rejects an expansion that loses or moves the civ line, so a parsed template keeps it first.
+    it('parses an Abbasid template with Abbasid data, the expanded civ line mapped to its template line', () => {
+        const source = parseSearchTemplate(ABBASID_TEMPLATE, ABBASID)
+        expect(source.ok).toBe(true)
+        if (!source.ok) return
+        expect(expanded(source.template, { F: 6 }).lineMap[0]).toBe(2)
+    })
+
+    it('fails with a paste issue when the only civ line sits in an #if block the start point skips', () => {
+        const text = ['#search hole T 0,1', '#if T', 'civ: abbasid', '#end', 'start -> sheep'].join('\n')
+        expect(issuesFor(text, ABBASID)).toStrictEqual([{ code: 'paste', message: 'at start point: civ: unknown civ "english"', line: 1 }])
+    })
+
+    const SHIPPED = readdirSync(SEARCH_DIR).filter((file) => file.endsWith('.search.txt'))
+
+    it('has shipped templates', () => {
+        expect(SHIPPED.length).toBeGreaterThan(0)
+    })
+
+    // templateOf runs the start-point paste check against English data, so the expansion already parses as English.
+    it.each(SHIPPED)('expands %s at its start point to text with no civ line, parsed or formatted', (file) => {
+        const text = readFileSync(new URL(file, SEARCH_DIR), 'utf8')
+        const source = templateOf(text)
+        const start = Object.fromEntries(source.holes.map((hole) => [hole.name, hole.start]))
+        const result = parseBuildOrderText(expanded(source, start).text)
+        if (!result.ok) throw new Error(`expected the start point to parse, got ${JSON.stringify(result.issues)}`)
+        expect('civ' in result.lines).toBe(false)
+        expect(formatBuildOrderText(result.order).split('\n').some((line) => line.startsWith('civ:'))).toBe(false)
     })
 })
 

@@ -1,5 +1,7 @@
 // Runs one build search for the worker: parses the template, searches, and posts throttled progress. Browser-safe.
 import type { GameData } from '../../../lib/aoe4-build-order/data';
+import type { CivId } from '../../../lib/aoe4-build-order/model';
+import { textCiv } from '../../../lib/aoe4-build-order/parse-text';
 import { rejectionTally } from '../../../lib/aoe4-build-order/search/cli-format';
 import { searchBuilds } from '../../../lib/aoe4-build-order/search/optimize';
 import type { SearchCandidate } from '../../../lib/aoe4-build-order/search/optimize';
@@ -23,7 +25,8 @@ function insertBest(best: BestRow[], candidate: SearchCandidate, template: Searc
   best.length = Math.min(best.length, BEST_ROWS);
 }
 
-function run(request: SearchWorkerRequest, post: (message: SearchWorkerMessage) => void, data: GameData, now: () => number): void {
+function run(request: SearchWorkerRequest, post: (message: SearchWorkerMessage) => void, loadData: (civ: CivId) => GameData, now: () => number): void {
+  const data = loadData(textCiv(request.templateText));
   const parsed = parseSearchTemplate(request.templateText, data);
   if (!parsed.ok) {
     post({ type: 'issues', runId: request.runId, issues: parsed.issues });
@@ -50,8 +53,8 @@ function run(request: SearchWorkerRequest, post: (message: SearchWorkerMessage) 
   post({ type: 'done', runId: request.runId, progress, stoppedBy: outcome.stoppedBy });
 }
 
-/** Handles a `start` request: every posted message carries its `runId`, and any throw becomes one `error` message. */
-export function handleSearchStart(request: SearchWorkerRequest, deps: { post: (message: SearchWorkerMessage) => void; data: GameData; now: () => number }): void {
+/** Handles a `start` request on the data `deps.data` gives for the template's civ: every posted message carries its `runId`, and any throw becomes one `error` message. */
+export function handleSearchStart(request: SearchWorkerRequest, deps: { post: (message: SearchWorkerMessage) => void; data: (civ: CivId) => GameData; now: () => number }): void {
   try {
     run(request, deps.post, deps.data, deps.now);
   } catch (error) {

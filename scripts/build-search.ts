@@ -10,7 +10,7 @@ runBuildSearch(
     write: (line) => process.stdout.write(`${line}\n`),
     fetch,
   },
-  loadGameData('english'),
+  loadGameData,
 ).then(
   (code) => process.exit(code),
   (error: unknown) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { listBuilds } from './builds'
 import type { BuildOrder, BuildOrderIssue, BuildStep, NodeRef } from './model'
-import { formatBuildOrderText, formatBuildStep, parseBuildOrderText } from './parse-text'
+import { formatBuildOrderText, formatBuildStep, parseBuildOrderText, textCiv } from './parse-text'
 import { SIM_INPUT_BOUNDS, buildOrderCatalog, checkBuildOrder } from './schema'
 import { ENGLISH } from './test-helpers'
 
@@ -32,6 +33,7 @@ function step(text: string) {
 
 // A node token that is not a catalog node: the grammar reads it, validation rejects it.
 const X9 = 'x9' as NodeRef
+const PASTED = 'Pasted build order'
 
 function validationCode(text: string): string | undefined {
     const result = checkBuildOrder(parsed(`start -> sheep\n${text}`).order, buildOrderCatalog(ENGLISH))
@@ -79,6 +81,17 @@ describe('round trip', () => {
         expect(result.order.start).toStrictEqual(representable.start)
         expect(result.order.steps).toStrictEqual(representable.steps)
     })
+
+    // The formatter is a function of the order, so an equal re-parsed order formats to the same text.
+    it('re-parses a formatted Abbasid order to the same civ, start and steps', () => {
+        const abbasid: BuildOrder = { ...representable, civ: 'abbasid', name: PASTED }
+        expect(parsedOrPartial(formatBuildOrderText(abbasid)).order).toStrictEqual(abbasid)
+    })
+
+    it('drops an explicit civ: english line when formatting the parsed order', () => {
+        const order = parsed('civ: english\nstart -> sheep\npause capital-town-center').order
+        expect(formatBuildOrderText(order)).toBe('start -> sheep\npause capital-town-center')
+    })
 })
 
 describe('order metadata', () => {
@@ -96,6 +109,73 @@ describe('order metadata', () => {
             expect('start' in result.order).toBe(false)
             expect(result.lines).toStrictEqual({ steps: [] })
         }
+    })
+})
+
+// The order and lines a parse gives, from the ok result or the partial order.
+function parsedOrPartial(text: string) {
+    const result = parseBuildOrderText(text)
+    return result.ok ? result : result.partial
+}
+
+// Each civ line's issue, as [line, message after the line prefix], with the issues of other lines. Every text that
+// gives english names abbasid somewhere, so a civ read by substring gets it wrong.
+const CIV_CASES: [string, string, 'english' | 'abbasid', [number, string][]][] = [
+    ['valid', 'civ: abbasid\nstart -> sheep', 'abbasid', []],
+    ['explicit english', 'civ: english\n# not abbasid\nstart -> sheep', 'english', []],
+    ['absent', 'start -> sheep\n# not abbasid\npause a', 'english', []],
+    ['after blank, comment and #search lines', '\n# opener\n#search hole A 1..2\nciv: abbasid\npause a', 'abbasid', []],
+    ['unknown', 'civ: french\n# not abbasid\npause a', 'english', [[1, 'unknown civ "french"']]],
+    ['a prototype name', 'civ: constructor\n# not abbasid\npause a', 'english', [[1, 'unknown civ "constructor"']]],
+    ['no id', 'civ:\n# not abbasid\npause a', 'english', [[1, 'expected a civ id, got end of line']]],
+    ['an extra token', 'civ: abbasid extra\npause a', 'english', [[1, "unexpected token 'extra'"]]],
+    ['after the start line', 'start -> sheep\nciv: abbasid', 'english', [[2, 'the civ line must come before the start line and every step']]],
+    ['after a step', 'pause a\nciv: abbasid', 'english', [[2, 'the civ line must come before the start line and every step']]],
+    ['after a line that fails syntax', 'fly\nciv: abbasid', 'english', [[1, "expected a trigger or action, got 'fly'"], [2, 'the civ line must come before the start line and every step']]],
+    ['a duplicate after a valid first', 'civ: abbasid\nciv: english\npause a', 'abbasid', [[2, 'only one civ line is allowed']]],
+    ['a valid second after an invalid first', 'civ: french\nciv: abbasid\npause a', 'english', [[1, 'unknown civ "french"'], [2, 'only one civ line is allowed']]],
+    ['glued civ:abbasid', 'civ:abbasid\npause a', 'english', [[1, "expected a trigger or action, got 'civ:abbasid'"]]],
+]
+
+describe('civ line', () => {
+    it('sets the civ and its line, keeping the other lines numbered as written', () => {
+        const result = parsed('civ: abbasid\nstart -> sheep\n\npause a')
+        expect(result.order.civ).toBe('abbasid')
+        expect(result.lines).toStrictEqual({ civ: 1, start: 2, steps: [4] })
+    })
+
+    it('gives english and no civ line without one', () => {
+        const result = parsed('start -> sheep\npause a')
+        expect(result.order.civ).toBe('english')
+        expect('civ' in result.lines).toBe(false)
+    })
+
+    it('accepts an explicit civ: english as the civ line', () => {
+        const result = parseBuildOrderText('civ: english\nstart -> sheep')
+        expect(result.ok).toBe(true)
+        expect(parsedOrPartial('civ: english\nstart -> sheep').lines).toStrictEqual({ civ: 1, start: 2, steps: [] })
+    })
+
+    it('allows blank, comment and #search lines before it, which keep their line numbers', () => {
+        const result = parsedOrPartial('\n# opener\n#search hole A 1..2\nciv: abbasid\nstart -> sheep\npause a')
+        expect(result.order.civ).toBe('abbasid')
+        expect(result.lines).toStrictEqual({ civ: 4, start: 5, steps: [6] })
+    })
+
+    it.each(CIV_CASES)('gives the civ and one syntax issue per bad civ line for %s', (_label, text, civ, expected) => {
+        const result = parseBuildOrderText(text)
+        const found = result.ok ? [] : result.issues
+        expect(found).toStrictEqual(expected.map(([line, message]) => ({ code: 'syntax', message: `line ${line}: ${message}`, line })))
+        expect(parsedOrPartial(text).order.civ).toBe(civ)
+    })
+})
+
+describe('textCiv', () => {
+    const TEMPLATE_ROW: [string, string, 'english', [number, string][]] = ['a hole step line before the civ line', '#search hole A 1..2\nbuild house from wood x{A}\nciv: abbasid', 'english', []]
+
+    it.each([...CIV_CASES, TEMPLATE_ROW])('agrees with the parsed civ for %s', (_label, text, civ) => {
+        expect(textCiv(text)).toBe(civ)
+        expect(textCiv(text)).toBe(parsedOrPartial(text).order.civ)
     })
 })
 
@@ -702,6 +782,22 @@ describe('formatBuildOrderText', () => {
         const text = formatBuildOrderText({ civ: 'english', name: 'Secret Name', source: 'https://example.com/src', steps: [] })
         expect(text).toBe('')
         expect(text).not.toContain('english')
+    })
+
+    it('writes a civ: line first, before the start line, for an Abbasid order', () => {
+        const text = formatBuildOrderText({ civ: 'abbasid', name: 'x', start: { rally: 'sheep' }, steps: [{ action: 'pause', producer: 'tc' }] })
+        expect(text).toBe('civ: abbasid\nstart -> sheep\npause tc')
+    })
+
+    it('formats every shipped English build as its start line then one formatBuildStep line per step', () => {
+        const english = listBuilds().filter((build) => build.civ === 'english')
+        expect(english.length).toBeGreaterThan(0)
+        for (const build of english) {
+            const lines = formatBuildOrderText(build).split('\n')
+            const stepLines = build.start === undefined ? lines : lines.slice(1)
+            if (build.start !== undefined) expect(lines[0]).toMatch(/^start /)
+            expect(stepLines).toStrictEqual(build.steps.map(formatBuildStep))
+        }
     })
 
     it('prints a decimal as is, which re-parses as syntax on that line', () => {

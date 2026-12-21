@@ -639,6 +639,7 @@ function toOrderIssue(found: ZodIssue, lines: BuildOrderLines | undefined): Buil
   let where: Where;
   if (head === 'steps' && typeof index === 'number') where = stepLabel(index);
   else if (head === 'start' && found.path.length > 1) where = located('start', lines?.start);
+  else if (head === 'civ' && lines?.civ !== undefined) where = { label: 'civ', line: lines.civ };
   else where = { label: found.path.length === 0 ? 'build order' : String(head) };
   let text = params.earlier === undefined ? found.message : found.message + stepLabel(params.earlier).label;
   if (params.field !== undefined && where.line === undefined) text += ` in ${params.field}`;

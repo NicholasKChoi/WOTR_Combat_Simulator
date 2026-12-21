@@ -3,7 +3,7 @@ import { listBuilds } from './builds'
 import type { BuildOrderIssue } from './model'
 import { formatBuildOrderText, parseBuildOrderText } from './parse-text'
 import { SIM_INPUT_BOUNDS, buildOrderCatalog, checkBuildOrder } from './schema'
-import { ENGLISH } from './test-helpers'
+import { ABBASID, ENGLISH } from './test-helpers'
 import { textToBuildOrder } from './text-to-build'
 
 const catalog = buildOrderCatalog(ENGLISH)
@@ -112,6 +112,25 @@ describe('textToBuildOrder', () => {
         expect(textToBuildOrder(text, catalog)).toStrictEqual({
             ok: false,
             issues: [{ code: 'out-of-range', message: `text: ${TEXT_CAP + 1} characters, more than ${TEXT_CAP}` }],
+        })
+    })
+
+    describe('the civ line', () => {
+        const ABBASID_TEXT = '# opener\nciv: abbasid\nstart -> sheep\npause capital-town-center'
+        const civIssue = { code: 'unknown-id', message: 'civ: unknown civ "abbasid"', line: 2 }
+
+        it('puts the catalog civ issue on the civ line when the rest of the text parses', () => {
+            expect(textToBuildOrder(ABBASID_TEXT, catalog)).toStrictEqual({ ok: false, issues: [civIssue], lines: { civ: 2, start: 3, steps: [4] } })
+        })
+
+        it('puts the catalog civ issue on the civ line while another line fails to parse', () => {
+            const result = textToBuildOrder(`${ABBASID_TEXT}\nfly`, catalog)
+            if (result.ok) throw new Error('expected issues')
+            expect(result.issues).toStrictEqual([civIssue, { code: 'syntax', message: "line 5: expected a trigger or action, got 'fly'", line: 5 }])
+        })
+
+        it('validates the civ against the Abbasid catalog with no civ issue', () => {
+            expect(textToBuildOrder(ABBASID_TEXT, buildOrderCatalog(ABBASID))).toMatchObject({ ok: true, order: { civ: 'abbasid' }, lines: { civ: 2 } })
         })
     })
 

@@ -9,7 +9,7 @@ self.onmessage = (event: MessageEvent<SearchWorkerRequest>) => {
   const request = event.data;
   if (request.type !== 'start') return;
   try {
-    handleSearchStart(request, { post, data: loadGameData('english'), now: Date.now });
+    handleSearchStart(request, { post, data: loadGameData, now: Date.now });
   } catch (error) {
     post({ type: 'error', runId: request.runId, message: error instanceof Error ? error.message : String(error) });
   }

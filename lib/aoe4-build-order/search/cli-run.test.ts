@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { GameData } from '../data'
+import type { CivId } from '../model'
 import { buildOrderCatalog } from '../schema'
-import { editGameData, ENGLISH } from '../test-helpers'
+import { ABBASID, editGameData, ENGLISH } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
 import { DEFAULT_SITE, USAGE } from './cli-format'
 import type { FetchLike } from './cli-format'
@@ -80,6 +81,8 @@ interface Run {
     reads: string[]
     returnedAtWrite: boolean[]
     searches: number
+    // The civ of each data load.
+    loads: CivId[]
 }
 
 interface RunOptions {
@@ -92,7 +95,7 @@ const CREATED = { id: 'abcdefghijk', path: '/apps/aoe4-build-order?n=abcdefghijk
 
 async function run(argv: string[], options: RunOptions = {}): Promise<Run> {
     const files = options.files ?? { 'small.search.txt': SMALL }
-    const result: Run = { code: -1, lines: [], fetchCalls: [], reads: [], returnedAtWrite: [], searches: 0 }
+    const result: Run = { code: -1, lines: [], fetchCalls: [], reads: [], returnedAtWrite: [], searches: 0, loads: [] }
     searchState.calls = 0
     const reply = options.reply ?? { status: 201, body: JSON.stringify(CREATED) }
     result.code = await runBuildSearch(
@@ -115,7 +118,10 @@ async function run(argv: string[], options: RunOptions = {}): Promise<Run> {
                 return Promise.resolve({ status: reply.status, text: () => Promise.resolve(reply.body), headers: { get: (name: string) => reply.headers?.[name] ?? null } })
             },
         },
-        options.data ?? ENGLISH,
+        (civ) => {
+            result.loads.push(civ)
+            return options.data ?? (civ === 'abbasid' ? ABBASID : ENGLISH)
+        },
     )
     result.searches = searchState.calls
     return result
@@ -201,6 +207,21 @@ describe('game data', () => {
         expect(injected.lines.join('\n')).toContain('build zzhut from wood then wood')
         const sent = JSON.parse(injected.fetchCalls[0][1].body) as { buildOrder: { steps: { building: string }[] } }
         expect(sent.buildOrder.steps.map((step) => step.building)).toEqual(['zzhut', 'zzhut'])
+    })
+
+    it.each<[string, string, CivId]>([
+        ['civ: abbasid', `civ: abbasid\n${SMALL}`, 'abbasid'],
+        ['no civ line', SMALL, 'english'],
+        ['an unknown civ id', `civ: french\n${SMALL}`, 'english'],
+    ])('loads the data of the template civ for a template with %s', async (_label, text, civ) => {
+        const result = await run(['t.txt'], { files: { 't.txt': text } })
+        expect(result.loads).toEqual([civ])
+    })
+
+    it('searches an Abbasid template on the Abbasid data and prints a best build that starts with the civ line', async () => {
+        const result = await run(['t.txt'], { files: { 't.txt': `civ: abbasid\n${SMALL}` } })
+        expect(result.code).toBe(0)
+        expect(result.lines[result.lines.indexOf('best build:') + 1]).toMatch(/^civ: abbasid\nstart /)
     })
 })
 
