@@ -234,8 +234,9 @@ whenever the engine or a template is tuned.
 
 Each hand-entered leaf is a `HandValue`: `{ "value": ..., "source": "...", "unverified": true }`.
 `source` names where the number came from (page, section, date read, patch if stated) or says plainly
-that there is none. `unverified` is `false` only for a value someone checked in the current game, with
-`source` naming who and when. Overlay effects in `rules/english.json` use the aoe4world `effects` schema
+that there is none. `unverified` is `false` only for a value someone checked in the current game or a cited page
+confirms, with `source` naming who or which page (and section) and when. Overlay effects in
+`data/aoe4-build-order/rules/english.json` use the aoe4world `effects` schema
 plus `grantedBy`, an optional `condition`, `source` and `unverified`.
 
 `entryAgeOverrides` in a civ's rules file maps a baseId to the age every entry of that baseId reports, where
@@ -250,7 +251,7 @@ A refresh that corrects the age upstream makes the data test for the override fa
   `woodGatherRate` x1.15. It is classified from `effects`, so the +5 is not simulated; that would need a
   per-resource carry capacity property.
 - `shaft-mining-3`: its `effects` are empty upstream. Its +15% gold and stone gather rate comes from the
-  two overlay rows in `rules/english.json`.
+  two overlay rows in `data/aoe4-build-order/rules/english.json`.
 - The five starting sheep are not units. They are the `sheep` gather node, with a finite starting total
   from `rules/base.json` (owner-supplied, unverified) that runs out like any finite node; herding is
   still not modeled.

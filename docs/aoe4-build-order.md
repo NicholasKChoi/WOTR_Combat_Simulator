@@ -117,7 +117,8 @@ entry's `costs`. Its production time and population always come from the entry's
 Every hand-entered value carries its own `source` and its own `unverified` label: as a `HandValue`, or,
 for an overlay effect row, as fields of the `OverlayEffect` itself. Supply, the starting state, the overlay
 effect rows, the trip walk and drop-off defaults, and the six starting node amounts are labeled unverified. Not every value is: the sheep,
-deer and boar carry capacities are observed in game and are not labeled unverified. The rules files are
+deer and boar carry capacities are observed in game, and the Abbasid starting scout and building, supply and House of Wisdom age are
+confirmed by a cited page; none of these is labeled unverified. The rules files are
 the record of which value is which.
 
 **Gather rates.** Raw per-resource rates come from the *Age of Empires* fandom wiki (Resource and Villager
@@ -638,7 +639,7 @@ fields and results unchanged.
 | New step kinds (holding villagers idle, sacred sites, trade) | `BuildStep` is tagged on `action`; one handler per action |
 | Military rally points, more `start` fields (resources, units) | an optional `unit` on the `rally` step; new optional `BuildStart` fields |
 | More technology effects (`buildTime`, `influence`), unit combat stats and combat | move a property into `SUPPORTED_EFFECT_PROPERTIES` and the interpreter; `IGNORED_EFFECT_PROPERTIES` shrinks; combat stats also need a combat model, which does not exist |
-| More English bonuses (Council Hall production speed, Network of Castles, Abbey of Kings) | `OverlayEffect` rows in `rules/english.json`; no code (the Council Hall unit discount is the snapshot's `productionVariations` rows, not an overlay row) |
+| More English bonuses (Council Hall production speed, Network of Castles, Abbey of Kings) | `OverlayEffect` rows in `data/aoe4-build-order/rules/english.json`; no code (the Council Hall unit discount is the snapshot's `productionVariations` rows, not an overlay row) |
 | Node positions, per-deposit trips | `TripInputs` (stock and run-outs already in `depletion.ts`); rates live only in `gather.ts` |
 | More series or notes (rates by node, idle villagers over time) | new `SimulationResult` fields; new `BuildOrderNote` codes |
 | Community build order formats | a new parser beside `parseBuildOrderText` that produces a `BuildOrder` |
