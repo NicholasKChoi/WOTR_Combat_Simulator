@@ -71,3 +71,11 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-20 (review)
+Source: reports/SGS-258-review-4.md; passed tips: none; bounced tip: 9dae7e8edcda37c6a329ec4eba5eabb4378e4bf2
+
+### Required fixes
+- [ ] data/aoe4-build-order/rules/abbasid.json:5 - Rewrite all nine hand-value `source` strings (lines 5, 15, 29, 36, 43, 50, 55, 60, 69) so each names the page, section and read date it came from, as `rules/english.json` does. Use the fandom Abbasid, Capital Town Center, Town Center, House, Scout and House of Wisdom pages with the session's web tool; `gh api` can reach the upstream `civilizations/abbasid.json` at commit 4152ba7. Keep `unverified: true` unless the source confirms the value. If a source contradicts a design value, stop and report it. If no page is reachable, report `blocked` naming the missing access instead of shipping placeholder sources.
+- [ ] data/aoe4-build-order/rules/abbasid.json:69 - In the rewritten sources, drop every factory reference ("by the implementer", "the design's ... value", "(design M18)"). State only the page and date read, the snapshot entry checked, or plainly that no source lists the value.
+- [ ] lib/aoe4-build-order/refresh-snapshot.test.ts:138 - Add mutation-record item rows for the `untouched()` assertions at `:138` and `:172`. For `:138`: run the `writeFileSync` loop in `refresh-snapshot.mjs` (lines 54-58) before the `problems(snapshots)` check at line 50; `:133`-`:134` still pass and `:138` fails (both files change from `previous contents\n`). For `:172`: at `refresh-snapshot.mjs:28`, write `''` to `<outDir>/english.json` before returning the usage line; `:172` fails (`english.json` changes from `previous contents\n` to `''`).
