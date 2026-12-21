@@ -420,3 +420,20 @@ Confirmed by the owner 2026-12-18. Depends on M16's search core.
 | M17.1 | The build-order page can run a search on the current build: mark holes and ranges, pick the score, run it in a Web Worker without blocking the page, see a live best-so-far table, and apply the best build or add it to a set | code | SGS-253, SGS-254, SGS-255, SGS-256 | done |
 | M17.2 | `docs/aoe4-build-order-ui.md` describes the page search; Playwright covers a page search and applying its result | code | SGS-256 | done |
 | M17.3 | Owner checks the changes on the PR previews and then production | evidence | owner | done |
+
+## M18: AoE4 second civ: multi-civ plumbing with Abbasid data
+
+**Outcome:** A build carries its civ end to end (paste text, JSON, API, saves, sets, links, search templates, the page), and the owner can pick Abbasid and simulate a Dark Age Abbasid build on the same game patch as English. Abbasid's own rules (wing age-up, economy, Golden Age) are M19. Source: BACKLOG item (owner via session, 2026-12-15); split from the Abbasid rules by the owner on 2026-12-19.
+
+### Exit criteria
+
+Confirmed by the owner in chat 2026-12-19 (`design/M18-criteria-draft.md`).
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M18.1 | Abbasid game data: an aoe4world snapshot `abbasid.json` at the same patch as English and a `rules/abbasid.json` overlay (starting state, supply); the refresh script and the data-freshness check cover both civs | code | | |
+| M18.2 | `CivId` is `english \| abbasid` in the model, loader, catalog, validation, simulate API (which picks data by the build's civ) and OpenAPI; each saved record's `dataPatch` comes from its own civ's snapshot; English results are unchanged | code | | |
+| M18.3 | Civ choice: an optional first paste line `civ: <id>` (absent means english, so existing builds, links and templates are unchanged) round-trips with the JSON `civ`; the page has a civ picker for a new build; saved builds, named builds, sets and links keep the civ; a set may mix civs; build-search templates take the same line | code | | |
+| M18.4 | A Dark Age Abbasid build (villagers, House of Wisdom, houses, Mill on berries, gathering) simulates; a wing age-up step is rejected with a named "not modeled yet" error rather than a wrong result, until M19 | code | | |
+| M18.5 | `docs/aoe4-build-order*.md`, ARCHITECTURE.md and the OpenAPI describe two civs; unit tests cover civ round-trips and per-civ data loading; Playwright covers picking Abbasid and simulating a build | code | | |
+| M18.6 | Owner checks the changes on the PR previews and then production | evidence | owner | |

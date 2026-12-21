@@ -27,16 +27,3 @@ Detail goes in the research report. Each item has this shape:
     <the owner's answer; empty while open>
 
 next: Q186
-
-## Q185: Start M18: run the design conversation in a session
-kind: handoff
-blocks: M18
-options: A) Done | B) Not now
-recommendation: A: run it when you are at a terminal
-thread: 1584456960311562390
-
-M17 is closed (all criteria done). The next milestone starts with its criteria and design conversation, which runs in chat, not on the board.
-- Run in an interactive session in the code repo: /code-factory:manage strategy-game-sim milestone M18
-- Waiting on it: M18 criteria, design, plan. Nothing else is queued.
-
-### Answer
