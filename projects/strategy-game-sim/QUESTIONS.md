@@ -26,18 +26,17 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q185
+next: Q186
 
-## Q184: M17.3: check the page search on the preview/production and mark it done?
+## Q185: Start M18: run the design conversation in a session
 kind: handoff
-blocks: M17 (AoE4 build search on the build-order page)
-options: A) Done, it works | B) Not now
-recommendation: B: check when you next open the app
-thread: 1584344443669184603
+blocks: M18
+options: A) Done | B) Not now
+recommendation: A: run it when you are at a terminal
+thread: 1584456960311562390
 
-M17 code is merged (PR #262, the last ticket SGS-256). The only open exit criterion is M17.3, an owner check; the drive has nothing left to run.
-- On the preview or production build-order page, open the new Search view and run a search on a small build.
-- Confirm the Stop, Apply and Add to set buttons work.
-- Confirm the deployed worker loads the bundled chunk under static/chunks/, not the raw search.worker.ts copy in static/media (review note: next build also emits that unused copy).
+M17 is closed (all criteria done). The next milestone starts with its criteria and design conversation, which runs in chat, not on the board.
+- Run in an interactive session in the code repo: /code-factory:manage strategy-game-sim milestone M18
+- Waiting on it: M18 criteria, design, plan. Nothing else is queued.
 
 ### Answer
