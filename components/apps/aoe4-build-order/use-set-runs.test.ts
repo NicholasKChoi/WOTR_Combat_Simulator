@@ -2,11 +2,12 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SimulateRequest, SimulateResponse } from '../../../lib/aoe4-build-order/api'
-import { loadGameData } from '../../../lib/aoe4-build-order/data'
-import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../../../lib/aoe4-build-order/schema'
+import { civCatalog } from '../../../lib/aoe4-build-order/civ-catalog'
+import { SIM_INPUT_BOUNDS } from '../../../lib/aoe4-build-order/schema'
+import { textToBuildOrder } from '../../../lib/aoe4-build-order/text-to-build'
 import { createSetRunsController, useSetRuns, type SetMember, type SetRunPosition, type SetRuns } from './use-set-runs'
 
-const catalog = buildOrderCatalog(loadGameData('english'))
+const catalogs = { english: civCatalog('english'), abbasid: civCatalog('abbasid') }
 
 const VALID = 'start -> sheep'
 const OTHER = 'start -> sheep\nproduce villager from capital-town-center'
@@ -33,7 +34,7 @@ interface Call {
     reject(reason: unknown): void
 }
 
-function setup() {
+function setup(perCiv: typeof catalogs = catalogs) {
     const calls: Call[] = []
     const post = vi.fn(
         (request: SimulateRequest, signal: AbortSignal) =>
@@ -42,7 +43,7 @@ function setup() {
             }),
     )
     const onChange = vi.fn<(runs: SetRuns) => void>()
-    const controller = createSetRunsController({ catalog, post }, onChange)
+    const controller = createSetRunsController({ catalogs: perCiv, post }, onChange)
     const answer = async (index: number, response: Response) => {
         calls[index].resolve(response)
         await settle()
@@ -237,7 +238,7 @@ describe('createSetRunsController onChange', () => {
 
 describe('useSetRuns', () => {
     function Probe({ members }: { members: SetMember[] }) {
-        return createElement('span', null, JSON.stringify(useSetRuns(members, catalog)))
+        return createElement('span', null, JSON.stringify(useSetRuns(members, catalogs)))
     }
 
     it('returns no entries and posts nothing while rendering', () => {
@@ -246,5 +247,18 @@ describe('useSetRuns', () => {
         expect(renderToStaticMarkup(createElement(Probe, { members: [] }))).toBe('<span>{}</span>')
         expect(renderToStaticMarkup(createElement(Probe, { members: [member(1), member(2, OTHER)] }))).toBe('<span>{}</span>')
         expect(fetch).not.toHaveBeenCalled()
+    })
+})
+
+describe('createSetRunsController mixed civs', () => {
+    const ABBASID_ONLY = 'civ: abbasid\nstart -> sheep\nbuild house-of-wisdom from wood'
+    it('runs each member on its own civ and ends both ok', async () => {
+        expect(textToBuildOrder(ABBASID_ONLY, catalogs.english).ok).toBe(false)
+        const { controller, calls, answer } = setup()
+        controller.setMembers([member(1), member(2, ABBASID_ONLY)])
+        expect(calls.map((call) => call.request.buildOrder.civ)).toEqual(['english', 'abbasid'])
+        await answer(0, reply(200, result('a')))
+        await answer(1, reply(200, result('b')))
+        expect(controller.getRuns()).toEqual({ 1: { status: 'ok', result: result('a') }, 2: { status: 'ok', result: result('b') } })
     })
 })

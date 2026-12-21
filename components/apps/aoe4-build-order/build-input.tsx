@@ -1,12 +1,14 @@
 import cn from 'classnames'
 import type { ReactNode, RefObject } from 'react'
 
+import type { CivId } from '../../../lib/aoe4-build-order/model'
 import type { BuildSetRequest } from '../../../lib/aoe4-build-order/build-sets'
 import type { CreateNamedBuildResponse, UpdateNamedBuildResponse } from '../../../lib/aoe4-build-order/named-builds'
 import type { TextToBuildResult } from '../../../lib/aoe4-build-order/text-to-build'
 import type { AutoRunStatus, LiveInput } from './auto-run'
 import { autoRunStatusMessage } from './auto-run-status'
 import { LIBRARY_GROUPS, entryLabel, type LibraryEntry } from './build-library'
+import { CivSelect } from './civ-select'
 import { SaveBuild } from './save-build'
 import { SetForm, type MemberOption, type SetFormKind } from './set-form'
 import styles from './workbench.module.css'
@@ -40,6 +42,9 @@ interface BuildInputProps {
     conversion: TextToBuildResult
     hasResult: boolean
     busy?: boolean
+    civ: CivId
+    civDisabled: boolean
+    onCivChange: (civ: CivId) => void
     entry: LibraryEntry | undefined
     editSecret: string | null
     onCreated: (response: CreateNamedBuildResponse, input: LiveInput, name: string) => void
@@ -69,7 +74,7 @@ export function setFormKey(sets: Pick<SetControls, 'open' | 'generation'>): stri
     return sets.generation === undefined ? sets.open : `${sets.open}-${sets.generation}`
 }
 
-export function BuildInput({ entries, selected, edited, onBuildSelect, duration, onDurationChange, durationError, status, settled, conversion, hasResult, busy = false, entry, editSecret, onCreated, onUpdated, onRenamed, onSubmit, view, onViewChange, searchRunning = false, runBarRef, memberPicker, sets }: BuildInputProps) {
+export function BuildInput({ entries, selected, edited, onBuildSelect, duration, onDurationChange, durationError, status, settled, conversion, hasResult, busy = false, civ, civDisabled, onCivChange, entry, editSecret, onCreated, onUpdated, onRenamed, onSubmit, view, onViewChange, searchRunning = false, runBarRef, memberPicker, sets }: BuildInputProps) {
     return (
         <form
             ref={runBarRef}
@@ -109,6 +114,7 @@ export function BuildInput({ entries, selected, edited, onBuildSelect, duration,
                 </select>
             </div>
             {memberPicker}
+            <CivSelect civ={civ} disabled={civDisabled} onChange={onCivChange} />
             <div className={styles.runField}>
                 <label htmlFor="duration-seconds">Duration (seconds)</label>
                 <input
