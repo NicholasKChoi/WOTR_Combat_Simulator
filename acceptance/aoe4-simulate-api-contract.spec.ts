@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 import { SIMULATE_PATH, postSimulate, postSimulateRaw } from './helpers'
 import { expectInvalid, expectValid, schemas, spec } from './openapi-schemas'
 import { SIM_INPUT_BOUNDS } from '../lib/aoe4-build-order/schema'
-import { FINITE_GATHER_NODES, FINITE_NODE_REFS, NODE_REFS, SEVERITIES } from '../lib/aoe4-build-order/model'
+import { CIV_IDS, FINITE_GATHER_NODES, FINITE_NODE_REFS, NODE_REFS, SEVERITIES } from '../lib/aoe4-build-order/model'
 import type { SimInputOverrides, SimulateError, SimulateRequest, TripInputOverrides } from '../lib/aoe4-build-order/api'
 import type {
   BuildOrder,
@@ -170,6 +170,10 @@ test.describe('enums and node-ref unions match the TypeScript constants', () => 
     expect(schemas.DepositRef.enum).toEqual(['gold#2', 'gold#3', 'gold#4', 'gold#5', 'gold#6', 'gold#7', 'gold#8'])
     expect(schemas.Severity.enum).toEqual(SEVERITIES)
     expect(schemas.StepWait.enum).toEqual(Object.keys(stepWaits))
+  })
+
+  test('CivId enumerates CIV_IDS', () => {
+    expect(schemas.CivId.enum).toEqual(CIV_IDS)
   })
 
   test('SpendCategory enumerates the TypeScript categories', () => {
@@ -364,6 +368,12 @@ test.describe('real responses against the schemas', () => {
     const mutated = structuredClone(body)
     mutated.issues[0].extra = 1
     expectInvalid('SimulateError', mutated)
+  })
+
+  test('a real 400 for an Abbasid wing research step validates with its unmodeled-age-up issue', async ({ request }) => {
+    const order = { civ: 'abbasid', name: 'Wing', start: START, steps: [PRODUCE, { action: 'research', tech: 'culture-wing' }] }
+    const body = await expect400(request, { buildOrder: order })
+    expect(body.issues.map((i: BuildOrderIssue) => i.code)).toEqual(['unmodeled-age-up'])
   })
 })
 

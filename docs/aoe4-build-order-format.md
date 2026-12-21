@@ -169,7 +169,8 @@ length (at least 1), and is absent when nothing is that close.
 | `syntax` | text cannot be parsed, or JSON structure is wrong: bad paste grammar, a step that is not an object, a missing or mistyped field, an unknown `action` value, a wrong-typed `trigger` |
 | `unknown-trigger-kind` | the trigger's `kind` is not `time`, `villagers`, `depleted` or `bank` (an omitted trigger means no condition) (paste: unknown line prefix is `syntax`, and so is a `when` or `whenever` line that matches none of the forms above) |
 | `unknown-id` | a well-formed id not in the civilization's data (unit, producer, building, technology, node, resource, civilization), including an unknown `start` node key |
-| `unsupported-tech`, `unknown-tech-effect` | a technology rejected by `classifyTech` |
+| `unsupported-tech`, `unknown-tech-effect` | a technology rejected by `classifyTech` for its effects or, for an upgrade, a missing upgrade target |
+| `unmodeled-age-up` | a technology that is an age-up the simulator does not model yet (class `age_up_upgrade`, the Abbasid wings) |
 | `out-of-range` | a number outside `SIM_INPUT_BOUNDS` (including a `start.villagers` value outside 0..200 and a trigger `atLeast` outside 0..100,000), a non-integer, or a non-finite number; also a gold deposit number outside 2..8 (Node references) |
 | `invalid` | well-formed, known ids, in range, but a cross-field rule fails (the rules below, and the node-ref cases in Node references) |
 
@@ -235,7 +236,7 @@ flowchart LR
   end
   t2b -->|"order"| json["BuildOrder JSON"]
   json --> validate["route: checkBuildOrder + checkSimInputs"]
-  data["loadGameData: aoe4world/english.json + rules/*.json"] --> catalog["buildOrderCatalog"] & simulate
+  data["loadGameData(order civ): aoe4world/{civ}.json + rules/base.json + rules/{civ}.json"] --> catalog["civCatalog(order civ)"] & simulate
   catalog --> validate
   validate -->|"issues"| error["400: SimulateError"]
   validate -->|"valid"| simulate["simulateBuildOrder"]
@@ -256,7 +257,9 @@ node, then per field; `influenceCoverage` and `nodeAmounts` per key). The paste-
 in API 2.0.0: a body with a `text` key (any value) is a 400 with one `syntax` issue
 (`request: text is no longer accepted; convert the paste to buildOrder and send that`), `buildOrder` is not
 checked then, and `inputs` still is. A body with no `buildOrder` is one `syntax` issue
-`request: missing buildOrder`. To send a paste, use the page or convert it with `textToBuildOrder`
+`request: missing buildOrder`. The order is checked against the catalog of the civ its `civ` names
+(`catalogForRequest`) and simulated on that civ's data; a `civ` that is not a supported civ is checked
+against the default civ's catalog and gives the `unknown-id` issue `civ: unknown civ "<civ>"`. To send a paste, use the page or convert it with `textToBuildOrder`
 (browser-safe, in `lib/aoe4-build-order/text-to-build.ts`) and send the result as `buildOrder`.
 
 - **200:** the `SimulationResult`.

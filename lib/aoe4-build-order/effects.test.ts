@@ -83,6 +83,37 @@ describe('classifyTech', () => {
         expect(classifyTech(fixture, data)).toEqual({ kind: 'rejected', code: 'unsupported-tech', property: 'woodGatherRate' })
     })
 
+    describe('a technology with the age-up class', () => {
+        const fixture = (classes: string[], effects: SnapshotEntry['effects']): SnapshotEntry => ({
+            ...data.byId.get('wheelbarrow-1')!,
+            id: 'fixture-tech-1',
+            baseId: 'fixture-tech',
+            classes,
+            effects,
+        })
+        const hitpoints = { property: 'hitpoints', select: { id: ['villager'] }, effect: 'change', value: 50, type: 'passive' }
+        const unknown = { property: 'unknown', select: { id: ['villager'] }, effect: 'change', value: 1, type: 'passive' }
+
+        it.each([
+            ['only hitpoints effects', [hitpoints], { kind: 'effects-ignored', properties: ['hitpoints'] }],
+            ['no effects', [], { kind: 'effects-unmodeled' }],
+            ['an unknown effect', [unknown], { kind: 'rejected', code: 'unknown-tech-effect', property: 'unknown' }],
+        ])('is rejected as unmodeled-age-up with %s, which without the class classify as before', (_, effects, without) => {
+            expect(classifyTech(fixture(['scar_dark_age_upgrade'], effects), data)).toEqual(without)
+            expect(classifyTech(fixture(['scar_dark_age_upgrade', 'age_up_upgrade'], effects), data)).toEqual({
+                kind: 'rejected',
+                code: 'unmodeled-age-up',
+                property: 'age_up_upgrade',
+            })
+        })
+
+        it('is matched on the whole class, so English scar_*_age_upgrade technologies are not age-ups', () => {
+            const scarAgeTechs = technologies.filter((t) => t.classes.some((c) => /^scar_.*_age_upgrade$/.test(c)))
+            expect(scarAgeTechs.length).toBeGreaterThan(0)
+            expect(scarAgeTechs.filter((t) => (classifyTech(t, data) as { code?: string }).code === 'unmodeled-age-up').map((t) => t.id)).toEqual([])
+        })
+    })
+
     it('throws for a unit or a building', () => {
         expect(() => classify('villager-1')).toThrow('villager-1')
         expect(() => classify('house-1')).toThrow('house-1')

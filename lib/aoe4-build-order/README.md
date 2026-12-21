@@ -30,7 +30,8 @@ Rules: [Build order input](../../docs/aoe4-build-order-format.md#build-order-inp
   owns `SIM_INPUT_BOUNDS`, `INPUT_DEFAULTS` and the `BuildOrder`, `BuildStep`, `BuildStart` and `Trigger` types.
 - `repeat.ts`: `expandRepeats`, the one place copies of a repeated step are made, and `expandedStepCount`, the
   step count after repeats that `schema.ts` caps. Browser-safe: it imports only types.
-- `english-catalog.ts`: `englishCatalog`, the English catalog built once and reused by the route handlers.
+- `civ-catalog.ts`: `civCatalog`, each civ's catalog built once and reused by the route handlers, and
+  `catalogForRequest`, the catalog of the civ a request body's `buildOrder.civ` names, or of the default civ.
 - `step-options.ts`: `stepOptions`, the lists of actions, ids and triggers a step may use, which `schema.ts`
   builds its catalog on.
 
@@ -154,8 +155,8 @@ Call sites:
   `saved-builds.ts` calls it to confirm a saved build reopens.
 - The simulate handler in `pages/api/aoe4-build-order/simulate.ts` takes an already parsed `buildOrder` in the
   request body and never parses text; a body with a `text` field is rejected. It runs the check stage
-  (`checkBuildOrder` on the body's `buildOrder`, `checkSimInputs` on its `inputs`) against `englishCatalog`,
-  then the simulate stage, and replies with the result, or with the issues from either check.
+  (`checkBuildOrder` on the body's `buildOrder`, `checkSimInputs` on its `inputs`) against
+  `catalogForRequest(body)`, then the simulate stage on `loadGameData` of that catalog's civ, and replies with the result, or with the issues from either check.
 
 ## The event loop
 

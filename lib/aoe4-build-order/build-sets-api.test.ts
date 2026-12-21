@@ -64,10 +64,10 @@ describe('the build-sets route files and the game patch', () => {
     // The JSON body a route sent, from the recorded json or end call.
     const sentBody = (calls: string[]) => JSON.parse(calls.findLast((call) => /^(json|end) /.test(call))!.replace(/^(json|end) /, ''))
 
-    it("stamps the English catalog's patch on a create through index and on a PUT through [id]", async () => {
+    it("stamps the default civ catalog's patch on a create through index and on a PUT through [id]", async () => {
         vi.stubEnv('VERCEL', undefined)
         vi.stubEnv('VERCEL_ENV', undefined)
-        vi.doMock('./english-catalog', () => ({ englishCatalog: () => ({ dataPatch: '99.0.1' }) }))
+        vi.doMock('./civ-catalog', () => ({ civCatalog: (civ: string) => ({ dataPatch: civ === 'english' ? '99.0.1' : 'not the default civ' }) }))
         const store = createFileBuildStore(dir, 'development')
 
         const created = await callRoute('index', { method: 'POST', body: { name: 'Set', members: ['AbCdEfGhIjKlMnOpQrStUv'] } })
@@ -75,7 +75,7 @@ describe('the build-sets route files and the game patch', () => {
         const { id, editSecret } = sentBody(created)
         expect((await store.getSet(id))?.value).toMatchObject({ dataPatch: '99.0.1' })
 
-        vi.doMock('./english-catalog', () => ({ englishCatalog: () => ({ dataPatch: '99.0.2' }) }))
+        vi.doMock('./civ-catalog', () => ({ civCatalog: (civ: string) => ({ dataPatch: civ === 'english' ? '99.0.2' : 'not the default civ' }) }))
         vi.resetModules()
         const headers = { authorization: `Bearer ${editSecret}`, 'if-match': '"1"' }
         expect((await callRoute('[id]', { method: 'PUT', id, headers, body: { name: 'Set', members: ['AbCdEfGhIjKlMnOpQrStUv'] } }))[0]).toBe('status 200')

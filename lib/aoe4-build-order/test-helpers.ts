@@ -70,6 +70,19 @@ export function buildOrder(steps: BuildStep[], start: BuildStart = { rally: 'she
     return { civ: 'english', name: 'test', start, steps }
 }
 
+// An Abbasid Dark Age order whose house-of-wisdom step names a building English data lacks.
+export const ABBASID_DARK_AGE_ORDER: BuildOrder = {
+    civ: 'abbasid',
+    name: 'Abbasid Dark Age opening',
+    start: { villagers: { sheep: 6 }, rally: 'sheep' },
+    steps: [
+        { action: 'produce', producer: 'capital-town-center', unit: 'villager' },
+        { action: 'build', building: 'house-of-wisdom', from: 'sheep', builders: 2, then: 'sheep' },
+        { trigger: at(60), action: 'rally', producer: 'capital-town-center', to: 'wood' },
+        { action: 'build', building: 'house', from: 'wood', then: 'wood' },
+    ],
+}
+
 export function run(steps: BuildStep[], options: { game?: GameData; inputs?: unknown; rules?: CivRules; start?: BuildStart } = {}): SimulationResult {
     const game = options.game ?? ENGLISH
     return simulateBuildOrder(buildOrder(steps, options.start), game, inputsFor(game, options.inputs), options.rules)

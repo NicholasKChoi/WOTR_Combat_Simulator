@@ -161,10 +161,15 @@ test.describe('request shape', () => {
     expect(issues[0].message).toBe('request: missing buildOrder')
   })
 
-  test('a civ other than english is unknown-id', async ({ request }) => {
+  test('a civ that is not supported is unknown-id', async ({ request }) => {
     const issues = await issuesOf(request, { buildOrder: { ...RESEARCH_ORDER, civ: 'french' } })
     expect(issues[0].code).toBe('unknown-id')
     expect(issues[0].message).toContain('french')
+  })
+
+  test('an inherited object name as the civ is unknown-id', async ({ request }) => {
+    const issues = await issuesOf(request, { buildOrder: { ...RESEARCH_ORDER, civ: 'constructor' } })
+    expect(issues[0]).toEqual({ code: 'unknown-id', message: 'civ: unknown civ "constructor"' })
   })
 
   test('a JSON order with exactly the step cap of steps is accepted', async ({ request }) => {

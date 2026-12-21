@@ -10,12 +10,13 @@ A map of the modules and the data flow in the code is in
 
 ## Purpose and model
 
-The simulator plays an *Age of Empires IV* build order step by step for the English civilization: villager
+The simulator plays an *Age of Empires IV* build order step by step for the civilization it names: villager
 production, gathering, construction, research and age-ups. It returns one deterministic result per build
 order and data set: when each step started and finished and why it waited, series over time of units
 produced, gather rates, resources gathered, floating resources, spending and population, chart markers for age-ups and research,
-and warnings and notes. English is the only civilization; other civilizations are a later extension
-through the seams in Extension points.
+and warnings and notes. The civilizations are English and the Abbasid Dynasty (`CIV_IDS`); the Abbasid
+wing age-up is not modeled yet (Technologies), and further civilizations are a later extension through the
+seams in Extension points.
 
 Unit combat stats are not modeled. There is no combat: blacksmith and other combat technologies and unit
 upgrades cost resources and queue time and mark the charts, but change no unit stat (hitpoints, attack,
@@ -569,27 +570,32 @@ and `productionSpeed`. `IGNORED_EFFECT_PROPERTIES` are the combat properties (`h
 
 `classifyTech` returns a `TechSupport` by checking, in this order:
 
-1. Any effect `property` is `unknown` (`forestry-1`): rejected as `unknown-tech-effect`.
-2. Any property in neither set, or a supported property whose `effect` is not `change` or `multiply` or
+1. One of `classes` is `age_up_upgrade` (the Abbasid wings, such as `culture-wing-1`): rejected as
+   `unmodeled-age-up` with `property: 'age_up_upgrade'`, whatever its effects. The match is on the whole
+   class, so classes such as `scar_castle_age_upgrade` do not match.
+2. Any effect `property` is `unknown` (`forestry-1`): rejected as `unknown-tech-effect`.
+3. Any property in neither set, or a supported property whose `effect` is not `change` or `multiply` or
    whose `type` is not `passive`: rejected as `unsupported-tech`. `buildTime` is in neither set, so
    `military-academy` and `lightweight-beams` are rejected rather than silently mis-timed.
-3. Any property in `IGNORED_EFFECT_PROPERTIES`: `effects-ignored`. The technology costs resources and
+4. Any property in `IGNORED_EFFECT_PROPERTIES`: `effects-ignored`. The technology costs resources and
    queue time and applies its supported effects. Each research step of it gets one `tech-effect-ignored`
    note naming the ignored properties, reached or not, in step order, worded with the tech's `baseId`
    (`bloomery: its effect on meleeAttack is not simulated; it still costs resources and queue time.`).
-4. Empty or absent `effects` (`admiralty`) and no `OverlayEffect` with `grantedBy` equal to its
+5. Empty or absent `effects` (`admiralty`) and no `OverlayEffect` with `grantedBy` equal to its
    `baseId`: `effects-unmodeled`. It costs resources and queue time like any technology, and each research
    step of it gets one `tech-effect-unmodeled` note with empty `properties`, worded with the tech's
    `baseId` so an API client sees its effect is not simulated (`admiralty: its effect is not simulated; it still
    costs resources and queue time.`). With such an overlay row it is `supported`.
-5. Otherwise: `supported`.
+6. Otherwise: `supported`.
 
 Notes classify a tech by its lowest-age entry, so they depend only on the build order and the data, not on
 the age a step is reached at.
 
 An upgrade (`type: 'upgrade'`) is supported if and only if `upgradeTargets` lists it; otherwise it is
 rejected as `unsupported-tech` with `property: 'upgradeTargets'`. A rejection is a `BuildOrderIssue`
-naming the technology and the property.
+naming the technology and, for `unsupported-tech` and `unknown-tech-effect`, the property; an
+`unmodeled-age-up` issue names the technology only (`technology "culture-wing" is an age-up the simulator
+does not model yet`).
 
 Effects stated only in a technology's description text, beside non-empty `effects`, are not detected.
 

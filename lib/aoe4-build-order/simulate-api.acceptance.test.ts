@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import handler from '../../pages/api/aoe4-build-order/simulate'
 import { listBuilds } from './builds'
 import { loadGameData } from './data'
+import type { BuildOrderIssue, SimulationResult } from './model'
 import { simulateBuildOrder } from './simulate'
-import { inputsFor } from './test-helpers'
+import { ABBASID, ABBASID_DARK_AGE_ORDER, inputsFor } from './test-helpers'
 
 function send(method: string, body: unknown): { status: number; headers: Record<string, string>; body: unknown } {
     const sent = { status: 0, headers: {} as Record<string, string>, body: undefined as unknown }
@@ -45,6 +46,38 @@ describe('simulate API with an order the engine would reject', () => {
         const build = listBuilds()[0]
         const sent = post({ buildOrder: { ...build, start: {} } })
         expect(sent.status).toBe(400)
+    })
+})
+
+describe('simulate API with the civ the order names', () => {
+    const issuesOf = (sent: ReturnType<typeof post>) => (sent.body as { issues: BuildOrderIssue[] }).issues
+
+    it('answers an Abbasid order with exactly what the engine produces on Abbasid data for the default inputs', () => {
+        const sent = post({ buildOrder: ABBASID_DARK_AGE_ORDER })
+        expect(sent.status).toBe(200)
+        expect((sent.body as SimulationResult).civ).toBe('abbasid')
+        expect(JSON.stringify(sent.body)).toBe(JSON.stringify(simulateBuildOrder(ABBASID_DARK_AGE_ORDER, ABBASID, inputsFor(ABBASID))))
+    })
+
+    it('checks the same order named english against English data, so its Abbasid-only building is unknown', () => {
+        const sent = post({ buildOrder: { ...ABBASID_DARK_AGE_ORDER, civ: 'english' } })
+        expect(sent.status).toBe(400)
+        expect(issuesOf(sent)).toContainEqual(expect.objectContaining({ code: 'unknown-id', step: 1, message: expect.stringContaining('unknown building "house-of-wisdom"') }))
+    })
+
+    it.each(['french', 'constructor'])('answers civ %s with the unknown civ issue', (civ) => {
+        const sent = post({ buildOrder: { ...ABBASID_DARK_AGE_ORDER, civ } })
+        expect(sent.status).toBe(400)
+        expect(issuesOf(sent)).toContainEqual({ code: 'unknown-id', message: `civ: unknown civ "${civ}"` })
+    })
+
+    it('answers a wing research step with the unmodeled-age-up issue and no result', () => {
+        const steps = [...ABBASID_DARK_AGE_ORDER.steps, { action: 'research', tech: 'economic-wing' }]
+        const sent = post({ buildOrder: { ...ABBASID_DARK_AGE_ORDER, steps } })
+        expect(sent.status).toBe(400)
+        expect(issuesOf(sent)).toStrictEqual([
+            { code: 'unmodeled-age-up', message: 'steps[4]: technology "economic-wing" is an age-up the simulator does not model yet', step: 4 },
+        ])
     })
 })
 
