@@ -10,9 +10,13 @@
 
 .holeRow {
     display: grid;
-    grid-template-columns: minmax(4rem, 1fr) minmax(6rem, 2fr) minmax(3rem, 1fr) auto;
+    grid-template-columns: minmax(4rem, 1fr) minmax(6rem, 2fr) minmax(3rem, 1fr) 5rem;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
+}
+
+.example {
+    white-space: nowrap;
 }
 
 .bodyBox {

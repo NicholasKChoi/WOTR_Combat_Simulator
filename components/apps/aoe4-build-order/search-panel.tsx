@@ -210,7 +210,25 @@ function HoleRows({ form, onFormChange, marks }: SearchPanelViewProps & { marks:
         onFormChange({ ...form, holes: form.holes.map((hole, i) => (i === index ? { ...hole, [key]: value } : hole)) })
     return (
         <div className="mt-3">
+            <div className="form-label d-block mb-1">Holes</div>
+            <p data-testid="search-holes-hint" className="form-text mt-0 mb-2">
+                A hole is a number the search tries values for. Write it as {'{NAME}'} (its name in braces) in the template body. Copy build into the template does not add holes.
+            </p>
             <div role="group" aria-label="Holes" data-testid="search-holes" aria-invalid={invalid(marks.fields.has('holes'))}>
+                {form.holes.length === 0 ? (
+                    <p data-testid="search-holes-empty" className="text-body-secondary mb-2">
+                        No holes yet. Add one to search over a number.
+                    </p>
+                ) : (
+                    <div data-testid="search-holes-labels" className={cn(styles.holeRow, 'form-text')} aria-hidden="true">
+                        <span>Name</span>
+                        <span>
+                            <span>Values</span> <span className={styles.example}>(e.g. 6..25)</span>
+                        </span>
+                        <span>Start</span>
+                        <span />
+                    </div>
+                )}
                 {form.holes.map((hole, i) => (
                     <div key={i} data-testid="search-hole" className={styles.holeRow}>
                         {(['name', 'values', 'start'] as const).map((key) => (
