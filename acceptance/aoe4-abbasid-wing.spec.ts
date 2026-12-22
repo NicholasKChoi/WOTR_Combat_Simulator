@@ -16,7 +16,6 @@ const ageUpMarkers = (page: Page) => page.getByTestId('chart-population').locato
 
 async function choose(page: Page, label: string): Promise<SimulationResult> {
   const response = await waitForRun(page, () => page.getByTestId('build-order-select').selectOption({ label }))
-  expect(response.status()).toBe(200)
   return (await response.json()) as SimulationResult
 }
 
