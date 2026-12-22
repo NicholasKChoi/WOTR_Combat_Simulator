@@ -14,6 +14,7 @@ type Result = {
   spent: Record<Category, number[]>
   floating: Record<'food' | 'wood' | 'gold' | 'stone', number[]>
   gatherRates: Record<'food' | 'wood' | 'gold' | 'stone', number[]>
+  gatherers: Record<'food' | 'wood' | 'gold' | 'stone', number[]>
   steps: { status: string; startedAt: number | null; completedAt: number | null; armedAt: number | null; waitSeconds: number; waitBreakdown: { resources?: number }; waitDetails: { detail: { kind: string }; seconds: number }[] }[]
 }
 
@@ -79,15 +80,23 @@ test.describe('Abbasid cost techs through the simulate API', () => {
     expect(charged).toEqual(buildings.map(([, cost]) => cost))
   })
 
-  test('Agriculture raises the food rate of farmers by less than 15% and leaves the sheep rate where it was', async ({ request }) => {
+  test('Agriculture raises the food rate of the farmers by less than 15% and leaves the sheep rate where it was', async ({ request }) => {
+    const farmers = 5
     const wing = research('military-wing')
-    const farms: Step = atTime(1500, { action: 'build', building: 'farm', from: 'sheep', then: 'farm', repeat: 5 })
-    const foodRate = async (steps: Step[]) => (await simulate(request, steps, 2000)).gatherRates.food.at(-1)!
-    const [sheepWith, sheepWithout] = [await foodRate([wing, research('agriculture')]), await foodRate([wing])]
-    const [farmsWith, farmsWithout] = [await foodRate([wing, research('agriculture'), farms]), await foodRate([wing, farms])]
-    expect(sheepWith).toBe(sheepWithout)
-    expect(farmsWith).toBeGreaterThan(farmsWithout)
-    expect(farmsWith / farmsWithout).toBeLessThan(1.15)
+    const farms: Step = atTime(1500, { action: 'build', building: 'farm', from: 'sheep', then: 'farm', repeat: farmers })
+    const food = async (steps: Step[]) => {
+      const { gatherRates, gatherers } = await simulate(request, steps, 2000)
+      return { rate: gatherRates.food.at(-1)!, gatherers: gatherers.food.at(-1)! }
+    }
+    const [sheepWith, sheepWithout] = [await food([wing, research('agriculture')]), await food([wing])]
+    const [farmsWith, farmsWithout] = [await food([wing, research('agriculture'), farms]), await food([wing, farms])]
+    expect(sheepWith.rate).toBe(sheepWithout.rate)
+    expect(farmsWith.gatherers).toBe(sheepWithout.gatherers)
+    // The farmers' share of the food rate: what is left after the sheep gatherers, who gather as in the sheep-only run.
+    const sheepShare = (sheepWithout.rate / sheepWithout.gatherers) * (sheepWithout.gatherers - farmers)
+    const [boosted, plain] = [farmsWith.rate - sheepShare, farmsWithout.rate - sheepShare]
+    expect(boosted).toBeGreaterThan(plain)
+    expect(boosted / plain).toBeLessThan(1.15)
   })
 
   test('after Preservation of Knowledge technologies, a wing included, cost 80% and a villager and a house cost what they did', async ({ request }) => {
