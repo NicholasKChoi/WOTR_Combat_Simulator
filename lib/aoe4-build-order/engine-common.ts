@@ -1,6 +1,6 @@
 import type { CivRuleContext } from './civ-rules';
 import type { SnapshotEntry } from './data';
-import { modifiedValue } from './effects';
+import { modifiedValue, modifiedValues } from './effects';
 import type { EffectState } from './effects';
 import { RESOURCE_KINDS } from './model';
 import type { ResourceKind, SpendCategory } from './model';
@@ -29,6 +29,25 @@ export function costOf(entry: SnapshotEntry, units: number, producer?: string): 
   const cost = {} as Resources;
   for (const kind of RESOURCE_KINDS) {
     cost[kind] = costs[kind] * units;
+  }
+  return cost;
+}
+
+const COST_PROPERTIES = RESOURCE_KINDS.map((kind) => [kind, `${kind}Cost`] as const);
+
+/**
+ * What a number of units of an entry cost after the active cost effects, per resource: each resource of the per-unit
+ * `costOf` base goes through `modifiedValues` with its `<kind>Cost` property, floored at 0, then times the unit count.
+ * The target's classes include the entry's type, so a selector on the class `technology` matches every technology
+ * (Model rules).
+ */
+export function modifiedCostOf(entry: SnapshotEntry, units: number, producer: string | undefined, state: EffectState): Resources {
+  const base = costOf(entry, 1, producer);
+  const target = { baseId: entry.baseId, classes: [...entry.classes, entry.type], producer };
+  const modified = modifiedValues(new Map(COST_PROPERTIES.map(([kind, property]) => [property, base[kind]])), target, state);
+  const cost = {} as Resources;
+  for (const [kind, property] of COST_PROPERTIES) {
+    cost[kind] = Math.max(0, modified.get(property)!) * units;
   }
   return cost;
 }
