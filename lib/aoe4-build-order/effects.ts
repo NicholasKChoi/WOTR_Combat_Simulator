@@ -45,7 +45,7 @@ function classifyUpgrade(entry: SnapshotEntry, data: GameData): TechSupport {
   return { kind: 'rejected', code: 'unsupported-tech', property: 'upgradeTargets' };
 }
 
-/** Whether an entry is a technology whose completion advances the age: one with the whole class `age_up_upgrade` (Model rules). */
+/** Whether an entry is an age-up technology: a technology with the whole class `age_up_upgrade`, whose completion can advance the age (Model rules). */
 export function isAgeUpTech(entry: SnapshotEntry): boolean {
   return entry.type === 'technology' && entry.classes.includes(AGE_UP_CLASS);
 }
