@@ -20,6 +20,8 @@ const costRow = (property: string, baseId: string, effect: string, value: number
 })
 
 // No starting villagers and none made unless autoVillagers, so the bank moves only by payments and the start's gatherers.
+// The wing gates are dropped so an Abbasid cost tech starts without its House of Wisdom wing, whose research
+// would advance the age and move the bank.
 function quiet(
     from: GameData | undefined,
     age: number,
@@ -37,6 +39,7 @@ function quiet(
         Object.keys(villagers).forEach((node) => (villagers[node as keyof typeof villagers] = 0))
         if (!autoVillagers) parts.base.villagerTarget.value = 0
         parts.civData.effects.push(...rows)
+        delete parts.civData.techRequires
     }, from)
 }
 

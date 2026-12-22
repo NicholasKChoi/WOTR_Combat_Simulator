@@ -99,18 +99,20 @@ test.describe('Abbasid cost techs through the simulate API', () => {
   })
 
   test('after Preservation of Knowledge technologies, a wing included, cost 80% and a villager and a house cost what they did', async ({ request }) => {
+    // Preservation of Knowledge waits on the Culture Wing, which both runs research first; it makes the Castle Age.
+    const cultureWing = research('culture-wing')
     const later: Step[] = [atTime(400, oneVillager), atTime(450, buildFromWood('house')), atTime(500, research('fertile-crescent')), research('military-wing')]
-    const without = await simulate(request, later, 1500)
-    const withPok = await simulate(request, [research('preservation-of-knowledge'), ...later], 1500)
+    const without = await simulate(request, [cultureWing, ...later], 1500)
+    const withPok = await simulate(request, [cultureWing, research('preservation-of-knowledge'), ...later], 1500)
     const charged = (result: Result, first: number) => ({
       villager: paid(result, 'villagers', first),
       house: paid(result, 'buildings', first + 1),
       tech: paid(result, 'research', first + 2),
       wing: paid(result, 'research', first + 3),
     })
-    const [before, after] = [charged(without, AFTER_OPENING), charged(withPok, AFTER_OPENING + 1)]
-    expect(before).toEqual({ villager: 50, house: 50, tech: 100, wing: 1800 })
-    expect(after).toEqual({ villager: 50, house: 50, tech: 80, wing: 1440 })
+    const [before, after] = [charged(without, AFTER_OPENING + 1), charged(withPok, AFTER_OPENING + 2)]
+    expect(before).toEqual({ villager: 50, house: 50, tech: 100, wing: 3600 })
+    expect(after).toEqual({ villager: 50, house: 50, tech: 80, wing: 2880 })
   })
 
   test('a step waiting on wood starts when Fertile Crescent completes if the bank covers the new price but not the old', async ({ request }) => {
