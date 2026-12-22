@@ -1,7 +1,7 @@
 import { advanceAge } from './age-up';
 import { civRules } from './civ-rules';
 import type { CivRules } from './civ-rules';
-import { constructionSeconds } from './construction';
+import { constructionSeconds, modifiedConstructionSeconds } from './construction';
 import type { GameData, SnapshotEntry } from './data';
 import { addIdleArrival, createNodeStock, depletionResults, drawDown, farmIdleWarnings, isDepleted, nextRunOut, recordIdleArrival, recordRunOut, runRefs, sortWarnings } from './depletion';
 import type { IdleArrival, NodeStock } from './depletion';
@@ -469,7 +469,7 @@ interface Construction {
 function startConstruction(state: EngineState, job: Construction): void {
   payCost(state, costOf(job.entry, 1), 'buildings');
   sendWalking(state, job.from, job.builders);
-  const done = state.time + villagerWalkSeconds(state, job.walkSeconds ?? state.inputs.walkSeconds) + constructionSeconds(job.entry.costs.time, job.builders, state.data);
+  const done = state.time + villagerWalkSeconds(state, job.walkSeconds ?? state.inputs.walkSeconds) + modifiedConstructionSeconds(state, job.entry.baseId, constructionSeconds(job.entry.costs.time, job.builders, state.data));
   state.constructing.push({ baseId: job.entry.baseId, completesAt: done });
   state.schedule(done, (s) => completeConstruction(s, job, done));
 }
@@ -786,7 +786,7 @@ function tripView(inputs: SimInputs, node: GatherNodeId, hasDropOff: boolean): S
 
 function nodeRate(engine: Engine, ref: NodeRef): number {
   const node = nodeKindOf(ref);
-  const ctx = { ...ruleContext(engine), node };
+  const ctx = { ...ruleContext(engine), node, state: engine };
   const byDefault = engine.data.base.gatherNodes[node].dropOffs.some((baseId) => hasBuilding(engine, baseId));
   const hasDropOff = engine.rules.dropOffRule?.(byDefault, ctx) ?? byDefault;
   const inputs = hasDropOff === byDefault ? engine.inputs : tripView(engine.inputs, node, hasDropOff);

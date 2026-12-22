@@ -69,5 +69,27 @@
       "source": "fandom \"House of Wisdom\" intro: \"It can be built in the Dark Age\" and infobox Age = Dark Age (read 2026-12-21); the aoe4world snapshot at commit 4152ba7 gives house-of-wisdom-2 age 2",
       "unverified": false
     }
+  },
+  "goldenAge": {
+    "countClass": "golden_age_tier_1_building_abb",
+    "tiers": [
+      {
+        "buildings": 10,
+        "gatherRate": 1.15
+      },
+      {
+        "buildings": 20,
+        "constructionRate": 1.2
+      }
+    ],
+    "boostedBy": "administration-wing",
+    "boost": 1.5,
+    "source": "hand values, no page read to confirm them: tier 1 at 10 Golden Age points with villager gather rate x1.15, tier 2 at 20 points with construction speed x1.20, and the Administration Wing raising each bonus by half (x1.5 on the bonus part); the count class is the snapshot class golden_age_tier_1_building_abb, which the snapshot gives to the town centers, mill, lumber and mining camps, dock, House of Wisdom and other buildings, and not to the house or farm",
+    "unverified": true
+  },
+  "orchardFood": {
+    "value": 800,
+    "source": "hand value, no page read to confirm it: the first mill's orchard is taken as 8 berry bushes of 100 food each",
+    "unverified": true
   }
 }

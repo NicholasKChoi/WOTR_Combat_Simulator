@@ -92,18 +92,17 @@ test.describe('an Abbasid wing advances the age through the simulate API', () =>
 })
 
 test.describe('wing research notes', () => {
-  for (const [tech, code] of [
-    ['economic-wing', 'tech-effect-ignored'],
-    ['military-wing', 'tech-effect-ignored'],
-    ['culture-wing', 'tech-effect-ignored'],
-    ['administration-wing', 'tech-effect-unmodeled'],
-  ] as const) {
-    test(`${tech} yields exactly one ${code} note`, async ({ request }) => {
+  for (const tech of ['economic-wing', 'military-wing', 'culture-wing']) {
+    test(`${tech} yields exactly one tech-effect-ignored note`, async ({ request }) => {
       const result = await simulate(request, [research(tech)])
       const notes = result.notes.filter((n) => n.step === WING_STEP)
       expect(notes).toHaveLength(1)
-      expect(notes[0]).toMatchObject({ code, tech })
-      if (code === 'tech-effect-ignored') expect(notes[0]).toMatchObject({ severity: 'debug', properties: ['hitpoints'] })
+      expect(notes[0]).toMatchObject({ code: 'tech-effect-ignored', tech, severity: 'debug', properties: ['hitpoints'] })
     })
   }
+
+  test('administration-wing yields no note, since the Golden Age models it', async ({ request }) => {
+    const result = await simulate(request, [research('administration-wing')])
+    expect(result.notes.filter((n) => n.step === WING_STEP)).toEqual([])
+  })
 })

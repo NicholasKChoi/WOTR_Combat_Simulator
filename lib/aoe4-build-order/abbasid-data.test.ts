@@ -4,6 +4,7 @@ import englishSnapshot from '../../data/aoe4-build-order/aoe4world/english.json'
 import baseRules from '../../data/aoe4-build-order/rules/base.json'
 import abbasidRules from '../../data/aoe4-build-order/rules/abbasid.json'
 import englishRules from '../../data/aoe4-build-order/rules/english.json'
+import { ABBASID_RULES } from './abbasid-rules'
 import { NO_CIV_RULES, civRules } from './civ-rules'
 import { buildGameData, loadGameData } from './data'
 import type { BaseRules, CivData, Snapshot } from './data'
@@ -66,7 +67,7 @@ describe('abbasid rules file', () => {
             for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`)
         }
         walk(abbasidRules, 'abbasid')
-        expect(found).toHaveLength(9)
+        expect(found).toHaveLength(10)
     })
 
     it('starts at age 1 with a capital town center that supplies, and a single scout', () => {
@@ -153,9 +154,45 @@ describe('entryAgeOverrides', () => {
     })
 })
 
+describe('goldenAge and orchardFood', () => {
+    const goldenAge = abbasidRules.goldenAge
+    const withGoldenAge = (edit: Partial<typeof goldenAge>) => ({ ...abbasidRules, goldenAge: { ...goldenAge, ...edit } })
+    const tiers = (...rows: object[]) => withGoldenAge({ tiers: rows as typeof goldenAge.tiers })
+    const { source: _source, ...noSource } = goldenAge
+
+    it('are absent from the English rules file, which the schema accepts', () => {
+        expect(['goldenAge' in englishRules, 'orchardFood' in englishRules]).toEqual([false, false])
+        expect(civRulesFileSchema.safeParse(englishRules).success).toBe(true)
+    })
+
+    it.each([
+        ['tiers with an equal pair', tiers({ buildings: 10, gatherRate: 1.1 }, { buildings: 10, constructionRate: 1.1 })],
+        ['tiers with a descending pair', tiers({ buildings: 20, gatherRate: 1.1 }, { buildings: 10, constructionRate: 1.1 })],
+        ['a non-integer buildings', tiers({ buildings: 10.5, gatherRate: 1.1 })],
+        ['a buildings of 0', tiers({ buildings: 0, gatherRate: 1.1 })],
+        ['a gatherRate of 0', tiers({ buildings: 10, gatherRate: 0 })],
+        ['a negative constructionRate', tiers({ buildings: 10, constructionRate: -1.2 })],
+        ['a boost of 0', withGoldenAge({ boost: 0 })],
+        ['a goldenAge without source', { ...abbasidRules, goldenAge: noSource }],
+        ['a negative orchardFood', { ...abbasidRules, orchardFood: { ...abbasidRules.orchardFood, value: -1 } }],
+    ])('are rejected by the rules schema with %s', (_name, file) => {
+        expect(civRulesFileSchema.safeParse(file).success).toBe(false)
+    })
+
+    it.each([
+        ['boostedBy', { boostedBy: 'house' }, 'goldenAge.boostedBy: unknown technology "house"'],
+        ['boostedBy', { boostedBy: 'no-such-tech' }, 'goldenAge.boostedBy: unknown technology "no-such-tech"'],
+        ['countClass', { countClass: 'no_such_class' }, 'goldenAge.countClass: unknown class "no_such_class"'],
+    ])('make buildGameData throw for an unknown %s', (_field, edit, message) => {
+        const { snapshot, base, civData } = abbasidInputs()
+        civData.goldenAge = { ...civData.goldenAge!, ...edit }
+        expect(() => buildGameData('abbasid', snapshot, base, civData)).toThrow(message)
+    })
+})
+
 describe('civRules', () => {
-    it('returns the empty rule set for both civs', () => {
-        expect(civRules('abbasid')).toBe(NO_CIV_RULES)
+    it('returns the Abbasid rule set for Abbasid and the empty rule set for English', () => {
+        expect(civRules('abbasid')).toBe(ABBASID_RULES)
         expect(civRules('english')).toBe(NO_CIV_RULES)
     })
 })

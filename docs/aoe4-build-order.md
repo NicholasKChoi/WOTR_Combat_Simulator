@@ -110,11 +110,16 @@ entry's `costs`. Its production time and population always come from the entry's
   capacity, the effect properties that modify them, drop-off buildings and trip seconds), `builderScaling`,
   `maxPopCap` (200), `villagerTarget` (100) and `walkSeconds`.
 - `data/aoe4-build-order/rules/<civ>.json`, the civ's overlay (`english.json`, `abbasid.json`): `startingState`,
-  `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides`. Abbasid has no effects and no
+  `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides`, `goldenAge` and `orchardFood`.
+  Abbasid has no effects and no
   upgrade targets yet, so its upgrades are rejected as `unsupported-tech`. `entryAgeOverrides` maps a `baseId` to
   the age its entries report instead of the snapshot's, for an upstream age that is wrong: Abbasid's
   `house-of-wisdom` is age 1, though upstream says 2. The loader applies it to copies of the entries, in both
-  `byId` and `byBaseId`.
+  `byId` and `byBaseId`. `goldenAge` (`countClass`, `tiers`, `boostedBy`, `boost`, with its own `source` and
+  `unverified`) and `orchardFood` (a hand number) feed the Abbasid rules in CivRules seams; English has neither.
+  The schema rejects tiers not strictly ascending by `buildings`, a `buildings` that is not an integer of at
+  least 1, a rate or `boost` that is not positive, and a negative `orchardFood`. The loader throws for a
+  `boostedBy` that is not a technology `baseId` of the snapshot and for a `countClass` no snapshot entry has.
 
 Every hand-entered value carries its own `source` and its own `unverified` label: as a `HandValue`, or,
 for an overlay effect row, as fields of the `OverlayEffect` itself. The overlay effect rows, the trip walk and
@@ -379,7 +384,9 @@ cycle, not task switches.
   `start.rally`), the engine throws an `Error` naming the building and instance.
 
 **Construction.** Build time with N builders = base build time x 3 / (N + 2), the `builderScaling`
-numerator 3 and offset 2 in `rules/base.json`:
+numerator 3 and offset 2 in `rules/base.json`, then passed through the civ's `constructionModifier`
+(CivRules seams; the Abbasid Golden Age divides it). The walk to the site is added after and never modified,
+and the build time is fixed when the construction starts:
 
 | builders | 1 | 2 | 4 | 8 |
 |---|---|---|---|---|
@@ -404,8 +411,8 @@ same instant is a no-op.
 supply is capped at `maxPopCap`, 200, and never rises past it; production continues past it under the
 population limit below. With `autoHouses` on (the default), the simulator builds houses on
 its own so supply does not block production. The planner projects the population one window ahead. The
-window is the lead, the builders' walk to the site plus the house build time with `houseBuilders` builders,
-plus the gather time of one house's cost: for each resource of the cost, what the bank lacks divided by that
+window is the lead, the builders' walk to the site plus the house build time with `houseBuilders` builders
+(after `constructionModifier`, as the engine builds it), plus the gather time of one house's cost: for each resource of the cost, what the bank lacks divided by that
 resource's current income from the current gatherers, the largest of them. The bank is the real bank, with no
 step reserve taken off it, so the gather time is 0 while the cost is banked. While a resource of the cost is
 short and nobody gathers it, no house is due. The projection adds to the current population the combined
@@ -475,7 +482,8 @@ there and is put on the next farm built, the instant it completes; this is how t
 farmers, not a claim about how AoE4 handles them. Such villagers give a `farm-idle` warning (see Idle
 villagers). `influenceCoverage`
 gives, per building `baseId`, the share of gatherers inside that building's influence once one exists;
-the default is `{ mill: 1 }`.
+the default is `{ mill: 1 }`. The Abbasid Golden Age reads `house-of-wisdom` separately, as the share of its
+counted buildings, and takes 1 when the key is absent (CivRules seams).
 
 **Overlay effects.** `effects` in the civ's rules file are `OverlayEffect` rows in the aoe4world effect
 schema, each active once its `grantedBy` (`civ`, or a building or technology `baseId`) is built or
@@ -487,7 +495,8 @@ all its present fields hold:
 - `producer`: holds only when the modified value is a production time at an instance of that building.
 
 A modified value is the base value plus every applying `change`, then multiplied by every applying
-`multiply`. A missing `influenceCoverage` entry for a `nearBuilding` counts as 0, so the effect does nothing.
+`multiply`. A missing `influenceCoverage` entry for a `nearBuilding` counts as 0, so the effect does nothing
+(the Golden Age's `house-of-wisdom` share is not a `nearBuilding` and defaults to 1).
 
 `productionSpeed` is a speed: production time = `costs.time` divided by the product of its multipliers.
 The English farm bonus near a mill is four rows, one per age, with the wiki values +20%, +25%, +30% and
@@ -505,6 +514,8 @@ The English farm bonus near a mill is four rows, one per age, with the wiki valu
   pause and switch orders, and no combat; units produced at the Council Hall pay its discounted cost from
   the snapshot's `productionVariations`;
 - age-ups to all four ages via any landmark or Abbasid House of Wisdom wing;
+- the Abbasid Golden Age gather and construction tiers with the Administration Wing boost, and the first
+  mill's orchard (CivRules seams);
 - every English technology whose effects use supported properties (gather rate, carry capacity, move
   speed, production speed);
 - combat-only technologies (Blacksmith, University: hitpoints, attack and similar), accepted for cost and
@@ -619,23 +630,47 @@ properties are in `IGNORED_EFFECT_PROPERTIES` and never applied.
 `CivRules` in `lib/aoe4-build-order/civ-rules.ts` is the set of per-civilization code hooks, all
 optional:
 
-| hook | kind |
-|---|---|
-| `gatherRateModifier` | value |
-| `productionModifier` | value |
-| `supplyProvider` | value |
-| `villagerProducer` | value |
-| `dropOffRule` | value |
-| `startingState` | value |
-| `onBuildingComplete` | event |
-| `onAgeAdvance` | event |
+| hook | kind | context beyond `data`, `inputs`, `time` |
+|---|---|---|
+| `gatherRateModifier` | value | `node`, `state` |
+| `productionModifier` | value | `entry`, `producer` |
+| `constructionModifier` | value | `baseId`, `state` |
+| `supplyProvider` | value | `baseId` |
+| `villagerProducer` | value | `baseId` |
+| `dropOffRule` | value | `node` |
+| `startingState` | value | none |
+| `onBuildingComplete` | event | `baseId`, `instance` |
+| `onAgeAdvance` | event | `age` |
 
 A value hook is `(defaultValue, ctx) => value`; an event hook is `(state, ctx) => void`. The engine calls
-every hook as `rules.hook?.(...) ?? default`, so an absent hook leaves the default behavior.
+every hook as `rules.hook?.(...) ?? default`, so an absent hook leaves the default behavior. The `state` of
+`gatherRateModifier` and `constructionModifier` is the engine state at the call, read as an `EffectState`
+(`data`, `age`, completed `buildings`, `researched`, `researchedIds`, `coverage`); `startingState` runs before
+any state exists and gets none.
 `onBuildingComplete` is called once per completed building, after its instance exists, and `onAgeAdvance`
-after a landmark or an age-up technology moves the age, in the order given in Ages and landmarks. English and Abbasid need
-none: `civRules('english')` and `civRules('abbasid')` return `NO_CIV_RULES`, a frozen `{}`. English bonuses that the data can
+after a landmark or an age-up technology moves the age, in the order given in Ages and landmarks.
+`civRules('english')` returns `NO_CIV_RULES`, a frozen `{}`. English bonuses that the data can
 express, such as the farm bonus and the King's Palace bonus, are `OverlayEffect` rows, not hooks.
+`civRules('abbasid')` returns `ABBASID_RULES` (`lib/aoe4-build-order/abbasid-rules.ts`), which reads its
+numbers from the `goldenAge` and `orchardFood` fields of `rules/abbasid.json` and does nothing for a field that
+is absent:
+
+- **Golden Age.** The points are `floor(n x f)`: `n` counts the completed building instances, starting
+  buildings such as the capital town center included, whose snapshot entry has the `goldenAge.countClass`
+  class (no house or farm has it), and `f` is `inputs.influenceCoverage['house-of-wisdom']`, 1 when absent.
+  The points are 0 until a `house-of-wisdom` is complete. A tier is reached when the points are at least its
+  `buildings`, from the instant of the building completion that reaches it; buildings are never destroyed, so a tier never
+  drops. `gatherRateModifier` multiplies every node's rate by `1 + (g - 1) x m` and `constructionModifier`
+  divides the build time by `1 + (c - 1) x m`, where `g` and `c` are the `gatherRate` and `constructionRate` of
+  the highest reached tier that sets one (a tier without one keeps the lower tier's), and `m` is
+  `goldenAge.boost` once `goldenAge.boostedBy` (the Administration Wing) is researched at any tier, else 1.
+  With no tier reached the boost changes nothing.
+- **Orchard.** `onBuildingComplete` for the first `mill` (instance 1) adds `orchardFood` to the `berry`
+  stock's amount and remaining. An unlimited berry stock, or one that has already run out, is left as it is,
+  and later mills add nothing.
+
+`constructionModifier` must return a positive finite number; otherwise the engine throws an `Error` naming
+the building.
 
 `productionModifier` must return a positive finite number for a unit. When a unit's production time
 (`costs.time`, divided by `productionSpeed`, then passed through `productionModifier`) is not a positive

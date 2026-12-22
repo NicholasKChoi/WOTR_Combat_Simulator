@@ -65,7 +65,8 @@ function classifyTechnology(entry: SnapshotEntry, data: GameData): TechSupport {
     return { kind: 'rejected', code: 'unsupported-tech', property: unsupported.property };
   }
   if (effects.length === 0) {
-    const overlaid = data.civData.effects.some((row) => row.grantedBy === entry.baseId);
+    // The Golden Age boost tech is modeled by the civ rules, as an overlay row naming it would be.
+    const overlaid = data.civData.effects.some((row) => row.grantedBy === entry.baseId) || data.civData.goldenAge?.boostedBy === entry.baseId;
     return overlaid ? { kind: 'supported' } : { kind: 'effects-unmodeled' };
   }
   const ignored = [...new Set(effects.map((e) => e.property).filter((p) => IGNORED_EFFECT_PROPERTIES.has(p)))];
