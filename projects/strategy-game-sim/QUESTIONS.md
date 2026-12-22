@@ -26,15 +26,13 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q191
+next: Q192
 
-## Q190: Merge PR #270 (SGS-262) by hand: merge.sh run was denied
+## Q191: M18.6: check the Abbasid civ changes on production
 kind: handoff
-blocks: SGS-262 (Ship the Abbasid Dark Age build and run each shipped build…)
 options: A) Done | B) Not now
-recommendation: A: merge it with gh pr merge 270 --squash --admin, or rerun /code-factory:manage strategy-game-sim drive once and approve the call
-thread: 1584724681217417457
-
-PR #270 (SGS-262, Abbasid Dark Age build) qualified for auto-merge (low risk, Vercel checks passed at 19eb2b5) but the permission classifier denied merge.sh run, though its allow rule exists.
+recommendation: A: open the build-order page, pick Abbasid, paste or load the Dark Age build and simulate it
+thread: 1584728732734849037
+body: All code criteria of M18 (M18.1-M18.5) are done and merged (#270, #271). Only M18.6, the owner check on previews and production, is open. Nothing else is queued, so the project is drained until it is done.
 
 ### Answer
