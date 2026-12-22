@@ -142,7 +142,7 @@ describe('modifiedValue conditions', () => {
 })
 
 describe('modifiedValues', () => {
-    it('gives each property in one call the value modifiedValue gives it', () => {
+    it('gives each property the value modifiedValue gives it', () => {
         const game = withOverlay(
             row({ effect: 'multiply', value: 2 }),
             row({ effect: 'change', value: 5 }),
