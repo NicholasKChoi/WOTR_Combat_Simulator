@@ -8,8 +8,11 @@ import { NO_CIV_RULES, civRules } from './civ-rules'
 import { buildGameData, loadGameData } from './data'
 import type { BaseRules, CivData, Snapshot } from './data'
 import { civRulesFileSchema } from './data-schema'
+import { classifyTech } from './effects'
+import { modifiedCostOf } from './engine-common'
 import type { CivId } from './model'
-import { ABBASID, ENGLISH } from './test-helpers'
+import { buildOrderCatalog } from './schema'
+import { ABBASID, ENGLISH, editGameData, effectStateOf, researchedOf } from './test-helpers'
 
 const KINDS = ['units', 'buildings', 'technologies', 'upgrades'] as const
 const entriesOf = (snapshot: Snapshot) => KINDS.flatMap((kind) => snapshot[kind])
@@ -66,7 +69,7 @@ describe('abbasid rules file', () => {
             for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`)
         }
         walk(abbasidRules, 'abbasid')
-        expect(found).toHaveLength(25)
+        expect(found).toHaveLength(27)
     })
 
     it('starts at age 1 with a capital town center that supplies, and a single scout', () => {
@@ -212,6 +215,103 @@ describe('techRequires and researchGrants', () => {
         ['a requirement row missing unverified', { techRequires: { 'boot-camp': { value: 'military-wing', source: 'test' } } }],
     ])('is rejected by the rules schema with %s', (_, fields) => {
         expect(civRulesFileSchema.safeParse({ ...abbasidRules, ...fields }).success).toBe(false)
+    })
+})
+
+describe('techEffectOverrides', () => {
+    const row = (property: string, ids: string[]) => ({ property, select: { id: ids }, effect: 'multiply', value: 1.5, type: 'passive', source: 'test', unverified: true })
+    const snapshotTech = (id: string) => abbasidSnapshot.technologies.find((e) => e.id === id)!
+
+    it('carries the Fertile Crescent and Agriculture rows, each with a source and a verified flag', () => {
+        const overrides = abbasidRules.techEffectOverrides
+        expect(Object.keys(overrides)).toEqual(['fertile-crescent-2', 'agriculture-3'])
+        expect(overrides['fertile-crescent-2'].map((r) => [r.property, r.effect, r.value, r.type, r.select.id])).toEqual([
+            ['woodCost', 'multiply', 0.7, 'passive', ['house', 'mill', 'lumber-camp', 'mining-camp', 'dock', 'town-center']],
+        ])
+        expect(overrides['agriculture-3'].map((r) => [r.property, r.effect, r.value, r.type, r.select.id])).toEqual([['farmGatherRate', 'multiply', 1.15, 'passive', ['villager']]])
+        for (const r of Object.values(overrides).flat()) {
+            expect(r.source.length).toBeGreaterThan(0)
+            expect(typeof r.unverified).toBe('boolean')
+        }
+    })
+
+    it('replaces the effects in both indexes while the imported snapshot keeps its upstream effects', () => {
+        for (const id of ['fertile-crescent-2', 'agriculture-3']) {
+            const fixed = ABBASID.byId.get(id)!
+            expect(fixed.effects).toEqual(abbasidRules.techEffectOverrides[id as 'agriculture-3'])
+            expect(ABBASID.byBaseId.get(fixed.baseId)).toContain(fixed)
+            expect(snapshotTech(id).effects).not.toEqual(fixed.effects)
+        }
+        expect(snapshotTech('fertile-crescent-2').effects.map((e) => e.property)).toEqual(['foodCost'])
+    })
+
+    it('applies a row to the named entry only, as a copy, so the snapshot object passed in keeps its effects', () => {
+        const { snapshot, base, civData } = abbasidInputs()
+        civData.techEffectOverrides = { 'wheelbarrow-1': [row('woodGatherRate', ['villager'])] }
+        const before = structuredClone(snapshot)
+        const built = buildGameData('abbasid', snapshot, base, civData)
+        expect(built.byId.get('wheelbarrow-1')!.effects).toEqual([row('woodGatherRate', ['villager'])])
+        expect(built.byBaseId.get('wheelbarrow')![0]).toBe(built.byId.get('wheelbarrow-1'))
+        expect(snapshot).toEqual(before)
+        for (const entry of entriesOf(snapshot).filter((e) => e.id !== 'wheelbarrow-1')) {
+            expect(built.byId.get(entry.id)!.effects, entry.id).toEqual(entry.effects)
+        }
+    })
+
+    it('lets classification and cost evaluation read the replaced effects', () => {
+        const { snapshot, base, civData } = abbasidInputs()
+        civData.techEffectOverrides = { 'wheelbarrow-1': [row('foodCost', ['villager']), row('buildTime', ['house'])] }
+        const built = buildGameData('abbasid', snapshot, base, civData)
+        expect(classifyTech(ABBASID.byId.get('wheelbarrow-1')!, ABBASID)).toEqual({ kind: 'supported' })
+        expect(classifyTech(built.byId.get('wheelbarrow-1')!, built)).toEqual({ kind: 'rejected', code: 'unsupported-tech', property: 'buildTime' })
+        const state = { ...effectStateOf({ data: built }), ...researchedOf(['wheelbarrow'], built) }
+        expect(modifiedCostOf(built.byBaseId.get('villager')![0], 1, undefined, state).food).toBe(75)
+    })
+
+    it.each([
+        ['names no snapshot entry', 'wheelbarrow', 'techEffectOverrides: unknown entry "wheelbarrow"'],
+        ['names a building', 'house-1', 'techEffectOverrides: "house-1" is not a technology (type building)'],
+        ['names an upgrade', 'elite-archers-4', 'techEffectOverrides: "elite-archers-4" is not a technology (type upgrade)'],
+    ])('throws a load error naming the id when it %s', (_, id, message) => {
+        const { snapshot, base, civData } = abbasidInputs()
+        civData.techEffectOverrides = { [id]: [row('woodCost', ['house'])] }
+        expect(() => buildGameData('abbasid', snapshot, base, civData)).toThrow(message)
+    })
+
+    it.each(['select', 'source', 'unverified'])('is rejected by the rules schema for a row missing %s', (field) => {
+        const bad = Object.fromEntries(Object.entries(row('woodCost', ['house'])).filter(([key]) => key !== field))
+        expect(civRulesFileSchema.safeParse({ ...abbasidRules, techEffectOverrides: { 'fertile-crescent-2': [row('woodCost', ['house'])] } }).success).toBe(true)
+        expect(civRulesFileSchema.safeParse({ ...abbasidRules, techEffectOverrides: { 'fertile-crescent-2': [bad] } }).success).toBe(false)
+    })
+
+    it('is absent for English, whose entries keep their snapshot effects', () => {
+        expect('techEffectOverrides' in englishRules).toBe(false)
+        for (const entry of entriesOf(englishSnapshot as unknown as Snapshot)) {
+            expect(ENGLISH.byId.get(entry.id)!.effects, entry.id).toEqual(entry.effects)
+        }
+    })
+})
+
+describe('Abbasid cost technologies', () => {
+    const catalog = buildOrderCatalog(ABBASID)
+    const costTechs = ['fresh-foodstuffs', 'fertile-crescent', 'preservation-of-knowledge']
+
+    it.each(costTechs)('lists %s as a supported tech, not a rejected one', (baseId) => {
+        expect(classifyTech(ABBASID.byBaseId.get(baseId)![0], ABBASID)).toEqual({ kind: 'supported' })
+        expect(catalog.techs).toContain(baseId)
+        expect(Object.hasOwn(catalog.rejectedTechs, baseId)).toBe(false)
+    })
+
+    it('rejects no Abbasid technology for a cost property and still rejects Improved Processing as unknown', () => {
+        expect(Object.values(catalog.rejectedTechs).filter((r) => r.property.endsWith('Cost'))).toEqual([])
+        expect(catalog.rejectedTechs['improved-processing']).toEqual({ code: 'unknown-tech-effect', property: 'unknown' })
+    })
+
+    it.each(['foodCost', 'woodCost', 'goldCost', 'stoneCost'])('supports an Abbasid technology whose one effect is %s', (property) => {
+        const game = editGameData((parts) => {
+            parts.snapshot.technologies.find((e) => e.id === 'fresh-foodstuffs-2')!.effects = [{ property, select: { id: ['villager'] }, effect: 'multiply', value: 0.5, type: 'passive' }]
+        }, ABBASID)
+        expect(classifyTech(game.byId.get('fresh-foodstuffs-2')!, game)).toEqual({ kind: 'supported' })
     })
 })
 

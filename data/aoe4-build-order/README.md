@@ -9,7 +9,7 @@ none.
 | `aoe4world/abbasid.json` | Abbasid entries (`civs` includes `ab`) from the same upstream, verbatim, with the same `source` as `english.json`: one refresh run writes both files at one commit and patch |
 | `rules/base.json` | civ-agnostic hand-entered values: gather nodes, builder scaling, max population, task-switch walk |
 | `rules/english.json` | English hand-entered values: starting state, supply, overlay effects, upgrade targets |
-| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, no overlay effects, no upgrade targets, `entryAgeOverrides`, `techRequires` and `researchGrants` |
+| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, an empty `effects` list, no upgrade targets, `entryAgeOverrides`, `techEffectOverrides` (Fertile Crescent and Agriculture), `techRequires` and `researchGrants` |
 | `refresh-snapshot.mjs` | rewrites `aoe4world/<civ>.json` for every civ in `CIV_CODES`, or exits 1 and writes nothing when any of those civs has a cost key outside the allowed list or no entries; not imported by the app |
 | `snapshot-source.mjs` | upstream repo, the four kinds, the upstream code of each civ (`CIV_CODES`), the per-civ filter (`filterCiv`), the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
 | `check-freshness.mjs` | read-only comparison of every `aoe4world/<civ>.json` with the latest `aoe4world/data` commit; not imported by the app |
@@ -259,6 +259,15 @@ upstream's age is wrong. The loader applies it to a copy of each entry, in both 
 snapshot file keeps the upstream age; a key that names no baseId in the snapshot is a load error. Abbasid sets
 `house-of-wisdom` to age 1: upstream lists `house-of-wisdom-2` at age 2, but the building is built in the Dark Age.
 A refresh that corrects the age upstream makes the data test for the override fail, so the override is revisited.
+
+`techEffectOverrides` in a civ's rules file maps a technology entry id to the effect rows that replace its
+upstream `effects`, where upstream codes them wrong. Each row is an aoe4world effect with a required `select`,
+plus its own `source` and `unverified`. The loader replaces the effects on a copy of the entry, in both `byId`
+and `byBaseId`, so the snapshot file keeps the upstream effects; an id that names no snapshot entry, or names
+one that is not a technology, is a load error. Abbasid replaces `fertile-crescent-2` (upstream: `foodCost`
+x0.7 on buildings that cost wood) with `woodCost` x0.7 on house, mill, lumber camp, mining camp, dock and
+town center, and `agriculture-3` (upstream: `foodGatherRate` x1.15, which raises every food node) with
+`farmGatherRate` x1.15 on the villager, which only the farm node reads.
 
 `techRequires` maps a tech baseId to the baseId of the tech that must be researched first; a `research` step
 of the tech waits on it, reserving nothing. Abbasid gates each House of Wisdom wing's three techs behind that

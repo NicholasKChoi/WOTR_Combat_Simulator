@@ -8,7 +8,7 @@ import type { IdleArrival, NodeStock } from './depletion';
 import { hasBuilding, modifiedValue } from './effects';
 import type { EffectState } from './effects';
 import type { Resources } from './engine-common';
-import { HOUSE_ID, RESOURCE_TOLERANCE, VILLAGER_ID, canAfford, canAffordHeld, costOf, heldNeed, instanceFree, markCompleted, payCost, recordUnits, ruleContext, villagerWalkSeconds } from './engine-common';
+import { HOUSE_ID, RESOURCE_TOLERANCE, VILLAGER_ID, canAfford, canAffordHeld, heldNeed, instanceFree, markCompleted, modifiedCostOf, payCost, recordUnits, ruleContext, villagerWalkSeconds } from './engine-common';
 import { formatMinSec } from './format-time';
 import { effectiveGatherRate } from './gather';
 import { planAutoHouse } from './houses';
@@ -389,7 +389,7 @@ function spawnUnit(state: EngineState, entry: SnapshotEntry, at: BuildingInstanc
 }
 
 function payUnit(state: EngineState, instance: BuildingInstance, entry: SnapshotEntry, order: ProductionOrder): void {
-  payCost(state, costOf(entry, 1, instance.baseId), entry.baseId === VILLAGER_ID ? 'villagers' : 'military');
+  payCost(state, modifiedCostOf(entry, 1, instance.baseId, state), entry.baseId === VILLAGER_ID ? 'villagers' : 'military');
   state.population += entry.costs.popcap;
   const last = order.remaining === 0;
   instance.paid.push({
@@ -420,7 +420,7 @@ const produce: StepHandler<'produce'> = (step, index, state) => {
   if (!hasPopulationRoom(state, popcap)) {
     return { started: false, waitingOn: 'population', detail: populationWait(state, popcap) };
   }
-  const total = costOf(entry, targets.length, step.producer);
+  const total = modifiedCostOf(entry, targets.length, step.producer, state);
   if (!canAffordHeld(state, total)) {
     return { started: false, waitingOn: 'resources', detail: resourceWait(state, heldNeed(total, [state.houseHold])), reserve: total };
   }
@@ -470,7 +470,7 @@ interface Construction {
 }
 
 function startConstruction(state: EngineState, job: Construction): void {
-  payCost(state, costOf(job.entry, 1), 'buildings');
+  payCost(state, modifiedCostOf(job.entry, 1, undefined, state), 'buildings');
   sendWalking(state, job.from, job.builders);
   const done = state.time + villagerWalkSeconds(state, job.walkSeconds ?? state.inputs.walkSeconds) + constructionSeconds(job.entry.costs.time, job.builders, state.data);
   state.constructing.push({ baseId: job.entry.baseId, completesAt: done });
@@ -519,7 +519,7 @@ const build: StepHandler<'build'> = (step, index, state) => {
   if (available < builders) {
     return { started: false, waitingOn: 'villagers', detail: villagerWait(step.from, builders, available) };
   }
-  const cost = costOf(entry, 1);
+  const cost = modifiedCostOf(entry, 1, undefined, state);
   const need = isHouseBuild(step) ? cost : heldNeed(cost, [state.houseHold]);
   if (!canAfford(state.resources, need)) {
     return { started: false, waitingOn: 'resources', detail: resourceWait(state, need), reserve: cost };
@@ -642,7 +642,7 @@ function payOrder(engine: Engine, instance: BuildingInstance): void {
   }
   // A non-villager payment leaves the step reserve and the house hold of each resource the unit costs. Villager
   // payments ignore both: a player keeps the Town Center busy while saving for a step.
-  const cost = costOf(entry, 1, instance.baseId);
+  const cost = modifiedCostOf(entry, 1, instance.baseId, engine);
   const need = entry.baseId === VILLAGER_ID ? cost : heldNeed(cost, [engine.reserve, engine.houseHold]);
   if (!canAfford(engine.resources, need)) {
     engine.needs.push(need);
@@ -727,7 +727,7 @@ function runHousePass(engine: Engine): void {
   if (!engine.inputs.autoHouses || !house) {
     return;
   }
-  const cost = costOf(house, 1);
+  const cost = modifiedCostOf(house, 1, undefined, engine);
   const count = planAutoHouse(engine, engine.inputs, engine.data, houseDemand(engine));
   let started = 0;
   for (; started < count; started += 1) {

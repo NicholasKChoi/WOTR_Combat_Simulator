@@ -129,6 +129,15 @@ describe('planAutoHouse with the house cost not yet banked', () => {
         expect(planAutoHouse(at(9, 10), inputs, data, { ...wood, pending: [], populationPerSecond: 1 / (2 * lead) })).toBe(houses)
     })
 
+    it('plans its window over the house cost after cost effects', () => {
+        const cheap = editGameData((parts) => {
+            parts.civData.effects.push({ property: 'woodCost', select: { id: ['house'] }, effect: 'multiply', value: 0.5, type: 'passive', grantedBy: 'civ', source: 'test', unverified: true })
+        })
+        const demand = { ...gathering(houseWood / 2, 40), pending: [], populationPerSecond: 1 / (2 * lead) }
+        expect(planAutoHouse(at(9, 10), inputs, data, demand)).toBe(1)
+        expect(planAutoHouse({ ...stateOf(9, 10, cheap), time: now } as EngineState, inputs, cheap, demand)).toBe(0)
+    })
+
     it('plans nothing for a short resource with no income, however far the population outgrows supply', () => {
         expect(planAutoHouse(at(10, 10), inputs, data, { ...banked, pending: [], populationPerSecond: 100 })).toBeGreaterThan(0)
         expect(planAutoHouse(at(10, 10), inputs, data, { bank: { ...NONE, wood: houseWood - 1 }, income: { ...NONE, food: 10 }, pending: [], populationPerSecond: 100 })).toBe(0)

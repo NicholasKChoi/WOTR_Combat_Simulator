@@ -2,7 +2,7 @@ import { LAST_AGE, advanceAge } from './age-up';
 import type { GameData, SnapshotEntry } from './data';
 import { classifyTech, isAgeUpTech } from './effects';
 import type { EffectState } from './effects';
-import { canAffordHeld, costOf, heldNeed, instanceFree, markCompleted, payCost, recordUnits, ruleContext } from './engine-common';
+import { canAffordHeld, heldNeed, instanceFree, markCompleted, modifiedCostOf, payCost, recordUnits, ruleContext } from './engine-common';
 import { researchMarker } from './markers';
 import type { BuildOrder, BuildOrderNote } from './model';
 import type { BuildingInstance, EngineState, PaidItem, StepHandler } from './simulate';
@@ -88,7 +88,7 @@ export const researchHandler: StepHandler<'research'> = (step, index, state) => 
   if (instances.length === 0) {
     return { started: false, waitingOn: 'prerequisite', detail: buildingWait(state, candidates, null) };
   }
-  const cost = costOf(entry, 1);
+  const cost = modifiedCostOf(entry, 1, undefined, state);
   if (!canAffordHeld(state, cost)) {
     return { started: false, waitingOn: 'resources', detail: resourceWait(state, heldNeed(cost, [state.houseHold])), reserve: cost };
   }
