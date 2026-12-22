@@ -4,13 +4,13 @@ import { listBuilds } from './builds'
 import { loadGameData } from './data'
 import { isLandmark } from './landmarks'
 import { CIV_IDS, nodeKindOf } from './model'
-import type { BuildOrder } from './model'
+import type { BuildOrder, SimulationResult } from './model'
 import type { NodeRef } from './model'
 import { formatBuildOrderText, parseBuildOrderText } from './parse-text'
 import { PRODUCTION_FLOORS, productionChecks } from './production-floors'
 import { buildOrderCatalog, checkBuildOrder, resolveSimInputs } from './schema'
 import { simulateBuildOrder } from './simulate'
-import { ABBASID, countAt, dataForCiv, ENGLISH, inputsFor, sampleIndex } from './test-helpers'
+import { ABBASID, countAt, dataForCiv, ENGLISH, inputsFor, sampleIndex, series } from './test-helpers'
 
 const BUILDS_DIR = new URL('../../data/aoe4-build-order/builds/', import.meta.url)
 const OWNER_BUILD_SOURCE = 'https://aoe4guides.com/builds/reinDv5vkVX6KUny571E'
@@ -19,6 +19,21 @@ const data = loadGameData('english')
 const ENGLISH_NAMES = ['ENG 1TC', 'ENG Spear/Longbow into MAA/Crossbow', "ENG Knight/Longbow (King's Palace)", 'ENG 1TC Council Hall']
 const englishBuilds = (): BuildOrder[] => listBuilds().filter((b) => b.civ === 'english')
 const ABBASID_NAME = 'Abbasid Dark Age opening'
+const ECO_WING_NAME = 'Abbasid Eco Wing 2TC'
+
+function numbersIn(value: unknown): number[] {
+    if (typeof value === 'number') {
+        return [value]
+    }
+    return value !== null && typeof value === 'object' ? Object.values(value).flatMap(numbersIn) : []
+}
+
+function expectAllStartedNoneStuck(result: SimulationResult, order: BuildOrder): void {
+    expect(result.steps).toHaveLength(order.steps.length)
+    expect(result.steps.filter((s) => s.status === 'waiting')).toEqual([])
+    expect(result.steps.filter((s) => !order.steps[s.step].reaction && s.startedAt === null)).toEqual([])
+    expect(result.warnings.filter((w) => w.code === 'step-stuck')).toEqual([])
+}
 
 describe('listBuilds', () => {
     it('lists every JSON file in the builds folder', () => {
@@ -185,18 +200,9 @@ describe('Abbasid Dark Age build', () => {
         return simulateBuildOrder(fixture(), ABBASID, inputsFor(ABBASID, { durationSeconds: 150 }))
     }
 
-    function numbersIn(value: unknown): number[] {
-        if (typeof value === 'number') {
-            return [value]
-        }
-        return value !== null && typeof value === 'object' ? Object.values(value).flatMap(numbersIn) : []
-    }
-
-    it('is the last shipped build and the only Abbasid one, behind the English builds in order', () => {
-        const builds = listBuilds()
-        expect(builds.at(-1)?.name).toBe(ABBASID_NAME)
-        expect(builds.filter((b) => b.civ === 'abbasid')).toHaveLength(1)
-        expect(builds.slice(0, -1).map((b) => b.name)).toEqual(ENGLISH_NAMES)
+    it('is the first Abbasid build, listed before the Eco Wing 2TC and behind the English builds in order', () => {
+        const names = listBuilds().map((b) => b.name)
+        expect(names).toEqual([...ENGLISH_NAMES, ABBASID_NAME, ECO_WING_NAME])
     })
 
     it('holds villager production, the House of Wisdom at time 0, a house, a mill on berries and a wood or gold step', () => {
@@ -232,10 +238,7 @@ describe('Abbasid Dark Age build', () => {
 
     it('starts every non-reaction step and leaves no step waiting or stuck by 150 s', () => {
         const result = simulateTo150()
-        expect(result.steps).toHaveLength(fixture().steps.length)
-        expect(result.steps.filter((s) => s.status === 'waiting')).toEqual([])
-        expect(result.steps.filter((s) => !fixture().steps[s.step].reaction && s.startedAt === null)).toEqual([])
-        expect(result.warnings.filter((w) => w.code === 'step-stuck')).toEqual([])
+        expectAllStartedNoneStuck(result, fixture())
     })
 
     it('completes the House of Wisdom within 150 s without advancing the age', () => {
@@ -270,5 +273,83 @@ describe('Abbasid Dark Age build', () => {
         it('is not in the Abbasid catalog landmarks', () => {
             expect(buildOrderCatalog(ABBASID).landmarks).not.toContain('house-of-wisdom')
         })
+    })
+})
+
+describe('Abbasid Eco Wing 2TC build', () => {
+    const FEUDAL_REFERENCE_SECONDS = 236
+    const VILLAGERS_AT_FEUDAL = 17
+    const build = listBuilds().find((b) => b.name === ECO_WING_NAME)
+
+    function fixture(): BuildOrder {
+        if (build === undefined) {
+            throw new Error('build missing')
+        }
+        return build
+    }
+
+    function simulateTo(durationSeconds: number) {
+        return simulateBuildOrder(fixture(), ABBASID, inputsFor(ABBASID, { durationSeconds }))
+    }
+
+    function villagersAt(result: SimulationResult, t: number): number {
+        const started = Object.values(fixture().start?.villagers ?? {}).reduce((sum, n) => sum + n, 0)
+        return started + series(result, 'villager')[result.times.filter((time) => time <= t).length - 1]
+    }
+
+    const wingIndex = () => fixture().steps.findIndex((s) => s.action === 'research' && s.tech === 'economic-wing')
+
+    it('has the guide URL as its source, a start rally and only non-negative integers', () => {
+        const order = fixture()
+        expect(order.civ).toBe('abbasid')
+        expect(order.source).toBe('https://aoe4guides.com/builds/IChzRjEYxp0swT1dkdFM')
+        expect(order.start?.rally).toBeTruthy()
+        const numbers = numbersIn(order)
+        for (const n of numbers) expect(Number.isInteger(n) && n >= 0, String(n)).toBe(true)
+    })
+
+    it('is valid on Abbasid data, rejected by the English catalog with an unknown-id issue, and starts with the civ line', () => {
+        expect(checkBuildOrder(fixture(), buildOrderCatalog(ABBASID)).ok).toBe(true)
+        const english = checkBuildOrder(fixture(), buildOrderCatalog(ENGLISH))
+        expect(english.ok === false ? english.issues.map((i) => i.code) : []).toContain('unknown-id')
+        expect(formatBuildOrderText(fixture()).split('\n')[0]).toBe('civ: abbasid')
+    })
+
+    it('reaches Feudal within 15 s of the guide time with the guide villager count within 1', () => {
+        const result = simulateTo(420)
+        const feudal = result.ages.find((a) => a.age === 2)
+        expect(feudal, 'Feudal age entry').toBeDefined()
+        const reachedAt = feudal?.reachedAt ?? Infinity
+        expect(Math.abs(reachedAt - FEUDAL_REFERENCE_SECONDS)).toBeLessThanOrEqual(15)
+        expect(Math.abs(villagersAt(result, reachedAt) - VILLAGERS_AT_FEUDAL)).toBeLessThanOrEqual(1)
+    })
+
+    it('starts every non-reaction step, leaves no step waiting, and completes the second town center by 420 s', () => {
+        const result = simulateTo(420)
+        expectAllStartedNoneStuck(result, fixture())
+        const index = fixture().steps.findIndex((s) => s.action === 'build' && s.building === 'town-center')
+        expect(index).toBeGreaterThanOrEqual(0)
+        expect(result.steps[index].completedAt).toBeLessThan(420)
+    })
+
+    it('has the Economic Wing research step produce the Feudal age entry and the age-up marker', () => {
+        const result = simulateTo(420)
+        const index = wingIndex()
+        expect(index).toBeGreaterThanOrEqual(0)
+        const reachedAt = result.ages.find((a) => a.age === 2)?.reachedAt
+        expect(reachedAt).toBeDefined()
+        expect(result.steps[index].completedAt).toBe(reachedAt)
+        expect(result.markers.filter((m) => m.kind === 'age-up').map((m) => m.at)).toEqual([reachedAt])
+    })
+
+    it('builds a mill from berry, returning to berry, right after the house step', () => {
+        const steps = fixture().steps
+        const house = steps.findIndex((s) => s.action === 'build' && s.building === 'house')
+        expect(steps[house + 1]).toMatchObject({ action: 'build', building: 'mill', from: 'berry', then: 'berry' })
+    })
+
+    it('has no production-floors row', () => {
+        expect(Object.keys(PRODUCTION_FLOORS)).not.toContain(ECO_WING_NAME)
+        expect(Object.keys(PRODUCTION_FLOORS).sort()).toEqual([...ENGLISH_NAMES].sort())
     })
 })

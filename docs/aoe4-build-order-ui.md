@@ -263,13 +263,17 @@ villager and unit counts and a food rate at least the build's row in
 `lib/aoe4-build-order/production-floors.ts`, and each floating resource at most that file's cap. Each build
 named with `1TC` has a `whenever gold runs out move all gold to gold#2` reaction as its first reaction.
 
-The Abbasid prebuilt build is a Dark Age opening, so it does not run the long-horizon bars above and has no
-production-floors row. Its own bar, at default inputs on Abbasid data at a Dark Age horizon: every non-reaction
+The two Abbasid prebuilt builds have no production-floors row and run their own bars, not the long-horizon
+bars above, at default inputs on Abbasid data. The Dark Age opening, at a Dark Age horizon: every non-reaction
 step has started, no step is `waiting`, there is no `step-stuck` warning, and the age is unchanged, though it
-builds the House of Wisdom (which completes at its own time without an age-up).
+builds the House of Wisdom (which completes at its own time without an age-up). The Eco Wing 2TC ages up and
+ends at its second town center: at a horizon past it every non-reaction step has started, no step is `waiting`,
+there is no `step-stuck` warning, and its `economic-wing` research step is the one whose completion produces the
+Feudal age entry and its age-up marker. It also meets a reference check against its guide: Feudal is reached
+within 15 s of the guide's Feudal time, with the villager count at that time within 1 of the guide's.
 
-The five prebuilt builds are `ENG 1TC`, `ENG Knight/Longbow (King's Palace)`, `ENG Spear/Longbow into
-MAA/Crossbow`, `ENG 1TC Council Hall` and the Abbasid `Abbasid Dark Age opening`.
+The six prebuilt builds are `ENG 1TC`, `ENG Knight/Longbow (King's Palace)`, `ENG Spear/Longbow into
+MAA/Crossbow`, `ENG 1TC Council Hall` and the Abbasid `Abbasid Dark Age opening` and `Abbasid Eco Wing 2TC`.
 
 ## Searching from the page
 

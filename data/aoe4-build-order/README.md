@@ -83,9 +83,12 @@ that every villager sent to `farm` finds a built farm, and at 1200 s, 1800 s and
 counts, a food rate, and a ceiling on each floating resource), set in
 `lib/aoe4-build-order/production-floors.ts` and checked in `lib/aoe4-build-order/builds.test.ts`, so a build
 that starves its production or leaves its economy unspent fails. A guide step that would break a bar is left
-out and listed under its build with its reason. The Abbasid build is a Dark Age opening and meets its own bar
-instead, by rule: at a Dark Age horizon on Abbasid data every non-reaction step starts, no step is waiting or
-stuck, and the age does not change. Entries describe what each build file does and why; measured
+out and listed under its build with its reason. The Abbasid builds meet their own bars instead, by rule, on
+Abbasid data at default inputs. The Dark Age opening, at a Dark Age horizon: every non-reaction step starts, no
+step is waiting or stuck, and the age does not change. The Eco Wing 2TC, at a horizon past its second Town
+Center: every non-reaction step starts, no step is waiting or stuck, and its Economic Wing research is the step
+that reaches Feudal, within 15 s of the guide's Feudal time and within 1 villager of the guide's villager count
+at that time (the reference check in `lib/aoe4-build-order/builds.test.ts`). Entries describe what each build file does and why; measured
 results (run-out times, when a step fires, warnings' times) are not listed because they change whenever the
 engine or the build is tuned, and the page shows them for any run.
 
@@ -216,6 +219,33 @@ engine or the build is tuned, and the page shows them for any run.
   trigger and its builder count are chosen so that every non-reaction step starts and none is stuck on Abbasid
   data in the Dark Age; the 10-villager wood rally and the single house are an arbitrary reasonable opening,
   not taken from a guide.
+
+- `abbasid-eco-wing-2tc` "Abbasid Eco Wing 2TC", https://aoe4guides.com/builds/IChzRjEYxp0swT1dkdFM (Abbasid,
+  Season 11, written before patch 17.x). Follows the guide to the second Town Center. Villager production is
+  continuous from the Capital Town Center. The start puts five villagers on berries and one on sheep. The
+  steps, in order: the House of Wisdom at 0:00 (one builder from sheep, who returns to sheep), a house from
+  berries, a mill from berries, a rally to gold at 0:20 and a mining camp with two builders from gold, a rally to
+  sheep at 1:00, the `economic-wing` research at 2:10, five sheep villagers moved to wood at 2:12 and a rally to
+  stone, a mining camp and a house from stone, `fertile-crescent` and `fresh-foodstuffs`, a rally to wood at 18
+  villagers, and the second Town Center at 4:35 with six builders from stone, who return to wood. The guide's
+  times, villager counts and builder counts are the build's trigger and builder values; no value is tuned toward
+  the reference. Reaching Feudal is not a step: the Economic Wing research advances the age on completion, and
+  the Fertile Crescent research waits for that wing. The build is checked against the guide's Feudal time and
+  villager count within a tolerance of 15 s and 1 villager; this entry lists no measured result. Not expressed
+  or omitted:
+  - the guide's per-minute villager counts and food/wood/gold/stone splits: they are results of the steps, not
+    steps, so the build states only the rallies and moves that produce them;
+  - "until 6 are there" for the stone rally: the build rallies to stone from the Economic Wing click until the
+    rally to wood at 18 villagers, which is the guide's next rally;
+  - the guide's 5 villagers on wood at 2:12 are the `move 5 sheep to wood` at 2:12, and the guide's wood count at
+    4:35 is not a step.
+
+  Transcription choices: every step the guide dates uses a `time` trigger (0, 20, 60, 130, 132 and 275 s); the
+  rally to wood uses the guide's 18 villagers; the Fertile Crescent and Fresh Foodstuffs steps carry no trigger,
+  so they start when Feudal arrives. The mill after the house is an approved addition that is not in the guide's
+  step list: the Abbasid data researches Fresh Foodstuffs at a mill, so without one that step and the second
+  Town Center never start. Its position right after the house is the owner's choice, not the guide's. Omitted techs: every economy tech after Fresh Foodstuffs, and the Agriculture and Improved
+  Processing the Economic Wing makes available.
 
 ## Search templates
 
