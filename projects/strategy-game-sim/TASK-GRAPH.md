@@ -8,3 +8,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 
 | id | title | milestone | criteria | component | risk | dependsOn | relatesTo | branch | branchTip | status | reworkCount | pr | ticket |
 |----|-------|-----------|----------|-----------|------|-----------|-----------|--------|-----------|--------|-------------|----|--------|
+| SGS-267 | Cost effects and tech effect overrides | M19 | M19.2,M19.5 | | high | | | | | draft | | | tickets/SGS-267-cost-effects.md |
+| SGS-266 | Wing age-up | M19 | M19.1,M19.5 | | high | | | | | draft | | | tickets/SGS-266-wing-age-up.md |
