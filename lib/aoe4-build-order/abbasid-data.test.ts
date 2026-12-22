@@ -66,7 +66,7 @@ describe('abbasid rules file', () => {
             for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`)
         }
         walk(abbasidRules, 'abbasid')
-        expect(found).toHaveLength(9)
+        expect(found).toHaveLength(25)
     })
 
     it('starts at age 1 with a capital town center that supplies, and a single scout', () => {
@@ -150,6 +150,68 @@ describe('entryAgeOverrides', () => {
     it('is accepted by the rules schema when absent', () => {
         expect('entryAgeOverrides' in englishRules).toBe(false)
         expect(civRulesFileSchema.safeParse(englishRules).success).toBe(true)
+    })
+})
+
+describe('techRequires and researchGrants', () => {
+    const valuesOf = <T,>(rows: Record<string, { value: T }> | undefined) => Object.fromEntries(Object.entries(rows ?? {}).map(([key, hand]) => [key, hand.value]))
+    const hand = <T,>(value: T) => ({ value, source: 'test', unverified: true })
+
+    it('gates each wing technology behind its House of Wisdom wing', () => {
+        expect(valuesOf(ABBASID.civData.techRequires)).toEqual({
+            'fertile-crescent': 'economic-wing',
+            agriculture: 'economic-wing',
+            'improved-processing': 'economic-wing',
+            'boot-camp': 'military-wing',
+            'composite-bows': 'military-wing',
+            'camel-support': 'military-wing',
+            'preservation-of-knowledge': 'culture-wing',
+            algebra: 'culture-wing',
+            'public-libraries': 'culture-wing',
+            'city-planning': 'administration-wing',
+            'siege-directive': 'administration-wing',
+            'grand-bazaar': 'administration-wing',
+        })
+    })
+
+    it('grants units for each Military Wing tier only, the tier 4 grant unverified', () => {
+        expect(valuesOf(ABBASID.civData.researchGrants)).toEqual({
+            'military-wing-1': { spearman: 2, archer: 2 },
+            'military-wing-2': { 'camel-rider': 2 },
+            'military-wing-3': { handcannoneer: 3 },
+            'military-wing-4': { handcannoneer: 3 },
+        })
+        expect(Object.entries(ABBASID.civData.researchGrants!).map(([id, row]) => [id, row.unverified])).toEqual([
+            ['military-wing-1', false],
+            ['military-wing-2', false],
+            ['military-wing-3', false],
+            ['military-wing-4', true],
+        ])
+    })
+
+    it('is absent from the English rules file and its GameData', () => {
+        expect(['techRequires' in englishRules, 'researchGrants' in englishRules]).toEqual([false, false])
+        expect([ENGLISH.civData.techRequires, ENGLISH.civData.researchGrants]).toEqual([undefined, undefined])
+    })
+
+    it.each<[string, (civData: CivData) => void, string]>([
+        ['a techRequires key that is no tech', (c) => void (c.techRequires = { 'no-such-tech': hand('military-wing') }), 'techRequires: unknown tech "no-such-tech"'],
+        ['a techRequires value that is no tech', (c) => void (c.techRequires = { 'boot-camp': hand('house-of-wisdom') }), 'techRequires: unknown tech "house-of-wisdom"'],
+        ['a researchGrants key that is no entry id', (c) => void (c.researchGrants = { 'military-wing': hand({ spearman: 1 }) }), 'researchGrants: unknown entry "military-wing"'],
+        ['a granted baseId that is a building', (c) => void (c.researchGrants = { 'military-wing-1': hand({ barracks: 1 }) }), 'researchGrants: unknown unit "barracks"'],
+    ])('throws on load for %s', (_, edit, message) => {
+        const { snapshot, base, civData } = abbasidInputs()
+        edit(civData)
+        expect(() => buildGameData('abbasid', snapshot, base, civData)).toThrow(message)
+    })
+
+    it.each([
+        ['a grant count of 0', { researchGrants: { 'military-wing-1': hand({ spearman: 0 }) } }],
+        ['a non-integer grant count', { researchGrants: { 'military-wing-1': hand({ spearman: 1.5 }) } }],
+        ['a grant row missing source', { researchGrants: { 'military-wing-1': { value: { spearman: 1 }, unverified: true } } }],
+        ['a requirement row missing unverified', { techRequires: { 'boot-camp': { value: 'military-wing', source: 'test' } } }],
+    ])('is rejected by the rules schema with %s', (_, fields) => {
+        expect(civRulesFileSchema.safeParse({ ...abbasidRules, ...fields }).success).toBe(false)
     })
 })
 

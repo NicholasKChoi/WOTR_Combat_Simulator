@@ -6,17 +6,32 @@ import { canAffordHeld, costOf, heldNeed, instanceFree, markCompleted, payCost, 
 import { researchMarker } from './markers';
 import type { BuildOrder, BuildOrderNote } from './model';
 import type { BuildingInstance, EngineState, PaidItem, StepHandler } from './simulate';
-import { ageWait, buildingWait, busyWait, resourceWait } from './wait-detail';
+import { ageWait, buildingWait, busyWait, resourceWait, techWait } from './wait-detail';
 
 // Every instance of the candidate buildings, in candidate order, then instance number.
 function candidateInstances(state: EngineState, candidates: readonly string[]): BuildingInstance[] {
   return candidates.flatMap((baseId) => state.instances.get(baseId) ?? []);
 }
 
+// Grants ignore supply: each unit adds its popcap to population even past it.
+function grantUnits(state: EngineState, entry: SnapshotEntry, at: BuildingInstance): void {
+  const grants = state.data.civData.researchGrants;
+  if (grants === undefined || !Object.hasOwn(grants, entry.id)) {
+    return;
+  }
+  for (const [baseId, count] of Object.entries(grants[entry.id].value)) {
+    const unit = resolveUnitEntry(baseId, state)!;
+    for (let i = 0; i < count; i += 1) {
+      state.population += unit.costs.popcap;
+      state.spawn(unit, at);
+    }
+  }
+}
+
 function researchItem(entry: SnapshotEntry, index: number): PaidItem {
   return {
     entry,
-    complete(state) {
+    complete(state, at) {
       state.researchedIds.add(entry.id);
       convertUnits(state, entry);
       state.researched.add(entry.baseId);
@@ -24,9 +39,17 @@ function researchItem(entry: SnapshotEntry, index: number): PaidItem {
       if (isAgeUpTech(entry) && entry.age === state.age && state.age < LAST_AGE) {
         advanceAge(state, ruleContext(state));
       }
+      grantUnits(state, entry, at);
       markCompleted(state, index);
     },
   };
+}
+
+// The tech a tech requires while it is not yet researched; undefined when the tech has no requirement or it is met.
+function unmetRequirement(state: EngineState, tech: string): string | undefined {
+  const requires = state.data.civData.techRequires;
+  const required = requires !== undefined && Object.hasOwn(requires, tech) ? requires[tech].value : undefined;
+  return required === undefined || state.researched.has(required) ? undefined : required;
 }
 
 // The highest tier available at the current age; undefined while every tier is above it.
@@ -46,12 +69,19 @@ function lowestResearchAge(baseId: string, state: EffectState): number | undefin
   return ages.length === 0 ? undefined : Math.min(...ages);
 }
 
-/** The step handler for `research`: pays for the tech on the first free candidate instance, or reports what the step waits on (Model rules). */
+/**
+ * The step handler for `research`: pays for the tech on the first free candidate instance, or reports what the step
+ * waits on, checking the age, then the tech it requires, then the building (Model rules).
+ */
 export const researchHandler: StepHandler<'research'> = (step, index, state) => {
   const entry = researchEntry(step.tech, state);
   if (!entry) {
     const age = lowestResearchAge(step.tech, state);
     return { started: false, waitingOn: 'prerequisite', detail: age === undefined ? null : ageWait(state, age) };
+  }
+  const required = unmetRequirement(state, step.tech);
+  if (required !== undefined) {
+    return { started: false, waitingOn: 'prerequisite', detail: techWait(state, required) };
   }
   const candidates = step.at === undefined ? entry.producedBy : [step.at];
   const instances = candidateInstances(state, candidates);

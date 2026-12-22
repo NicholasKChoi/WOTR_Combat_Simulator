@@ -127,6 +127,9 @@ export interface EngineState extends EffectState {
   readonly constructing: { baseId: string; completesAt: number }[];
   // Events run in (time, insertion) order.
   schedule(time: number, apply: (state: EngineState) => void): void;
+  // Spawns one unit at an instance; the caller has already added its popcap to population. A member, not an
+  // import, because research.ts is loaded by this module and cannot import it back.
+  spawn(entry: SnapshotEntry, at: BuildingInstance): void;
 }
 
 /** What a step handler reports: it started, or what it waits on, what for, and the resources it reserves (Model rules). */
@@ -954,6 +957,9 @@ function createEngine({ order, copies }: ExpandedOrder, data: GameData, inputs: 
         i -= 1;
       }
       engine.events.splice(i, 0, { time, apply });
+    },
+    spawn(entry, at) {
+      spawnUnit(engine, entry, at);
     },
     events: [],
     spawned: new Map(),

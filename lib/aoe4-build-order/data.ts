@@ -82,7 +82,7 @@ export interface BaseRules {
   walkSeconds: HandValue<number>;
 }
 
-/** The hand-entered rules of one civ: starting state, supply, overlay effects, upgrade targets and entry age fixes (Data sources). */
+/** The hand-entered rules of one civ: starting state, supply, overlay effects, upgrade targets, entry age fixes, tech requirements and research grants (Data sources). */
 export interface CivData {
   startingState: {
     age: HandValue<number>;
@@ -96,6 +96,10 @@ export interface CivData {
   upgradeTargets: Record<string, HandValue<string>>;
   // baseId to the age every entry of that baseId reports instead of the snapshot's, where upstream's age is wrong.
   entryAgeOverrides?: Record<string, HandValue<number>>;
+  // Tech baseId to the baseId of the tech that must be researched before it.
+  techRequires?: Record<string, HandValue<string>>;
+  // Entry id of a tech to the units, by unit baseId and count, its completion spawns.
+  researchGrants?: Record<string, HandValue<Record<string, number>>>;
 }
 
 /** The indexed data of one civ that the engine reads; look ids up only through the Maps, since a user id such as __proto__ must find nothing (Data sources). */
@@ -144,6 +148,29 @@ function checkStartingUnits(civData: CivData, byBaseId: ReadonlyMap<string, read
   }
 }
 
+function checkTechRequires(civData: CivData, byBaseId: ReadonlyMap<string, readonly SnapshotEntry[]>): void {
+  for (const [tech, required] of Object.entries(civData.techRequires ?? {})) {
+    for (const baseId of [tech, required.value]) {
+      if (byBaseId.get(baseId)?.[0].type !== 'technology') {
+        throw new Error(`techRequires: unknown tech "${baseId}"`);
+      }
+    }
+  }
+}
+
+function checkResearchGrants(civData: CivData, byId: ReadonlyMap<string, SnapshotEntry>, byBaseId: ReadonlyMap<string, readonly SnapshotEntry[]>): void {
+  for (const [id, grant] of Object.entries(civData.researchGrants ?? {})) {
+    if (!byId.has(id)) {
+      throw new Error(`researchGrants: unknown entry "${id}"`);
+    }
+    for (const baseId of Object.keys(grant.value)) {
+      if (byBaseId.get(baseId)?.[0].type !== 'unit') {
+        throw new Error(`researchGrants: unknown unit "${baseId}"`);
+      }
+    }
+  }
+}
+
 function withEntryAges(entries: SnapshotEntry[], overrides: CivData['entryAgeOverrides']): SnapshotEntry[] {
   const ages = new Map(Object.entries(overrides ?? {}).map(([baseId, hand]) => [baseId, hand.value]));
   for (const baseId of ages.keys()) {
@@ -155,7 +182,8 @@ function withEntryAges(entries: SnapshotEntry[], overrides: CivData['entryAgeOve
 }
 
 /**
- * Indexes a snapshot with its rules into GameData, rejecting duplicate ids, unknown starting units and age fixes for unknown entries (Data sources).
+ * Indexes a snapshot with its rules into GameData, rejecting duplicate ids, unknown starting units, age fixes for
+ * unknown entries, `techRequires` rows naming an unknown tech and `researchGrants` rows naming an unknown entry or unit (Data sources).
  * The engine shares one GameData across requests, so everything reachable from it is frozen: a stray write would
  * otherwise leak into later runs and break same-input, same-timings. The snapshot, base and civData passed in are
  * frozen in place; pass copies to keep them writable. An entry whose baseId has an age fix is indexed as a copy,
@@ -181,6 +209,8 @@ export function buildGameData(civ: CivId, snapshot: Snapshot, base: BaseRules, c
     tiers.sort((a, b) => a.age - b.age);
   }
   checkStartingUnits(civData, byBaseId);
+  checkTechRequires(civData, byBaseId);
+  checkResearchGrants(civData, byId, byBaseId);
 
   deepFreeze(snapshot.source);
   entries.forEach(deepFreeze);

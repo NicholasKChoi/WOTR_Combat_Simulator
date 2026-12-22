@@ -66,6 +66,11 @@ export function busyWait(state: EngineState, baseIds: readonly string[], instanc
   return { kind: 'building-busy', buildings: baseIds.map((baseId) => named(state, baseId)), instance, every };
 }
 
+/** A wait for a tech that must be researched before the step's tech (Outputs). */
+export function techWait(state: EngineState, baseId: string): StepWaitDetail {
+  return { kind: 'research', tech: named(state, baseId) };
+}
+
 /** A wait on the resources the bank lacks for a need, each rounded up to a whole number (Outputs). */
 export function resourceWait(state: EngineState, need: Readonly<Resources>): StepWaitDetail {
   const short: Partial<Record<ResourceKind, number>> = {};
@@ -94,6 +99,7 @@ export function waitReasonOf(detail: StepWaitDetail): BreakdownReason {
     case 'age':
     case 'building':
     case 'building-busy':
+    case 'research':
       return 'prerequisite';
     default:
       return detail.kind;
@@ -109,6 +115,8 @@ export function waitTargetKey(detail: StepWaitDetail): string {
       return `building:${detail.buildings.map((b) => b.baseId).join(',')}#${detail.instance ?? ''}`;
     case 'building-busy':
       return `busy:${detail.buildings.map((b) => b.baseId).join(',')}#${detail.instance ?? ''}`;
+    case 'research':
+      return `research:${detail.tech.baseId}`;
     default:
       return detail.kind;
   }
@@ -147,6 +155,8 @@ export function waitDetailText(detail: StepWaitDetail): string {
       return detail.instance === null ? detail.buildings.map((b) => withArticle(b.name)).join(' or ') : `${detail.buildings[0].name} ${detail.instance}`;
     case 'building-busy':
       return busyText(detail.buildings, detail.instance, detail.every);
+    case 'research':
+      return detail.tech.name;
     case 'resources':
       return joinAnd(RESOURCE_KINDS.filter((kind) => detail.short[kind] !== undefined).map((kind) => `${detail.short[kind]} ${kind}`));
     case 'villagers': {

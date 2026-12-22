@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { StepWaitDetail } from './model'
 import type { BuildingInstance, EngineState } from './simulate'
 import { ABBASID, ENGLISH } from './test-helpers'
-import { ageWait, buildingWait, busyWait, populationWait, resourceWait, villagerWait, waitDetailText, waitReasonOf, waitTargetKey } from './wait-detail'
+import { ageWait, buildingWait, busyWait, populationWait, resourceWait, techWait, villagerWait, waitDetailText, waitReasonOf, waitTargetKey } from './wait-detail'
 
 const b = (baseId: string, name: string) => ({ baseId, name })
 const barracks = b('barracks', 'Barracks')
@@ -41,6 +41,7 @@ describe('waitDetailText', () => {
         ['a free building named The ...', { kind: 'building-busy', buildings: [whiteTower], instance: null, every: false }, 'a free White Tower'],
         ['one busy instance', { kind: 'building-busy', buildings: [barracks], instance: 3, every: false }, 'Barracks 3 to be free'],
         ['every busy instance', { kind: 'building-busy', buildings: [barracks], instance: null, every: true }, 'every Barracks to be free'],
+        ['a required tech, by its name alone', { kind: 'research', tech: b('military-wing', 'Military Wing') }, 'Military Wing'],
         ['one resource', { kind: 'resources', short: { gold: 50 } }, '50 gold'],
         ['two resources, in resource order', { kind: 'resources', short: { gold: 50, wood: 20 } }, '20 wood and 50 gold'],
         ['three resources', { kind: 'resources', short: { gold: 10, food: 30, wood: 20 } }, '30 food, 20 wood and 10 gold'],
@@ -61,6 +62,7 @@ describe('waitReasonOf and waitTargetKey', () => {
         [{ kind: 'building', buildings: [barracks], instance: 2 }, 'prerequisite', 'building:barracks#2'],
         [{ kind: 'building-busy', buildings: [barracks], instance: null, every: true }, 'prerequisite', 'busy:barracks#'],
         [{ kind: 'building-busy', buildings: [barracks], instance: 3, every: false }, 'prerequisite', 'busy:barracks#3'],
+        [{ kind: 'research', tech: b('military-wing', 'Military Wing') }, 'prerequisite', 'research:military-wing'],
         [{ kind: 'villagers', node: 'wood', needed: 2, available: 0 }, 'villagers', 'villagers'],
         [{ kind: 'population', needed: 1, used: 10, supply: 10 }, 'population', 'population'],
         [{ kind: 'resources', short: { gold: 5 } }, 'resources', 'resources'],
@@ -75,6 +77,13 @@ describe('waitReasonOf and waitTargetKey', () => {
         expect(waitTargetKey({ kind: 'resources', short: { food: 1 } })).toBe(waitTargetKey({ kind: 'resources', short: { gold: 9 } }))
         expect(waitTargetKey({ kind: 'age', age: 3, landmark: null })).not.toBe(waitTargetKey({ kind: 'age', age: 4, landmark: null }))
     })
+
+    it('keys research waits by the required tech only, apart from a building wait on the same baseId', () => {
+        const wing = waitTargetKey({ kind: 'research', tech: b('military-wing', 'Military Wing') })
+        expect(waitTargetKey({ kind: 'research', tech: b('military-wing', 'another name') })).toBe(wing)
+        expect(waitTargetKey({ kind: 'research', tech: b('culture-wing', 'Military Wing') })).not.toBe(wing)
+        expect(waitTargetKey({ kind: 'building', buildings: [b('x', 'X')], instance: null })).not.toBe(waitTargetKey({ kind: 'research', tech: b('x', 'X') }))
+    })
 })
 
 describe('detail builders', () => {
@@ -86,6 +95,12 @@ describe('detail builders', () => {
             instance: null,
         })
         expect(busyWait(state, ['barracks'], 2, false)).toEqual({ kind: 'building-busy', buildings: [barracks], instance: 2, every: false })
+    })
+
+    it('techWait names the required tech from the snapshot, falling back to the baseId', () => {
+        const state = stateOf({ data: ABBASID })
+        expect(techWait(state, 'military-wing')).toEqual({ kind: 'research', tech: b('military-wing', 'Military Wing') })
+        expect(techWait(state, 'no-such-tech')).toEqual({ kind: 'research', tech: b('no-such-tech', 'no-such-tech') })
     })
 
     it.each([
