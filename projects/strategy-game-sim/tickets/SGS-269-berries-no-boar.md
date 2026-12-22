@@ -77,3 +77,23 @@ none
 - Underspecified: the English-unchanged criterion was met only by a comparison in the implementer's report, which no test observes and which gave no rule for what to compare.
 - Changed: that criterion now requires the existing English unit and acceptance tests to pass with unchanged assertions, plus English `catalog.forbiddenNodes` `[]`; the report clause is gone. Scope is unchanged.
 - No branch exists yet, so no branch work is affected.
+
+## Rework 1 - 2026-12-21 (review)
+Source: reports/SGS-269-review-6.md; passed tips: none; bounced tip: 07b81524eec407fdce9b2d2b29aca9e4d231b34e
+
+### Required fixes
+- [ ] lib/aoe4-build-order/forbidden-nodes.test.ts:21 - Export `cycleRate` from `lib/aoe4-build-order/test-helpers.ts`, delete the local copies in `forbidden-nodes.test.ts:21-23` and `gather.test.ts:14-16`, and import it in both files (structure only; no assertion changes).
+- [ ] docs/aoe4-build-order.md:140 - (text) Replace the sentence "The berry node lists `berryCarryCapacity` among its `capacityProperties`, so the bonus changes no other node's capacity, and English, with no such row, gathers berries at the base rate." with exactly:
+  "The berry node lists `berryCarryCapacity` among its `capacityProperties`, so the bonus changes no other node's capacity, and English, with no such row, has no civ berry bonus."
+
+## Rework 2 - 2026-12-22 (rebase)
+Source: reports/rebase-behind-sgs-269-berries-no-boar-1.md; passed tips: none; bounced tip: e9473f47a3d5ff84bcfce75ad9fa846b404e7ff4
+
+### Required fixes
+- [x] Merge `origin/main` into `sgs-269-berries-no-boar` as a merge commit, resolve the conflicts, fix what the base change broke, and run the tests. The PR is open: never rebase or force-push the branch.
+
+## Rework 3 - 2026-12-22 (rebase)
+Source: PR #275 is not mergeable after #274 (SGS-268) merged: `gh pr merge` refused (the merge commit cannot be cleanly created); passed tips: review=83332b251f57d3c5cb913003df6beb26dc579db8, acceptance-test=83332b251f57d3c5cb913003df6beb26dc579db8; bounced tip: 83332b251f57d3c5cb913003df6beb26dc579db8
+
+### Required fixes
+- [x] Merge `origin/main` into `sgs-269-berries-no-boar` as a merge commit, resolve the conflicts (SGS-268 added `techRequires`, `researchGrants`, the `research` wait detail, and its hand-value rows and docs), fix what the base change broke, and run the tests. The PR is open: never rebase or force-push the branch.

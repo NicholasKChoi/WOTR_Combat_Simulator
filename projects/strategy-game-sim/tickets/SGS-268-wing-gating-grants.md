@@ -108,3 +108,22 @@ none
 - Underspecified: the Grants-per-entry criterion claimed the grant "follows the age advance", an order no test can observe; the English criterion asked for a base-versus-head result comparison recorded in the report, which no test runs.
 - Changed: the Grants-per-entry criterion now states the observable case (a Feudal `military-wing-2` completion moves the age to Castle and adds its camel riders at the same instant); the English criterion now rests on the unchanged English tests plus the loading test that English `GameData` has neither field; Scope says the completion order is a docs statement only and that the unit-upgrade conversion test builds its own `GameData` with an `upgradeTargets` row.
 - Branch work: no branch exists yet.
+
+## Rework 1 - 2026-12-21 (review)
+Source: reports/SGS-268-review-6.md; passed tips: none; bounced tip: 5b63a20abfb751b542d5cfe838517490ced04cb7
+
+### Required fixes
+- [x] lib/aoe4-build-order/wait-detail.test.ts:44 - Add mutation-record item rows, each with its own failing break and failing `file:line`, for `wait-detail.test.ts:44` (for example `waitDetailText` returning `` `the ${detail.tech.name}` ``) and `:65`, `research-gate.test.ts:89`, `:90`, `:119`, `:120`, `:121` and `abbasid-data.test.ts:198`, `:199`, `:200`, `:201`. Add claim rows for `research-gate.test.ts:91` ("as it runs with techRequires removed"), `research-gate.test.ts:122` ("at the one entry of the unit for that age", with B20 run against `research-gate.test.ts:125`), and `abbasid-data.test.ts:202` ("throws on load"). Refresh the `Built from:` line if any test text changes.
+- [x] lib/aoe4-build-order/research-gate.test.ts:134 - Replace the inline `result.unitsProduced.find((s) => s.unitId === 'camel-rider-3')?.counts[sampleIndex(result, 100)]` with `tierCountAt(result, 'camel-rider-3', 100)`, imported from `./test-helpers`, keeping `.toBe(2)`. Precondition: 0 camel riders at 95. Value goes from 0 to 2 at 100. It fails when `grantUnits(state, entry, at)` at `research.ts:42` is removed.
+
+## Rework 2 - 2026-12-22 (rebase)
+Source: PR #274 is not mergeable after #273 (SGS-267) merged: `gh pr merge` refused (the merge commit cannot be cleanly created); passed tips: review=a7824008a0b39829f75a73914a5144682b804e85, acceptance-test=c3c036881201315babdb3fb8d1be4495326ce3aa; bounced tip: c3c036881201315babdb3fb8d1be4495326ce3aa
+
+### Required fixes
+- [x] Merge `origin/main` into `sgs-268-wing-gating-grants` as a merge commit, resolve the conflicts (SGS-267 added `techEffectOverrides`, cost effects, and the hand-value count in `abbasid-data.test.ts`), fix what the base change broke, and run the tests. The PR is open: never rebase or force-push the branch.
+
+## Rework 3 - 2026-12-22 (review, text)
+Source: reports/SGS-268-review-11.md; passed tips: none; bounced tip: f5e406d52a880352ead35c96b3baf221cc2380fe
+
+### Required fixes
+- [x] data/aoe4-build-order/rules/abbasid.json:109 - (text) replace the line `  },  "techRequires": {` with two lines, verbatim: `  },` then `  "techRequires": {` (the `techEffectOverrides` object closes there and `techRequires` follows with its 12 rows unchanged)

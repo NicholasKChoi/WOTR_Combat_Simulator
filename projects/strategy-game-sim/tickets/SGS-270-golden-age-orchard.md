@@ -112,3 +112,20 @@ none
 - Underspecified: criterion 1 relied on a report comparing base and head instead of a test; the schema criterion left out the non-positive rate and boost rejections Scope requires; Scope pointed at a `techRequires` load-error style that is not in the base code.
 - Changed: criterion 1 is a test comparing `ABBASID_RULES` with `NO_CIV_RULES` on English builds; the schema criterion lists non-positive `gatherRate`, `constructionRate` and `boost`; Scope names the `entryAgeOverrides` load errors as the style; cheap spec-gate notes folded in (a `countClass` load check, a positive-finite check on the `constructionModifier` result, no orchard without a berry stock entry, Context wording on the count class).
 - No branch exists yet; nothing to keep.
+
+## Rework 1 - 2026-12-21 (review, text)
+Source: reports/SGS-270-review-6.md; passed tips: none; bounced tip: 664fa5d0e9ae5c95d0d633688f55252ae7a4ba1e
+
+### Required fixes
+- [ ] docs/aoe4-build-order.md:603 - (text) replace classification rule 4 with: "4. Empty or absent `effects` (`admiralty`), no `OverlayEffect` with `grantedBy` equal to its `baseId`, and not the civ's `goldenAge.boostedBy`: `effects-unmodeled`. It costs resources and queue time like any technology, and each research step of it gets one `tech-effect-unmodeled` note with empty `properties`, worded with the tech's `baseId` so an API client sees its effect is not simulated (`admiralty: its effect is not simulated; it still costs resources and queue time.`). With such an overlay row, or as the civ's `goldenAge.boostedBy`, it is `supported`."
+- [ ] docs/aoe4-build-order.md:610 - (text) replace the paragraph "An age-up technology is classified ... gets a `tech-effect-unmodeled` note." with: "An age-up technology is classified by these same rules; its age-up class rejects nothing. The economic, military and culture wings carry a `hitpoints` effect, so they are `effects-ignored` and each research step of one gets a `tech-effect-ignored` note naming `hitpoints`; the administration wing has no effects but is the Abbasid `goldenAge.boostedBy`, so it is `supported` and gets no note."
+- [ ] lib/aoe4-build-order/README.md:79 - (text) split the line into two lines:
+  "  [CivRules seams](../../docs/aoe4-build-order.md#civrules-seams).
+  - `landmarks.ts`: the class-name rule that identifies a landmark."
+- [ ] docs/aoe4-build-order.md:124 - (text) replace the two sentences from "Every hand-entered value" through "are labeled unverified." with: "Every hand-entered value carries a `source` and an `unverified` label: its own as a `HandValue`; for an overlay effect row, as fields of the `OverlayEffect` itself; and for the Abbasid `goldenAge`, one pair on that object for all its fields. The overlay effect rows, the trip walk and drop-off defaults, the six starting node amounts, the English upgrade targets, the English starting age, resources and villagers, and the Abbasid `goldenAge` and `orchardFood` are labeled unverified."
+
+## Rework 2 - 2026-12-22 (acceptance-test)
+Source: reports/SGS-270-acceptance-test-9.md; passed tips: review=c02a0a894037979c38802e1b76faaa431909d143; bounced tip: f0b170bc139562546ca61078c3b44e494a8565b9
+
+### Required fixes
+- [x] acceptance/aoe4-abbasid-documented-api.spec.ts:48 - the loop over `WING_IDS` requires a research note for every age-up tech; the administration wing now yields none. Exclude it from the note assertion (assert `notes` has no entry for its step) and keep the 200 and schema validation for it.

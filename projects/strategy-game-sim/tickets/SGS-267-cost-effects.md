@@ -90,6 +90,7 @@ flowchart LR
 - [ ] `rules/abbasid.json` carries the two override rows described in Scope (a test pins their ids and the select ids, which are inputs from the owner), each with a non-empty `source` and a boolean `unverified`.
 - [ ] (respec 1) The existing English build, golden-output and search tests pass with no expected value edited in the diff.
 - [ ] (respec 1) The docs and READMEs named in Scope describe the cost properties, the type-as-class rule, the clamp and `techEffectOverrides`: no statement in them says Abbasid has no overlay effects, that a payment or a farm reads only a snapshot cost, or lists the supported technology properties without the cost properties. (review-checked, doc text)
+- [ ] With no cost effect active, simulating the four English shipped builds takes at most 10% longer at the tip than at the base, measured in the same environment over repeated runs, and the two "starts below the hand-best point and searches to at least its score" tests in `lib/aoe4-build-order/search/examples.test.ts` each run within 10% of their base duration; the implementer report records both measurements. (rework 1)
 - [ ] No INVARIANTS.md regressions: the existing literal check on `engine-common.ts` still passes unchanged.
 
 ## Open questions
@@ -101,3 +102,11 @@ none
 - Underspecified: the Agriculture criterion claimed a +15% net farm rate, which the trip-cycle formula in `effectiveGatherRate` does not give; the payment criterion tested charges only, not the reserve, `payOrder` need, `houseHold` and `planAutoHouse` reads Scope requires; the English criterion was a process step; two `docs/aoe4-build-order.md` sites (the farm-cost sentence and the Coverage technology-property list) were missing from Scope.
 - Changed: the Agriculture criterion states the formula rule; the payment criterion is split into charge tests plus one test per non-charge read; the English criterion is an outcome (tests pass, no expected value edited); both doc sites are in Scope and the docs criterion.
 - No branch exists yet, so no branch work is affected.
+
+## Rework 1 - 2026-12-21 (review)
+Source: reports/SGS-267-review-6.md; passed tips: none; bounced tip: 61e27668ca117e94bc3b4457ea3abca86b69ca81
+
+### Required fixes
+- [x] lib/aoe4-build-order/engine-common.ts:42 - Evaluate the active effects once per `modifiedCostOf` call. Either collect each `<kind>Cost` change sum and multiplier product in one pass over the active effects (an exported helper in `effects.ts` beside `modifiedValue`, with the same select, condition and weight rules), or return `costOf(entry, units, producer)` when no active effect has a cost property. Results stay identical, and the clamp and per-unit order are unchanged. Record the English shipped-build bench and the two search-test durations at base and tip.
+  criterion: new: With no cost effect active, simulating the four English shipped builds takes at most 10% longer at the tip than at the base, measured in the same environment over repeated runs, and the two "starts below the hand-best point and searches to at least its score" tests in `lib/aoe4-build-order/search/examples.test.ts` each run within 10% of their base duration; the implementer report records both measurements.
+- [x] docs/aoe4-build-order.md:498 - (text) Replace the line with: "- `producer`: holds only when the modified value is a production time at an instance of that building, or the cost of a unit paid at that building."
