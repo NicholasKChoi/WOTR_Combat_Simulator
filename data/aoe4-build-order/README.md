@@ -9,7 +9,7 @@ none.
 | `aoe4world/abbasid.json` | Abbasid entries (`civs` includes `ab`) from the same upstream, verbatim, with the same `source` as `english.json`: one refresh run writes both files at one commit and patch |
 | `rules/base.json` | civ-agnostic hand-entered values: gather nodes, builder scaling, max population, task-switch walk |
 | `rules/english.json` | English hand-entered values: starting state, supply, overlay effects, upgrade targets |
-| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, no overlay effects, no upgrade targets, `entryAgeOverrides`, `goldenAge` and `orchardFood` |
+| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, an empty `effects` list, no upgrade targets, `entryAgeOverrides`, `techEffectOverrides` (Fertile Crescent and Agriculture), `techRequires`, `researchGrants`, `goldenAge` and `orchardFood` |
 | `refresh-snapshot.mjs` | rewrites `aoe4world/<civ>.json` for every civ in `CIV_CODES`, or exits 1 and writes nothing when any of those civs has a cost key outside the allowed list or no entries; not imported by the app |
 | `snapshot-source.mjs` | upstream repo, the four kinds, the upstream code of each civ (`CIV_CODES`), the per-civ filter (`filterCiv`), the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
 | `check-freshness.mjs` | read-only comparison of every `aoe4world/<civ>.json` with the latest `aoe4world/data` commit; not imported by the app |
@@ -246,6 +246,67 @@ whenever the engine or a template is tuned.
   - the farm ring when the deer runs out;
   - The White Tower and Castle Age.
 
+## Writing a good build
+
+Guidance for authoring a build, prebuilt or shared. Unlike the bar under Prebuilt builds, it is not checked by
+a test: it is the target to tune toward. A good build ends its run in a steady state, where production spends
+roughly what the economy gathers, resource by resource.
+
+- **End with little floating.** At the run's last sample (1200 s by default), aim for each resource's float
+  under about 500, well inside the 2600 cap the tests enforce on English prebuilt builds. Over the last two to three minutes, each
+  resource's gather rate and spend rate should roughly match, and no float should be climbing.
+- **Plan for production past the population cap.** The simulator has no combat, so no unit dies. Once
+  `populationCapReachedAt` is set and supply is at the cap, `produce` steps and continuous orders skip the supply check, and the units
+  past 200 stand in for the combat losses the simulator does not model. Supply and auto-houses still stop at
+  the cap. Keep enough production running past the cap to spend the income, or it floats.
+- **Give every resource a sink.** Castle units like the man-at-arms, crossbowman and knight cost no wood. Once
+  the last farms and buildings are paid, wood gatherers only float, so move them to the resource production
+  is short of (usually gold or food). Gatherers on a resource with no consumer are wasted.
+- **Time gold to its use.** Mine gold when something will spend it: a landmark, a technology or a gold unit.
+  Gold gathered for a Castle army before Castle floats while production waits on the age. Research pending
+  Feudal blacksmith and economy technologies as soon as their building is up, so that gold is spent.
+- **Build enough production to spend the income.** Add producers until production can use more of each
+  resource than the economy gathers, so the economy, not idle buildings, sets the pace. A `produce` step
+  covers only the instances that exist when it starts, so add one after each new production building.
+- **Check the run's table, not just the end.** Read float, gather rate and spend rate per minute, and step
+  waits. A step waiting on `resources` shows what is short; a float that keeps rising shows what is over.
+
+### Improving on a build you play
+
+To make a build you already play better, search for builds that are never worse than it at any point and
+better somewhere: curve dominance, with your build as the reference. A build that passes is a pure efficiency
+gain, since it gives up nothing at any timing.
+
+1. **Calibrate first.** Simulate your build and compare it with a replay of yours: age-up times, villager count
+   at 5 and 10 minutes, and the first military unit out. If the simulated build is, say, 15 s faster than you
+   play it, a gain the search finds may only be the simulator's optimism. Close that gap (with `walkSeconds`,
+   triggers and step order) before you trust a result.
+2. **Record the reference's curves** on a fixed grid, such as every 10 s to 1200 s: cumulative military spend,
+   villager count (a proxy for the economy), resources banked and the age-up times.
+3. **Make "never behind" a constraint, not a score.** A candidate is behind when its military spend falls below
+   the reference's at any grid time, or it reaches an age later. A candidate that is never behind is feasible;
+   among the rest, prefer the smallest shortfall. Score the feasible ones by their gain (the area between their
+   military spend curve and the reference's), with average float over the middle of the game as a second goal.
+   Every feasible build that is best on both beats your build outright.
+
+What it finds, and what it does not:
+
+- Strict dominance at every grid time is a high bar. It finds free efficiencies: a tighter production queue,
+  better gatherer allocation, less idle Town Center time, a house placed early enough that production is never
+  supply blocked.
+- It does not find strategic alternatives. One more villager usually means slightly less army at 7:00 and more
+  at 12:00, so it fails "never behind" even when it is better overall. To loosen it, allow a tolerance (behind
+  by up to, say, 100 resources or 5 s), or require "never behind" only in a protected window, such as the time a
+  typical Feudal rush lands, and let the curve dip outside it.
+- Distrust a large gain. Ask what the found build does that you would not do in a game. The larger the gain
+  over a calibrated reference, the likelier it relies on something the simulator gets wrong, such as perfect
+  walk times or no reaction delay.
+
+The build search (`docs/aoe4-build-order-search.md`) has no reference-build constraint yet. Today it gets
+partway: `#search age <n> by <m:ss>` with the reference's age-up times keeps candidates from aging up later,
+and `#search score military at ...` with times on the grid rewards spend at those times, but a candidate can
+still fall behind at one time and make it up at another.
+
 ## Hand-entered values
 
 Each hand-entered leaf is a `HandValue`: `{ "value": ..., "source": "...", "unverified": true }`.
@@ -260,6 +321,25 @@ upstream's age is wrong. The loader applies it to a copy of each entry, in both 
 snapshot file keeps the upstream age; a key that names no baseId in the snapshot is a load error. Abbasid sets
 `house-of-wisdom` to age 1: upstream lists `house-of-wisdom-2` at age 2, but the building is built in the Dark Age.
 A refresh that corrects the age upstream makes the data test for the override fail, so the override is revisited.
+
+`techEffectOverrides` in a civ's rules file maps a technology entry id to the effect rows that replace its
+upstream `effects`, where upstream codes them wrong. Each row is an aoe4world effect with a required `select`,
+plus its own `source` and `unverified`. The loader replaces the effects on a copy of the entry, in both `byId`
+and `byBaseId`, so the snapshot file keeps the upstream effects; an id that names no snapshot entry, or names
+one that is not a technology, is a load error. Abbasid replaces `fertile-crescent-2` (upstream: `foodCost`
+x0.7 on buildings that cost wood) with `woodCost` x0.7 on house, mill, lumber camp, mining camp, dock and
+town center, and `agriculture-3` (upstream: `foodGatherRate` x1.15, which raises every food node) with
+`farmGatherRate` x1.15 on the villager, which only the farm node reads.
+
+`techRequires` maps a tech baseId to the baseId of the tech that must be researched first; a `research` step
+of the tech waits on it, reserving nothing. Abbasid gates each House of Wisdom wing's three techs behind that
+wing, as each wing's snapshot description lists them. `researchGrants` maps a tech entry id (one tier, such as
+`military-wing-2`) to the units, by unit baseId and count, that spawn at the House of Wisdom instance at the
+instant that entry's research completes; Abbasid has a row for each Military Wing tier, the tier 4 row
+unverified. A `techRequires` key or value that is no technology baseId (`techRequires: unknown tech "<id>"`),
+a `researchGrants` key that is no entry id (`researchGrants: unknown entry "<id>"`) and a granted baseId that
+is no unit (`researchGrants: unknown unit "<id>"`) are load errors; the schema rejects a count that is not an
+integer of at least 1.
 
 `goldenAge` and `orchardFood` in `rules/abbasid.json` hold the Abbasid Golden Age and orchard numbers that the
 Abbasid civ rules read. `goldenAge` is one object, not a `HandValue`, so it carries `source` and `unverified`

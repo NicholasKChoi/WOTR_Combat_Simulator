@@ -82,7 +82,7 @@ export interface BaseRules {
   walkSeconds: HandValue<number>;
 }
 
-/** The hand-entered rules of one civ: starting state, supply, overlay effects, upgrade targets, entry age fixes, and the Golden Age and orchard of a civ that has them (Data sources). */
+/** The hand-entered rules of one civ: starting state, supply, overlay effects, upgrade targets, entry age and effect fixes, tech requirements, research grants, and the Golden Age and orchard of a civ that has them (Data sources). */
 export interface CivData {
   startingState: {
     age: HandValue<number>;
@@ -96,6 +96,12 @@ export interface CivData {
   upgradeTargets: Record<string, HandValue<string>>;
   // baseId to the age every entry of that baseId reports instead of the snapshot's, where upstream's age is wrong.
   entryAgeOverrides?: Record<string, HandValue<number>>;
+  // Technology entry id to the effect rows that replace the snapshot's, where upstream's effects are wrong.
+  techEffectOverrides?: Record<string, TechEffectOverride[]>;
+  // Tech baseId to the baseId of the tech that must be researched before it.
+  techRequires?: Record<string, HandValue<string>>;
+  // Entry id of a tech to the units, by unit baseId and count, its completion spawns.
+  researchGrants?: Record<string, HandValue<Record<string, number>>>;
   // Tiers ascend by buildings, the Golden Age points (completed buildings with countClass) that reach them.
   goldenAge?: {
     countClass: string;
@@ -108,6 +114,13 @@ export interface CivData {
   };
   // Food the first completed mill adds to the berry stock.
   orchardFood?: HandValue<number>;
+}
+
+/** A hand-entered effect row that replaces a snapshot technology's effects, with its source (Data sources). */
+export interface TechEffectOverride extends SnapshotEffect {
+  select: NonNullable<SnapshotEffect['select']>;
+  source: string;
+  unverified: boolean;
 }
 
 /** The indexed data of one civ that the engine reads; look ids up only through the Maps, since a user id such as __proto__ must find nothing (Data sources). */
@@ -169,6 +182,29 @@ function checkGoldenAge(civData: CivData, byBaseId: ReadonlyMap<string, readonly
   }
 }
 
+function checkTechRequires(civData: CivData, byBaseId: ReadonlyMap<string, readonly SnapshotEntry[]>): void {
+  for (const [tech, required] of Object.entries(civData.techRequires ?? {})) {
+    for (const baseId of [tech, required.value]) {
+      if (byBaseId.get(baseId)?.[0].type !== 'technology') {
+        throw new Error(`techRequires: unknown tech "${baseId}"`);
+      }
+    }
+  }
+}
+
+function checkResearchGrants(civData: CivData, byId: ReadonlyMap<string, SnapshotEntry>, byBaseId: ReadonlyMap<string, readonly SnapshotEntry[]>): void {
+  for (const [id, grant] of Object.entries(civData.researchGrants ?? {})) {
+    if (!byId.has(id)) {
+      throw new Error(`researchGrants: unknown entry "${id}"`);
+    }
+    for (const baseId of Object.keys(grant.value)) {
+      if (byBaseId.get(baseId)?.[0].type !== 'unit') {
+        throw new Error(`researchGrants: unknown unit "${baseId}"`);
+      }
+    }
+  }
+}
+
 function withEntryAges(entries: SnapshotEntry[], overrides: CivData['entryAgeOverrides']): SnapshotEntry[] {
   const ages = new Map(Object.entries(overrides ?? {}).map(([baseId, hand]) => [baseId, hand.value]));
   for (const baseId of ages.keys()) {
@@ -179,18 +215,34 @@ function withEntryAges(entries: SnapshotEntry[], overrides: CivData['entryAgeOve
   return entries.map((entry) => (ages.has(entry.baseId) ? { ...entry, age: ages.get(entry.baseId)! } : entry));
 }
 
+function withTechEffects(entries: SnapshotEntry[], overrides: CivData['techEffectOverrides']): SnapshotEntry[] {
+  const rows = new Map(Object.entries(overrides ?? {}));
+  for (const id of rows.keys()) {
+    const entry = entries.find((e) => e.id === id);
+    if (!entry) {
+      throw new Error(`techEffectOverrides: unknown entry "${id}"`);
+    }
+    if (entry.type !== 'technology') {
+      throw new Error(`techEffectOverrides: "${id}" is not a technology (type ${entry.type})`);
+    }
+  }
+  return entries.map((entry) => (rows.has(entry.id) ? { ...entry, effects: rows.get(entry.id)!.map((row) => ({ ...row })) } : entry));
+}
+
 /**
  * Indexes a snapshot with its rules into GameData, rejecting duplicate ids, unknown starting units, age fixes for
- * unknown entries, and a Golden Age whose boostedBy is no technology or whose countClass no entry has (Data sources).
+ * unknown entries, effect fixes for unknown or non-technology entries, `techRequires` rows naming an unknown tech,
+ * `researchGrants` rows naming an unknown entry or unit, and a Golden Age whose boostedBy is no technology or whose
+ * countClass no entry has (Data sources).
  * The engine shares one GameData across requests, so everything reachable from it is frozen: a stray write would
  * otherwise leak into later runs and break same-input, same-timings. The snapshot, base and civData passed in are
- * frozen in place; pass copies to keep them writable. An entry whose baseId has an age fix is indexed as a copy,
- * so the snapshot object keeps its upstream age.
+ * frozen in place; pass copies to keep them writable. An entry with an age fix or an effect fix is indexed as a
+ * copy, so the snapshot object keeps its upstream age and effects.
  */
 export function buildGameData(civ: CivId, snapshot: Snapshot, base: BaseRules, civData: CivData): GameData {
-  const entries = withEntryAges(
-    [...snapshot.units, ...snapshot.buildings, ...snapshot.technologies, ...snapshot.upgrades],
-    civData.entryAgeOverrides,
+  const entries = withTechEffects(
+    withEntryAges([...snapshot.units, ...snapshot.buildings, ...snapshot.technologies, ...snapshot.upgrades], civData.entryAgeOverrides),
+    civData.techEffectOverrides,
   );
   const byId = new Map<string, SnapshotEntry>();
   const byBaseId = new Map<string, SnapshotEntry[]>();
@@ -207,6 +259,8 @@ export function buildGameData(civ: CivId, snapshot: Snapshot, base: BaseRules, c
     tiers.sort((a, b) => a.age - b.age);
   }
   checkStartingUnits(civData, byBaseId);
+  checkTechRequires(civData, byBaseId);
+  checkResearchGrants(civData, byId, byBaseId);
   checkGoldenAge(civData, byBaseId);
 
   deepFreeze(snapshot.source);

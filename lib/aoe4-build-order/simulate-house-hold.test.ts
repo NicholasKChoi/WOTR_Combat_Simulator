@@ -14,6 +14,8 @@ interface HoldGame {
     houseSeconds?: number
     houseFood?: number
     houseStone?: number
+    // A civ-wide woodCost multiplier on the house.
+    houseWoodMultiplier?: number
 }
 
 function setHouse(parts: Parts, edit: (costs: Record<string, number>) => void): void {
@@ -22,8 +24,11 @@ function setHouse(parts: Parts, edit: (costs: Record<string, number>) => void): 
 }
 
 // Age 2 with a barracks, a mill and one house; a long house build keeps a house due from the start.
-function holdGame({ wood, food = 5000, houseSeconds = 600, houseFood = 0, houseStone = 0 }: HoldGame) {
+function holdGame({ wood, food = 5000, houseSeconds = 600, houseFood = 0, houseStone = 0, houseWoodMultiplier }: HoldGame) {
     return editGameData((parts) => {
+        if (houseWoodMultiplier !== undefined) {
+            parts.civData.effects.push({ property: 'woodCost', select: { id: ['house'] }, effect: 'multiply', value: houseWoodMultiplier, type: 'passive', grantedBy: 'civ', source: 'test', unverified: true })
+        }
         const start = parts.civData.startingState
         start.age.value = 2
         start.buildings.value = ['capital-town-center', 'barracks', 'mill', 'house']
@@ -73,6 +78,12 @@ describe('a due house holds its cost back from steps', () => {
         const withBuilders = holdRun([], { ...slow, wood: 1000 }, {}, { villagers: { sheep: 8 }, rally: 'stone' })
         expect(withBuilders.spent.buildings[0]).toBeGreaterThanOrEqual(2 * HOUSE_WOOD)
         expect(holdRun([barracks()], { ...slow, wood: 150 + HOUSE_WOOD }).steps[0].startedAt).toBe(0)
+    })
+
+    it('holds the house cost after cost effects', () => {
+        const game = { wood: 150 + HOUSE_WOOD / 2, houseWoodMultiplier: 0.5 }
+        expect(holdRun([barracks()], { wood: game.wood }).steps[0].startedAt).not.toBe(0)
+        expect(holdRun([barracks()], game).steps[0].startedAt).toBe(0)
     })
 
     it('pays a step that spends none of the house resources', () => {

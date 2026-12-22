@@ -100,9 +100,11 @@ script and the data test reject an entry whose `costs` has a key outside food, w
 popcap and time, because the engine pays only food, wood, gold and stone, so a new resource cost would go unpaid; the runtime loader does not check it.
 A unit entry's optional `productionVariations` rows each name a producing building (`venue`, a `baseId`) and
 a `costs` object with the same keys as the entry's `costs`; the data test rejects a row whose `costs` has
-another key or a non-numeric value. A unit paid at a building that has a row pays that row's food, wood,
-gold and stone (the snapshot's Council Hall rows are its 10% discount); at any other building it pays its
-entry's `costs`. Its production time and population always come from the entry's `costs`, never from a row.
+another key or a non-numeric value. A unit paid at a building that has a row takes that row's food, wood,
+gold and stone as its base cost (the snapshot's Council Hall rows are its 10% discount); at any other building
+its base cost is its entry's `costs`. Every payment and affordability check then passes that base cost
+through the active cost effects (Overlay effects). Its production time and population always come from the
+entry's `costs`, never from a row.
 
 **Hand-entered rules.** Values the snapshot lacks are entered by hand in `rules/base.json` and one file per civ:
 
@@ -110,22 +112,37 @@ entry's `costs`. Its production time and population always come from the entry's
   capacity, the effect properties that modify them, drop-off buildings and trip seconds), `builderScaling`,
   `maxPopCap` (200), `villagerTarget` (100) and `walkSeconds`.
 - `data/aoe4-build-order/rules/<civ>.json`, the civ's overlay (`english.json`, `abbasid.json`): `startingState`,
-  `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides`, `goldenAge` and `orchardFood`.
-  Abbasid has no effects and no
-  upgrade targets yet, so its upgrades are rejected as `unsupported-tech`. `entryAgeOverrides` maps a `baseId` to
+  `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides`, `techEffectOverrides`,
+  `techRequires`, `researchGrants`, `goldenAge` and `orchardFood`.
+  Abbasid has no upgrade targets yet, so its upgrades are rejected as `unsupported-tech`; its rules file
+  fixes the snapshot through `entryAgeOverrides` and `techEffectOverrides`. `entryAgeOverrides` maps a `baseId` to
   the age its entries report instead of the snapshot's, for an upstream age that is wrong: Abbasid's
   `house-of-wisdom` is age 1, though upstream says 2. The loader applies it to copies of the entries, in both
-  `byId` and `byBaseId`. `goldenAge` (`countClass`, `tiers`, `boostedBy`, `boost`, with its own `source` and
+  `byId` and `byBaseId`. `techEffectOverrides` maps a technology entry `id` to the effect rows that replace
+  its snapshot `effects`, for upstream effects that are wrong; each row is a snapshot effect with a required
+  `select` and its own `source` and `unverified`. The loader applies it to copies of the entries, in both
+  `byId` and `byBaseId`, so classification and evaluation read the replaced effects; an `id` that names no
+  entry, or names an entry that is not a technology, is a load error. Abbasid replaces two:
+  `fertile-crescent-2` becomes `woodCost` `multiply 0.7` on `house`, `mill`, `lumber-camp`, `mining-camp`,
+  `dock` and `town-center` (upstream codes it as `foodCost` on buildings that cost wood), and `agriculture-3`
+  becomes `farmGatherRate` `multiply 1.15` on `villager` (upstream's `foodGatherRate` raised every food node).
+  `techRequires` maps a tech `baseId` to the `baseId` of the tech that must be
+  researched before it (each Abbasid wing's techs to that wing), and `researchGrants` maps a tech entry `id`
+  to the units, by unit `baseId` and count, that its completion spawns (the four Military Wing entries). The
+  loader throws for a `techRequires` key or value that is no technology `baseId`, a `researchGrants` key
+  that is no entry `id`, and a granted `baseId` that is no unit. English has neither field.
+  `goldenAge` (`countClass`, `tiers`, `boostedBy`, `boost`, with its own `source` and
   `unverified`) and `orchardFood` (a hand number) feed the Abbasid rules in CivRules seams; English has neither.
   The schema rejects tiers not strictly ascending by `buildings`, a `buildings` that is not an integer of at
   least 1, a rate or `boost` that is not positive, and a negative `orchardFood`. The loader throws for a
   `boostedBy` that is not a technology `baseId` of the snapshot and for a `countClass` no snapshot entry has.
 
 Every hand-entered value carries a `source` and an `unverified` label: its own as a `HandValue`; for an
-overlay effect row, as fields of the `OverlayEffect` itself; and for the Abbasid `goldenAge`, one pair on that
-object for all its fields. The overlay effect rows, the trip walk and drop-off defaults, the six starting node
-amounts, the English upgrade targets, the English starting age, resources and villagers, and the Abbasid
-`goldenAge` and `orchardFood` are labeled unverified. Not every value is: the sheep, deer and boar carry capacities are observed in game,
+overlay effect row or a `techEffectOverrides` row, as fields of the row itself; and for the Abbasid
+`goldenAge`, one pair on that object for all its fields. The overlay effect rows, the trip walk and
+drop-off defaults, the six starting node amounts, the English upgrade targets, the Abbasid `military-wing-4`
+grant, the English starting age, resources and villagers, and the Abbasid `goldenAge` and `orchardFood` are
+labeled unverified. Not every value is: the sheep, deer and boar carry capacities are observed in game,
 the English starting scout and building and its four supply values (Capital Town Center, Town Center,
 House, King's Palace) are confirmed by a cited page, and so are the Abbasid starting scout and building,
 supply and House of Wisdom age; none of these is labeled unverified. The rules files are
@@ -190,9 +207,10 @@ changes it). A non-reaction step arms when its trigger holds and every earlier n
 started or been skipped; a step without a trigger arms as soon as those steps have started or been skipped. Once armed, it waits while any check in the wait
 reasons table ([Outputs](aoe4-build-order-format.md#outputs)) fails, then starts. `waitSeconds = startedAt - armedAt`. At the horizon, a
 step that never armed is `not-reached`, a step that was skipped is `skipped`, and any other step that armed but never started is `waiting`. Each offer
-runs the checks of the step's action in order (an age, then a missing building, then villagers or population, then resources,
+runs the checks of the step's action in order (an age, then, for `research`, a required tech not yet
+researched, then a missing building, then villagers or population, then resources,
 then a busy building) and reports the first that fails: its reason as `waitingOn` and what it waits for
-as `waitingFor`, such as the age, the building, the villagers at a node or the resources short. Each
+as `waitingFor`, such as the age, the required tech, the building, the villagers at a node or the resources short. Each
 interval of waiting adds its seconds to `waitBreakdown` under the reason and to `waitDetails` under the
 target ([Wait details](aoe4-build-order-format.md#wait-details)). Recording them changes no timing.
 
@@ -242,7 +260,7 @@ resources reserves its cost; a reaction never reserves. A producer's order skips
 that would drop any resource the unit costs below the reserving step's cost of that resource. Villager
 payments ignore the reserve, so villager production never stops for a waiting step; the step's start is
 pushed back by the food the villagers spend instead. A step waiting on supply (which happens only before the
-population limit lifts, Houses and supply), on an age or on a building
+population limit lifts, Houses and supply), on an age, on a required tech or on a building
 instance that does not exist reserves nothing; a step waiting for a busy building reserves its cost, and
 an instance it holds (Queues) pays nothing for its order. At one instant, steps start before orders pay,
 so a step wins a tie with an order payment: an instance whose unit or research ends at that instant is
@@ -287,8 +305,12 @@ costs nothing, completes the instant it arms, and is a no-op for an instance tha
 not held for one built later).
 
 A `research` step's candidate buildings are `at` if given, else the tech's `producedBy` (snapshot order).
-It checks, in order: an entry of the tech is at or below the current age, a candidate building has an
-instance, resources cover its cost, and a candidate instance is free. It takes the first free instance in
+It checks, in order: an entry of the tech is at or below the current age, the tech its `techRequires`
+row names (if any) has been researched, a candidate building has an
+instance, resources cover its cost, and a candidate instance is free. A step waiting on its required tech
+waits on `prerequisite` with a `research` detail naming that tech, and starts at the instant that tech's
+research completes if the later checks pass then; a required tech never researched leaves it `waiting` at
+the horizon with the `step-stuck` warning. It takes the first free instance in
 candidate order, then instance number, so while every candidate is busy it waits and takes whichever
 frees first. It never holds an instance. `research` has no `instance` field, and a tech with no producing
 building and no `at` never starts. With an idle capital town center and two idle town centers, `research
@@ -306,9 +328,15 @@ once and an instance runs at most one research. While it runs, the instance's or
 `produce` or `research` step waiting for that instance keeps waiting. It never replaces the instance's
 order: when the research ends, a step waiting for that instance takes it first, else the order pays its
 next unit. Two researches at one instance therefore run one after the other with no gap, each paid when it
-starts. A completed research adds a marker to the result's `markers`. It waits, reserving nothing, while
-no target instance exists or while no entry of the tech is at or below the current age; it waits,
-reserving its cost, while it is short of resources or no candidate instance is free.
+starts. A completed research adds a marker to the result's `markers`. When its entry `id` has a
+`researchGrants` row, the completion also spawns the row's units at the instance that researched it, at the
+same instant, in the row's order: each at the unit's highest researched tier, else its lowest-age entry (Tiers),
+counted in population even past supply (no supply check and no `population` wait) and recorded in
+`unitsProduced` like a produced unit. The completion runs, in order: record the research (entry `id`,
+unit conversion, `baseId`), add its marker, advance the age (age-up technologies), spawn the granted units,
+mark the step completed. It waits, reserving nothing, while
+no target instance exists, while no entry of the tech is at or below the current age or while its required
+tech is not researched; it waits, reserving its cost, while it is short of resources or no candidate instance is free.
 
 **Tiers.** A unit's tier is the entry for the highest tier whose upgrade has been researched, else the
 lowest-age entry for its `baseId`. `upgradeTargets` maps an upgrade `baseId` to the unit `baseId` it
@@ -335,7 +363,7 @@ technology. It is researched like any technology, at the tier
 of the current age, and its completion advances the age by the landmark's rule: only when the entry's `age`
 equals the current age, through the same step. On its completion the engine records the research (the
 researched entry and `baseId`, and its research marker), then advances the age and calls `onAgeAdvance`,
-then marks the step completed. A wing researched in the last age (tier 4) advances no age.
+then spawns the entry's `researchGrants` units, then marks the step completed. A wing researched in the last age (tier 4) advances no age.
 
 **Trip model.** A gathering villager repeats a cycle:
 
@@ -476,7 +504,8 @@ construction that finishes within the window counts toward the planner's headroo
 starts after auto-houses already cover the demand adds a surplus house. With `autoHouses: false` no auto-house is built, and before the population
 limit lifts production blocks at supply until a `build house` step adds more. No warning reports production held at the supply limit.
 
-**Farms and mill coverage.** A farm costs its snapshot cost. The simulation lets one villager gather per
+**Farms and mill coverage.** A farm costs its snapshot cost passed through the active cost effects, like
+any building; Fertile Crescent does not select it, so an Abbasid farm stays at full price. The simulation lets one villager gather per
 built farm (one per instance of `gatherNodes.farm.createdBy`, starting farms included), with no input to turn
 this off. As a simulation rule, a villager that arrives, or starts, at `farm` with every farm taken waits idle
 there and is put on the next farm built, the instant it completes; this is how the simulator models extra
@@ -493,7 +522,7 @@ all its present fields hold:
 
 - `age`: the current age is exactly this age.
 - `nearBuilding`: the effect applies to the `influenceCoverage` share of gatherers for that building.
-- `producer`: holds only when the modified value is a production time at an instance of that building.
+- `producer`: holds only when the modified value is a production time at an instance of that building, or the cost of a unit paid at that building.
 
 A modified value is the base value plus every applying `change`, then multiplied by every applying
 `multiply`. A missing `influenceCoverage` entry for a `nearBuilding` counts as 0, so the effect does nothing
@@ -503,6 +532,17 @@ A modified value is the base value plus every applying `change`, then multiplied
 The English farm bonus near a mill is four rows, one per age, with the wiki values +20%, +25%, +30% and
 +30% by age, unverified. The King's Palace villager production bonus, +10%, is a `productionSpeed`
 `multiply 1.1` row on `villager`, granted by `kings-palace` and conditioned on `producer: 'kings-palace'`.
+
+`foodCost`, `woodCost`, `goldCost` and `stoneCost` modify what an entry costs. For each resource, the
+per-unit base (the producer's `productionVariations` row when there is one, else the entry's `costs`) is
+modified by that resource's cost property, floored at 0, then multiplied by the unit count; costs are not
+rounded. The target of a cost property is the entry being paid for, and its classes include the entry's
+`type` (`technology`, `unit`, `building`, `upgrade`), so Preservation of Knowledge's selector, the class
+`technology`, makes every technology 20% cheaper, House of Wisdom wings included, and no `upgrade`. The
+type is added for cost properties only; no other property's target gains it. Every payment, step reserve,
+order need, auto-house hold and auto-house plan reads the modified cost, so a cost technology completing
+while a step waits on resources makes the step re-check at the new price at that instant. English data has
+no cost effect, so every English cost is its snapshot cost.
 
 **Coverage.** Modeled:
 
@@ -517,8 +557,8 @@ The English farm bonus near a mill is four rows, one per age, with the wiki valu
 - age-ups to all four ages via any landmark or Abbasid House of Wisdom wing;
 - the Abbasid Golden Age gather and construction tiers with the Administration Wing boost, and the first
   mill's orchard (CivRules seams);
-- every English technology whose effects use supported properties (gather rate, carry capacity, move
-  speed, production speed);
+- every technology whose effects use supported properties (gather rate, carry capacity, move
+  speed, production speed, and the food, wood, gold and stone cost);
 - combat-only technologies (Blacksmith, University: hitpoints, attack and similar), accepted for cost and
   queue time with the effect ignored; technologies whose effects aoe4world lists as `unknown` (such as
   `forestry-1`) are rejected with a clear error;
@@ -587,8 +627,8 @@ No item in a result has `error`: an invalid request is rejected before any simul
 ## Technologies
 
 `SUPPORTED_EFFECT_PROPERTIES` are `foodGatherRate`, `woodGatherRate`, `goldGatherRate`, `stoneGatherRate`,
-`farmGatherRate`, `berryGatherRate`, `huntGatherRate`, `carryCapacity`, `huntCarryCapacity`, `moveSpeed`
-and `productionSpeed`. `IGNORED_EFFECT_PROPERTIES` are the combat properties (`hitpoints`, `meleeAttack`,
+`farmGatherRate`, `berryGatherRate`, `huntGatherRate`, `carryCapacity`, `huntCarryCapacity`, `moveSpeed`,
+`productionSpeed`, `foodCost`, `woodCost`, `goldCost` and `stoneCost`. `IGNORED_EFFECT_PROPERTIES` are the combat properties (`hitpoints`, `meleeAttack`,
 `rangedArmor` and others), enumerated from the snapshot's English technologies in `effects.ts`.
 
 `classifyTech` returns a `TechSupport` by checking, in this order:

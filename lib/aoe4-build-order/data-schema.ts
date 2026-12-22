@@ -95,6 +95,8 @@ const overlayEffectSchema = z.object({
   unverified: z.boolean(),
 });
 
+const effectOverrideSchema = z.object({ ...snapshotEffectFields, select: effectSelect, source: text, unverified: z.boolean() });
+
 const goldenAgeTierSchema = z.object({
   buildings: z.number().int().min(1),
   gatherRate: z.number().positive().optional(),
@@ -126,6 +128,9 @@ export const civRulesFileSchema: z.ZodType<CivData> = z.object({
   effects: z.array(overlayEffectSchema),
   upgradeTargets: z.record(z.string(), handValue(z.string())),
   entryAgeOverrides: z.record(z.string(), handValue(z.number().int().min(1).max(4))).optional(),
+  techEffectOverrides: z.record(z.string(), z.array(effectOverrideSchema)).optional(),
+  techRequires: z.record(z.string(), handValue(z.string())).optional(),
+  researchGrants: z.record(z.string(), handValue(z.record(z.string(), z.number().int().min(1)))).optional(),
   goldenAge: goldenAgeSchema.optional(),
   orchardFood: handValue(z.number().min(0)).optional(),
 });

@@ -118,7 +118,7 @@ test.describe('spec structure', () => {
 
   test('every StepWaitDetail variant is closed, requires every property and is tagged by a kind const', () => {
     const variants: Schema[] = schemas.StepWaitDetail.oneOf
-    expect(variants.map((v) => (v.properties!.kind as { const?: string }).const)).toEqual(['age', 'building', 'building-busy', 'villagers', 'population', 'resources'])
+    expect(variants.map((v) => (v.properties!.kind as { const?: string }).const)).toEqual(['age', 'building', 'building-busy', 'research', 'villagers', 'population', 'resources'])
     for (const variant of variants) {
       expect(variant.additionalProperties).toBe(false)
       expect([...variant.required!].sort()).toEqual(keys(variant.properties!))
@@ -549,6 +549,7 @@ test.describe('exported types match the spec', () => {
     DetailKeys<'age'>,
     DetailKeys<'building'>,
     DetailKeys<'building-busy'>,
+    DetailKeys<'research'>,
     DetailKeys<'villagers'>,
     DetailKeys<'population'>,
     DetailKeys<'resources'>,
@@ -556,6 +557,7 @@ test.describe('exported types match the spec', () => {
     { kind: true, age: true, landmark: true },
     { kind: true, buildings: true, instance: true },
     { kind: true, buildings: true, instance: true, every: true },
+    { kind: true, tech: true },
     { kind: true, node: true, needed: true, available: true },
     { kind: true, needed: true, used: true, supply: true },
     { kind: true, short: true },

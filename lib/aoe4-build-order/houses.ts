@@ -1,6 +1,6 @@
 import { constructionSeconds, modifiedConstructionSeconds } from './construction';
 import type { GameData } from './data';
-import { HOUSE_ID, RESOURCE_TOLERANCE, costOf, villagerWalkSeconds } from './engine-common';
+import { HOUSE_ID, RESOURCE_TOLERANCE, modifiedCostOf, villagerWalkSeconds } from './engine-common';
 import type { Resources } from './engine-common';
 import { RESOURCE_KINDS } from './model';
 import type { SimInputs } from './model';
@@ -41,7 +41,7 @@ export function planAutoHouse(state: EngineState, inputs: SimInputs, data: GameD
   if (!house || houseSupply <= 0) {
     return 0;
   }
-  const gather = gatherSeconds(costOf(house, 1), demand);
+  const gather = gatherSeconds(modifiedCostOf(house, 1, undefined, state), demand);
   if (gather === null) {
     return 0;
   }
