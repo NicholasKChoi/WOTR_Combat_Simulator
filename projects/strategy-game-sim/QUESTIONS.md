@@ -26,23 +26,17 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q193
+next: Q194
 
-## Q192: Eco Wing 2TC build: may it add a mill the guide lacks? Yes: mill goes in right after the house
-kind: decision
-blocks: SGS-271 (Eco Wing 2TC reference build)
-options: A) Yes, mill right after the house: second TC and Fresh Foodstuffs work | B) Yes, but at another point you name in a reply: same, your timing | C) No, drop the mill and Fresh Foodstuffs: second TC still waits
-recommendation: A: the mill is needed, Feudal is the same 241.07 s either way, and dropping it does not unblock the second TC
-research: reports/SGS-271-research-7.md
-links: https://github.com/NicholasKChoi/WOTR_Combat_Simulator/blob/cabfc3505c0eb93eb126b259fa931bd5696b775d/projects/strategy-game-sim/tickets/SGS-271-eco-wing-2tc-reference.md
-priority: high
-thread: 1585023622861426845
+## Q193: M19.6: check the Abbasid Eco Wing 2TC build on preview and production
+kind: handoff
+blocks: M19 (AoE4 Abbasid rules: wing age-up, economy, Golden Age)
+options: A) Done | B) Not now
+links: https://github.com/NicholasKChoi/WOTR_Combat_Simulator/pull/278
+priority: low
+thread: 1585034834776948746
 
-Only you know whether the real guide builds a mill, and the ticket allows only steps from the guide's list; the Eco Wing 2TC reference build waits on this.
-Decided so far: Fresh Foodstuffs keeps its data discount of 40% (owner).
-Decided so far: The first mill gets 800 food on the berry stock instead of per-bush placement.
-- The build has a "mill from a berry villager, then berry" step the guide list does not. Fresh Foodstuffs is produced only by the mill, so without it that tech and the second Town Center get stuck.
-- Feudal lands at 241.07 s with 18 villagers whether or not the mill is there.
-- The mill's spot (right after the house) was the builder's own choice, not the guide's.
+All M19 code criteria are done and PR #278 (Eco Wing 2TC build) merged; the last criterion M19.6 is your check.
+- Open the Abbasid Eco Wing 2TC build on the preview, then production: Feudal should show near 241 s with 18 villagers and an Age up badge on the Economic Wing step.
 
 ### Answer
