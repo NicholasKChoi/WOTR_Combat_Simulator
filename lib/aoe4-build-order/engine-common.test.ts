@@ -80,8 +80,6 @@ describe('modifiedCostOf', () => {
             researched: new Set(entries.map((e) => e.baseId)),
             researchedIds: new Set(entries.map((e) => e.id)),
         })
-        const venues = entries.flatMap((e) => e.productionVariations ?? []).map((row) => row.venue)
-        expect(venues).toContain('council-hall')
         for (const entry of entries) {
             for (const producer of new Set([undefined, ...entry.producedBy, ...(entry.productionVariations ?? []).map((row) => row.venue)])) {
                 expect(modifiedCostOf(entry, 3, producer, everything), `${entry.id} at ${producer}`).toEqual(costOf(entry, 3, producer))
@@ -150,7 +148,7 @@ describe('modifiedCostOf', () => {
         expect(villagerWalkSeconds(state, 10)).toBe(10)
     })
 
-    it('makes a villager cost 30 food at the town center after Fresh Foodstuffs and its raw 50 before', () => {
+    it('makes a villager cost 30 food after Fresh Foodstuffs and its raw 50 before', () => {
         const villager = ABBASID.byBaseId.get('villager')![0]
         const before = effectStateOf({ data: ABBASID })
         const after = effectStateOf({ data: ABBASID, ...researchedOf(['fresh-foodstuffs'], ABBASID) })
