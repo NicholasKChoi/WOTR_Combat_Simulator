@@ -13,3 +13,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SGS-269 | Abbasid berry bonuses and no boar | M19 | M19.2,M19.5 | | standard | SGS-266 | | | | draft | | | tickets/SGS-269-berries-no-boar.md |
 | SGS-270 | Abbasid Golden Age and orchard | M19 | M19.2,M19.3,M19.5 | | high | SGS-266 | | | | draft | | | tickets/SGS-270-golden-age-orchard.md |
 | SGS-268 | Wing-gated techs and Military Wing grants | M19 | M19.2,M19.5 | | high | SGS-266 | | | | draft | | | tickets/SGS-268-wing-gating-grants.md |
+| SGS-271 | Eco Wing 2TC reference build | M19 | M19.4,M19.5 | | standard | SGS-266,SGS-267,SGS-268,SGS-269,SGS-270 | | | | draft | | | tickets/SGS-271-eco-wing-2tc-reference.md |

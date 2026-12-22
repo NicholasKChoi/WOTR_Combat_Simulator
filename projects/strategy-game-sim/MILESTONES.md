@@ -448,9 +448,9 @@ Confirmed by the owner in chat 2026-12-21 as drafted from `design/M18-criteria-d
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M19.1 | Wing age-up: researching a House of Wisdom wing in Ages I-III advances the age, each wing at most once and one per age; the Age IV wing unlocks techs only. Age waits, the age-up step kind, chart age markers and age-up times treat a wing like a landmark; the M18 `unmodeled-age-up` rejection is removed; English unchanged | code | | |
-| M19.2 | Abbasid economy: wing-gated techs need their wing; Fresh Foodstuffs; Fertile Crescent (as a wood discount, fixing the snapshot's food coding); berry bonuses and the orchard; no boar for villagers; the Military wing's free units | code | | |
-| M19.3 | Golden Age tiers 10 (+15% gather) and 20 (+20% construction): completed buildings times an in-influence fraction input (default 100%) on Abbasid builds; combat tiers ignored | code | | |
-| M19.4 | Reference check: the aoe4guides Eco Wing 2TC build ships and simulates with Feudal within 15 s of the guide and its villager count | code | | |
-| M19.5 | `docs/aoe4-build-order*.md` and the OpenAPI describe the Abbasid rules; unit tests cover each rule above; Playwright covers an Abbasid wing age-up build | code | | |
+| M19.1 | Wing age-up: researching a House of Wisdom wing in Ages I-III advances the age, each wing at most once and one per age; the Age IV wing unlocks techs only. Age waits, the age-up step kind, chart age markers and age-up times treat a wing like a landmark; the M18 `unmodeled-age-up` rejection is removed; English unchanged | code | SGS-266, SGS-271 | |
+| M19.2 | Abbasid economy: wing-gated techs need their wing; Fresh Foodstuffs; Fertile Crescent (as a wood discount, fixing the snapshot's food coding); berry bonuses and the orchard; no boar for villagers; the Military wing's free units | code | SGS-267, SGS-268, SGS-269, SGS-270 | |
+| M19.3 | Golden Age tiers 10 (+15% gather) and 20 (+20% construction): completed buildings times an in-influence fraction input (default 100%) on Abbasid builds; combat tiers ignored | code | SGS-270 | |
+| M19.4 | Reference check: the aoe4guides Eco Wing 2TC build ships and simulates with Feudal within 15 s of the guide and its villager count | code | SGS-271 | |
+| M19.5 | `docs/aoe4-build-order*.md` and the OpenAPI describe the Abbasid rules; unit tests cover each rule above; Playwright covers an Abbasid wing age-up build | code | SGS-266, SGS-267, SGS-268, SGS-269, SGS-270, SGS-271 | |
 | M19.6 | Owner checks the changes on the PR previews and then production | evidence | owner | |
