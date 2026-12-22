@@ -437,3 +437,20 @@ Confirmed by the owner in chat 2026-12-19 (`design/M18-criteria-draft.md`).
 | M18.4 | A Dark Age Abbasid build (villagers, House of Wisdom, houses, Mill on berries, gathering) simulates; a wing age-up step is rejected with a named "not modeled yet" error rather than a wrong result, until M19 | code | SGS-259, SGS-262 | done |
 | M18.5 | `docs/aoe4-build-order*.md`, ARCHITECTURE.md and the OpenAPI describe two civs; unit tests cover civ round-trips and per-civ data loading; Playwright covers picking Abbasid and simulating a build | code | SGS-258, SGS-259, SGS-260, SGS-261, SGS-262, SGS-263 | done |
 | M18.6 | Owner checks the changes on the PR previews and then production | evidence | owner | |
+
+## M19: AoE4 Abbasid rules: wing age-up, economy, Golden Age
+
+**Outcome:** An Abbasid build ages up through House of Wisdom wings and gets the Abbasid economy and Golden Age bonuses, so the owner can simulate a full Abbasid opening into Feudal and compare it with a guide. English results are unchanged. Source: split from M18 by the owner on 2026-12-19 (`design/M18-criteria-draft.md`); M18's design names the seams (`design/M18.md`, Extension points).
+
+### Exit criteria
+
+Confirmed by the owner in chat 2026-12-21 as drafted from `design/M18-criteria-draft.md`; reference build: aoe4guides Eco Wing 2TC.
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M19.1 | Wing age-up: researching a House of Wisdom wing in Ages I-III advances the age, each wing at most once and one per age; the Age IV wing unlocks techs only. Age waits, the age-up step kind, chart age markers and age-up times treat a wing like a landmark; the M18 `unmodeled-age-up` rejection is removed; English unchanged | code | | |
+| M19.2 | Abbasid economy: wing-gated techs need their wing; Fresh Foodstuffs; Fertile Crescent (as a wood discount, fixing the snapshot's food coding); berry bonuses and the orchard; no boar for villagers; the Military wing's free units | code | | |
+| M19.3 | Golden Age tiers 10 (+15% gather) and 20 (+20% construction): completed buildings times an in-influence fraction input (default 100%) on Abbasid builds; combat tiers ignored | code | | |
+| M19.4 | Reference check: the aoe4guides Eco Wing 2TC build ships and simulates with Feudal within 15 s of the guide and its villager count | code | | |
+| M19.5 | `docs/aoe4-build-order*.md` and the OpenAPI describe the Abbasid rules; unit tests cover each rule above; Playwright covers an Abbasid wing age-up build | code | | |
+| M19.6 | Owner checks the changes on the PR previews and then production | evidence | owner | |
