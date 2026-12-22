@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BuildStart, BuildStep, SimulationResult, StepWaitDetail } from './model'
-import { ABBASID, INFINITE_NODES, at, editGameData, run, sampleIndex } from './test-helpers'
+import { ABBASID, INFINITE_NODES, at, editGameData, run, sampleIndex, tierCountAt } from './test-helpers'
 import type { Parts } from './test-helpers'
 
 const plenty = { food: 20000, wood: 5000, gold: 10000, stone: 0 }
@@ -131,7 +131,8 @@ describe('research grants', () => {
             { age: 2, reachedAt: 0 },
             { age: 3, reachedAt: 100 },
         ])
-        expect(result.unitsProduced.find((s) => s.unitId === 'camel-rider-3')?.counts[sampleIndex(result, 100)]).toBe(2)
+        expect(tierCountAt(result, 'camel-rider-3', 95)).toBe(0)
+        expect(tierCountAt(result, 'camel-rider-3', 100)).toBe(2)
     })
 
     it.each(['economic-wing', 'culture-wing', 'administration-wing', 'textiles'])('adds no unit for %s, which has no row', (tech) => {
