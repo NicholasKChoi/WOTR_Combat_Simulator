@@ -64,7 +64,7 @@ Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
 - `houses.ts`: `planAutoHouse`, the automatic house planning.
 - `depletion.ts`: the finite node stock, draw-down, run-out times, idle arrivals and the depletion results and
   warnings. Rules: [Depletion](../../docs/aoe4-build-order.md#depletion).
-- `effects.ts`: the overlay effect interpreter (`modifiedValue`) and `classifyTech`, which sorts a technology
+- `effects.ts`: the overlay effect interpreter (`modifiedValue`, `modifiedValues`) and `classifyTech`, which sorts a technology
   into supported and ignored effects. Rules: [Technologies](../../docs/aoe4-build-order.md#technologies).
 - `research.ts`: the `research` step handler, which takes the first free instance of its candidate buildings,
   unit upgrade conversion and the research notes.
@@ -205,8 +205,8 @@ Where the pieces plug in:
   reported rather than the spend happening early.
 - Depletion: `collectRunOuts` and `recordRunOuts` in the loop use `depletion.ts`, and `nextWake` asks it for
   the next run-out.
-- Effects and rates: `gather.ts`, the production time calculation and `modifiedCostOf` read `modifiedValue`
-  from `effects.ts`; `civ-rules.ts` hooks are called through the engine's rules.
+- Effects and rates: `gather.ts` and the production time calculation read `modifiedValue` from `effects.ts`,
+  and `modifiedCostOf` reads `modifiedValues`, which modifies every cost property in one pass; `civ-rules.ts` hooks are called through the engine's rules.
 - Houses: `runHousePass` calls `planAutoHouse` in `houses.ts`.
 - Result assembly, after the loop ends: each step gets its final status (`skipped` when it has a `skippedAt`),
   then the depletion results, the step-stuck warnings, the step-skipped warnings and the farm idle warnings

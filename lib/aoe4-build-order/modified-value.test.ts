@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GameData, loadGameData } from './data'
-import { EffectState, ModifierTarget, modifiedValue } from './effects'
+import { EffectState, ModifierTarget, modifiedValue, modifiedValues } from './effects'
 import type { OverlayEffect } from './model'
 import { researchedOf } from './test-helpers'
 
@@ -138,6 +138,22 @@ describe('modifiedValue conditions', () => {
     it('ignores the target producer when the condition names none', () => {
         const state = stateOf({ age: 2, buildings: new Map([['mill', 1]]), coverage: { mill: 1 } })
         expect(modifiedValue(1, 'farmGatherRate', { ...villager, producer: 'town-center' }, state)).toBeCloseTo(1.25, 12)
+    })
+})
+
+describe('modifiedValues', () => {
+    it('gives each property in one call the value modifiedValue gives it', () => {
+        const game = withOverlay(
+            row({ effect: 'multiply', value: 2 }),
+            row({ effect: 'change', value: 5 }),
+            row({ property: 'goldGatherRate', effect: 'change', value: 3 }),
+            row({ property: 'foodGatherRate', select: { id: ['scout'] } }),
+        )
+        const state = stateOf({ data: game })
+        const bases = new Map([['woodGatherRate', 10], ['goldGatherRate', 1], ['foodGatherRate', 4], ['stoneGatherRate', 7]])
+        const values = modifiedValues(bases, villager, state)
+        expect(values).toEqual(new Map([['woodGatherRate', 30], ['goldGatherRate', 4], ['foodGatherRate', 4], ['stoneGatherRate', 7]]))
+        expect(values).toEqual(new Map([...bases].map(([property, base]) => [property, modifiedValue(base, property, villager, state)])))
     })
 })
 

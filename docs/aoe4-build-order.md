@@ -495,7 +495,7 @@ all its present fields hold:
 
 - `age`: the current age is exactly this age.
 - `nearBuilding`: the effect applies to the `influenceCoverage` share of gatherers for that building.
-- `producer`: holds only when the modified value is a production time at an instance of that building.
+- `producer`: holds only when the modified value is a production time at an instance of that building, or the cost of a unit paid at that building.
 
 A modified value is the base value plus every applying `change`, then multiplied by every applying
 `multiply`. A missing `influenceCoverage` entry for a `nearBuilding` counts as 0, so the effect does nothing.
