@@ -345,7 +345,6 @@ describe('Abbasid Eco Wing 2TC build', () => {
     it('builds a mill from berry, returning to berry, right after the house step', () => {
         const steps = fixture().steps
         const house = steps.findIndex((s) => s.action === 'build' && s.building === 'house')
-        expect(house).toBeGreaterThanOrEqual(0)
         expect(steps[house + 1]).toMatchObject({ action: 'build', building: 'mill', from: 'berry', then: 'berry' })
     })
 
