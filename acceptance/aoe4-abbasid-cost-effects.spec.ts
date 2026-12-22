@@ -14,7 +14,7 @@ type Result = {
   spent: Record<Category, number[]>
   floating: Record<'food' | 'wood' | 'gold' | 'stone', number[]>
   gatherRates: Record<'food' | 'wood' | 'gold' | 'stone', number[]>
-  steps: { status: string; startedAt: number | null; completedAt: number | null; waitDetails: { detail: { kind: string }; seconds: number }[] }[]
+  steps: { status: string; startedAt: number | null; completedAt: number | null; armedAt: number | null; waitSeconds: number; waitBreakdown: { resources?: number }; waitDetails: { detail: { kind: string }; seconds: number }[] }[]
 }
 
 // The opening every case shares: villagers to 20, a house of wisdom and a mill, and the first wing, which makes
@@ -53,7 +53,7 @@ function paid(result: Result, category: Category, step: number): number {
 }
 
 test.describe('Abbasid cost techs through the simulate API', () => {
-  test('after Fresh Foodstuffs a villager costs 30 food at the producing building, and 50 before it', async ({ request }) => {
+  test('after Fresh Foodstuffs a villager costs 30 food, and 50 before it', async ({ request }) => {
     const result = await simulate(request, [atTime(250, oneVillager), research('fresh-foodstuffs'), atTime(600, oneVillager)], 700)
     const [before, tech, after] = [AFTER_OPENING, AFTER_OPENING + 1, AFTER_OPENING + 2]
     expect(result.steps[tech].completedAt).toBeLessThan(result.steps[after].startedAt!)
@@ -127,7 +127,9 @@ test.describe('Abbasid cost techs through the simulate API', () => {
     expect(startedBefore).toBeGreaterThan(0)
     expect(stuck?.startedAt).toBe(tech.completedAt)
     expect(houses.filter((house) => house.startedAt !== null)).toHaveLength(startedBefore + 1)
-    expect(stuck?.waitDetails.some((wait) => wait.detail.kind === 'resources' && wait.seconds > 0)).toBe(true)
+    expect(stuck!.waitSeconds).toBeCloseTo(tech.completedAt! - stuck!.armedAt!, 6)
+    expect(stuck!.waitBreakdown.resources).toBeCloseTo(stuck!.waitSeconds, 6)
+    expect(stuck!.waitDetails.map((wait) => [wait.detail.kind, wait.seconds])).toEqual([['resources', stuck!.waitSeconds]])
   })
 
   test('the three cost techs are accepted in a build order, and improved-processing is still rejected as an unknown effect', async ({ request }) => {
