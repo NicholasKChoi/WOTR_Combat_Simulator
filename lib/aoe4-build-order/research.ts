@@ -1,7 +1,8 @@
+import { LAST_AGE, advanceAge } from './age-up';
 import type { GameData, SnapshotEntry } from './data';
-import { classifyTech } from './effects';
+import { classifyTech, isAgeUpTech } from './effects';
 import type { EffectState } from './effects';
-import { canAffordHeld, costOf, heldNeed, instanceFree, markCompleted, payCost, recordUnits } from './engine-common';
+import { canAffordHeld, costOf, heldNeed, instanceFree, markCompleted, payCost, recordUnits, ruleContext } from './engine-common';
 import { researchMarker } from './markers';
 import type { BuildOrder, BuildOrderNote } from './model';
 import type { BuildingInstance, EngineState, PaidItem, StepHandler } from './simulate';
@@ -20,6 +21,9 @@ function researchItem(entry: SnapshotEntry, index: number): PaidItem {
       convertUnits(state, entry);
       state.researched.add(entry.baseId);
       state.markers.push(researchMarker(entry, state.time, state.data.upgradeTargets.get(entry.baseId)?.value));
+      if (isAgeUpTech(entry) && entry.age === state.age && state.age < LAST_AGE) {
+        advanceAge(state, ruleContext(state));
+      }
       markCompleted(state, index);
     },
   };

@@ -69,10 +69,12 @@ Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
 - `wait-detail.ts`: what a waiting step waits for: the builders a handler calls to describe a failed check
   (`ageWait`, `buildingWait`, `busyWait`, `resourceWait`, `villagerWait`, `populationWait`), the key and
   breakdown reason of a detail, and its words (`waitDetailText`). Browser-safe: its only value imports are
-  `model.ts`, `engine-common.ts` and `landmarks.ts`.
+  `model.ts`, `engine-common.ts`, `landmarks.ts` and `effects.ts`.
 - `civ-rules.ts`: the `CivRules` hook interface and `civRules`, the per-civilization lookup. Rules:
   [CivRules seams](../../docs/aoe4-build-order.md#civrules-seams).
 - `landmarks.ts`: the class-name rule that identifies a landmark.
+- `age-up.ts`: `advanceAge`, the one age advance that a landmark's completion and an age-up technology's
+  research completion both take. Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
 - `markers.ts`: chart marker kinds and ordering for age-ups and research; a research marker carries the unit
   line it upgrades.
 - `unit-lines.ts`: `unitLineName`, the display name of a unit line, which `simulate.ts` puts on every

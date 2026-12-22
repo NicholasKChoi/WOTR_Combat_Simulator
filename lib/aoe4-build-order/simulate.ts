@@ -1,5 +1,6 @@
+import { advanceAge } from './age-up';
 import { civRules } from './civ-rules';
-import type { CivRuleContext, CivRules } from './civ-rules';
+import type { CivRules } from './civ-rules';
 import { constructionSeconds } from './construction';
 import type { GameData, SnapshotEntry } from './data';
 import { addIdleArrival, createNodeStock, depletionResults, drawDown, farmIdleWarnings, isDepleted, nextRunOut, recordIdleArrival, recordRunOut, runRefs, sortWarnings } from './depletion';
@@ -7,13 +8,13 @@ import type { IdleArrival, NodeStock } from './depletion';
 import { hasBuilding, modifiedValue } from './effects';
 import type { EffectState } from './effects';
 import type { Resources } from './engine-common';
-import { HOUSE_ID, RESOURCE_TOLERANCE, VILLAGER_ID, canAfford, canAffordHeld, costOf, heldNeed, instanceFree, markCompleted, payCost, recordUnits, villagerWalkSeconds } from './engine-common';
+import { HOUSE_ID, RESOURCE_TOLERANCE, VILLAGER_ID, canAfford, canAffordHeld, costOf, heldNeed, instanceFree, markCompleted, payCost, recordUnits, ruleContext, villagerWalkSeconds } from './engine-common';
 import { formatMinSec } from './format-time';
 import { effectiveGatherRate } from './gather';
 import { planAutoHouse } from './houses';
 import type { HouseDemand } from './houses';
 import { isLandmark } from './landmarks';
-import { ageMarker, compareMarkers } from './markers';
+import { compareMarkers } from './markers';
 import { FINITE_NODE_REFS, NODE_REFS, RESOURCE_KINDS, nodeKindOf } from './model';
 import { productionBuildingSeries } from './production-buildings';
 import { expandRepeats } from './repeat';
@@ -121,6 +122,7 @@ export interface EngineState extends EffectState {
   houseHold: Readonly<Resources> | undefined;
   // Free targets the waiting cursor step keeps idle until all its targets are free; set only by offerSteps.
   held: { step: number; instances: ReadonlySet<BuildingInstance> } | null;
+  readonly ages: SimulationResult['ages'];
   // Buildings under construction, explicit or auto.
   readonly constructing: { baseId: string; completesAt: number }[];
   // Events run in (time, insertion) order.
@@ -157,15 +159,10 @@ interface Engine extends EngineState {
   reactionNeeds: { step: number; cost: Readonly<Resources> }[];
   // Order payments and auto-houses short of resources at the latest instant.
   needs: Resources[];
-  readonly ages: SimulationResult['ages'];
   // Run refs that ran out this instant, recorded once the instant ends.
   readonly runOuts: FiniteNodeRef[];
   // Auto-house fallback candidates: every node ref but the deposits the order never names.
   readonly houseSources: readonly NodeRef[];
-}
-
-function ruleContext(state: EngineState): CivRuleContext {
-  return { data: state.data, inputs: state.inputs, time: state.time };
 }
 
 function aliveVillagers(state: EngineState): number {
@@ -479,17 +476,13 @@ function startConstruction(state: EngineState, job: Construction): void {
 
 function completeConstruction(state: EngineState, job: Construction, completesAt: number): void {
   const { constructing } = state;
-  const { ages } = state as Engine;
   const { entry } = job;
   constructing.splice(constructing.findIndex((item) => item.baseId === entry.baseId && item.completesAt === completesAt), 1);
   const built = addBuildingInstance(state, entry.baseId);
   fillSlots(state, entry.baseId);
   state.rules.onBuildingComplete?.(state, { ...ruleContext(state), baseId: entry.baseId, instance: built.instance });
   if (entry.age === state.age && isLandmark(entry)) {
-    state.age += 1;
-    ages.push({ age: state.age, reachedAt: state.time });
-    state.markers.push(ageMarker(state.age, state.time));
-    state.rules.onAgeAdvance?.(state, { ...ruleContext(state), age: state.age });
+    advanceAge(state, ruleContext(state));
   }
   if (job.step !== null) {
     markCompleted(state, job.step);
@@ -986,8 +979,8 @@ function createEngine({ order, copies }: ExpandedOrder, data: GameData, inputs: 
 
 const BREAKDOWN_REASONS: readonly StepWait[] = ['resources', 'villagers', 'population', 'prerequisite'];
 
-// One entry per target key, keeping the numbers of the interval that created it; an age entry takes a landmark a
-// later interval names, and a later null landmark never clears it.
+// One entry per target key, keeping the numbers of the interval that created it; an age entry takes a landmark or an
+// age-up tech a later interval names, and a later null landmark never clears it.
 function accrueDetail(timing: StepTiming, seconds: number): void {
   const detail = timing.waitingFor;
   if (detail === null) {

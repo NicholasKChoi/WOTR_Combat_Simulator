@@ -207,6 +207,14 @@ describe('build hooks', () => {
         run([house(1, 'sheep'), { action: 'build', building: 'abbey-of-kings', builders: 4, from: 'sheep' }], { game: agesData, start: sixSheep, inputs: noHouses, rules })
         expect(calls).toEqual(['built house#3 count=3 age=1', 'built abbey-of-kings#1 count=1 age=1', 'age 2 state=2 t=100'])
     })
+
+    it('runs onAgeAdvance before the landmark step is completed, and completes it by the next step start', () => {
+        const seen: (number | null)[] = []
+        const rules: CivRules = { onAgeAdvance: (state) => void seen.push(state.steps[0].completedAt) }
+        const result = run([abbey, { action: 'build', building: 'kings-palace', builders: 2, from: 'sheep' }], { game: agesData, start: sixSheep, inputs: noHouses, rules })
+        expect(seen).toEqual([null, 100])
+        expect(result.steps[1].startedAt).toBe(100)
+    })
 })
 
 describe('ages', () => {

@@ -250,8 +250,8 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
     const liveSteps = parsed.ok ? parsed.order.steps : parsed.partial.order.steps
     const stale = useMemo(() => resultsStale({ status, result, shown }, { text, duration, selected }), [status, result, shown, text, duration, selected])
     const annotations = useMemo(
-        () => buildAnnotations({ result, shown, live: { text, duration, selected }, liveSteps, landmarks: activeCatalog.landmarks, stale }),
-        [result, shown, text, duration, selected, liveSteps, activeCatalog.landmarks, stale],
+        () => buildAnnotations({ result, shown, live: { text, duration, selected }, liveSteps, landmarks: activeCatalog.landmarks, ageUpTechs: activeCatalog.ageUpTechs, stale }),
+        [result, shown, text, duration, selected, liveSteps, activeCatalog.landmarks, activeCatalog.ageUpTechs, stale],
     )
     const onActiveStepChange = (step: number | null) => setActive(step === null || result === null ? null : { result, step })
     const activeStep =

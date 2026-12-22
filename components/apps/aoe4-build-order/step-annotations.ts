@@ -132,14 +132,14 @@ export function combineRuns(copies: readonly StepRun[]): StepRun {
     }
 }
 
-export function stepKind(step: BuildStep | undefined, landmarks: readonly string[]): StepKind {
+export function stepKind(step: BuildStep | undefined, landmarks: readonly string[], ageUpTechs: readonly string[]): StepKind {
     switch (step?.action) {
         case undefined:
             return 'other'
         case 'build':
             return landmarks.includes(step.building) ? 'age-up' : 'building'
         case 'research':
-            return 'research'
+            return ageUpTechs.includes(step.tech) ? 'age-up' : 'research'
         case 'produce':
             return step.unit === VILLAGER_ID ? 'villager' : 'military'
         default:
@@ -198,6 +198,7 @@ export interface AnnotationInput {
     live: LiveInput
     liveSteps: readonly BuildStep[]
     landmarks: readonly string[]
+    ageUpTechs: readonly string[]
     stale: boolean
 }
 
@@ -239,7 +240,7 @@ export function buildAnnotations(input: AnnotationInput): BuildAnnotations | nul
         steps: input.liveSteps.map((step, i) => {
             const group = runs[i] === null ? undefined : groups[runs[i]]
             const copies = group === undefined ? [] : group.map(stepRun)
-            return { kind: stepKind(step, input.landmarks), run: copies.length === 0 ? null : combineRuns(copies), copies }
+            return { kind: stepKind(step, input.landmarks, input.ageUpTechs), run: copies.length === 0 ? null : combineRuns(copies), copies }
         }),
     }
 }

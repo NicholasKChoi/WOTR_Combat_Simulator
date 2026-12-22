@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GameData, SnapshotEntry, loadGameData } from './data'
-import { IGNORED_EFFECT_PROPERTIES, SUPPORTED_EFFECT_PROPERTIES, classifyTech, modifiedValue } from './effects'
-import { effectStateOf } from './test-helpers'
+import { IGNORED_EFFECT_PROPERTIES, SUPPORTED_EFFECT_PROPERTIES, classifyTech, isAgeUpTech, modifiedValue } from './effects'
+import { ABBASID, effectStateOf } from './test-helpers'
 
 const data = loadGameData('english')
 const technologies = [...data.byId.values()].filter((e) => e.type === 'technology')
@@ -98,19 +98,9 @@ describe('classifyTech', () => {
             ['only hitpoints effects', [hitpoints], { kind: 'effects-ignored', properties: ['hitpoints'] }],
             ['no effects', [], { kind: 'effects-unmodeled' }],
             ['an unknown effect', [unknown], { kind: 'rejected', code: 'unknown-tech-effect', property: 'unknown' }],
-        ])('is rejected as unmodeled-age-up with %s, which without the class classify as before', (_, effects, without) => {
+        ])('with %s classifies as the same entry without the class', (_, effects, without) => {
             expect(classifyTech(fixture(['scar_dark_age_upgrade'], effects), data)).toEqual(without)
-            expect(classifyTech(fixture(['scar_dark_age_upgrade', 'age_up_upgrade'], effects), data)).toEqual({
-                kind: 'rejected',
-                code: 'unmodeled-age-up',
-                property: 'age_up_upgrade',
-            })
-        })
-
-        it('is matched on the whole class, so English scar_*_age_upgrade technologies are not age-ups', () => {
-            const scarAgeTechs = technologies.filter((t) => t.classes.some((c) => /^scar_.*_age_upgrade$/.test(c)))
-            expect(scarAgeTechs.length).toBeGreaterThan(0)
-            expect(scarAgeTechs.filter((t) => (classifyTech(t, data) as { code?: string }).code === 'unmodeled-age-up').map((t) => t.id)).toEqual([])
+            expect(classifyTech(fixture(['scar_dark_age_upgrade', 'age_up_upgrade'], effects), data)).toEqual(without)
         })
     })
 
@@ -137,6 +127,26 @@ describe('classifyTech', () => {
             'horticulture', 'lumber-preservation', 'precision-cross-breeding', 'shaft-mining', 'specialized-pick',
             'survival-techniques', 'wheelbarrow',
         ])
+    })
+})
+
+describe('isAgeUpTech', () => {
+    const abbasidAgeUps = [...ABBASID.byId.values()].filter((e) => e.type === 'technology' && e.classes.includes('age_up_upgrade'))
+
+    it('holds for every Abbasid technology with the age-up class, and only for those', () => {
+        expect(abbasidAgeUps).toHaveLength(16)
+        expect([...ABBASID.byId.values()].filter(isAgeUpTech)).toEqual(abbasidAgeUps)
+    })
+
+    it('does not hold for an upgrade with the age-up class', () => {
+        const upgrade = [...ABBASID.byId.values()].find((e) => e.type === 'upgrade')!
+        expect(isAgeUpTech({ ...upgrade, classes: [...upgrade.classes, 'age_up_upgrade'] })).toBe(false)
+    })
+
+    it('matches the whole class, so no English technology, scar_*_age_upgrade ones included, is an age-up', () => {
+        const scarAgeTechs = technologies.filter((t) => t.classes.some((c) => /^scar_.*_age_upgrade$/.test(c)))
+        expect(scarAgeTechs.length).toBeGreaterThan(0)
+        expect(technologies.filter(isAgeUpTech).map((t) => t.id)).toEqual([])
     })
 })
 

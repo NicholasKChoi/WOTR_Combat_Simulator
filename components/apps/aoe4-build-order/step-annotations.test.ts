@@ -50,7 +50,7 @@ describe('stepKind', () => {
     const kindOf = (line: string) => {
         const parsed = parseBuildOrderText(`start -> sheep\n${line}`)
         if (!parsed.ok) throw new Error('fixture must parse')
-        return stepKind(parsed.order.steps[0], LANDMARKS)
+        return stepKind(parsed.order.steps[0], LANDMARKS, [])
     }
 
     it.each<[string, StepKind]>([
@@ -67,7 +67,18 @@ describe('stepKind', () => {
     })
 
     it('maps a missing step to other', () => {
-        expect(stepKind(undefined, LANDMARKS)).toBe('other')
+        expect(stepKind(undefined, LANDMARKS, [])).toBe('other')
+    })
+
+    it.each<[string, readonly string[], StepKind]>([
+        ['research economic-wing', ['economic-wing'], 'age-up'],
+        ['research economic-wing', [], 'research'],
+        ['research wheelbarrow', ['economic-wing'], 'research'],
+        ['build kings-palace from wood', ['economic-wing'], 'age-up'],
+    ])('classifies %j with age-up techs %j as %s', (line, ageUpTechs, kind) => {
+        const parsed = parseBuildOrderText(`start -> sheep\n${line}`)
+        if (!parsed.ok) throw new Error('fixture must parse')
+        expect(stepKind(parsed.order.steps[0], LANDMARKS, ageUpTechs)).toBe(kind)
     })
 })
 
@@ -136,6 +147,7 @@ function runInput(overrides: Partial<AnnotationInput> = {}, steps: StepTiming[] 
         live,
         liveSteps: stepsOf(A, B, C),
         landmarks: LANDMARKS,
+        ageUpTechs: [],
         stale: false,
         ...overrides,
     }
@@ -166,6 +178,10 @@ describe('buildAnnotations', () => {
         const result = buildAnnotations(input)
         expect(result?.steps.map((s) => s.run)).toEqual([null, null, null])
         expect(result?.steps.map((s) => s.kind)).toEqual(['villager', 'research', 'building'])
+    })
+
+    it('reads a research step of a tech in ageUpTechs as an age-up', () => {
+        expect(buildAnnotations(runInput({ ageUpTechs: ['wheelbarrow'] }))?.steps.map((s) => s.kind)).toEqual(['villager', 'age-up', 'building'])
     })
 
     it('moves the old timing onto the shifted row and leaves an edited step bare', () => {

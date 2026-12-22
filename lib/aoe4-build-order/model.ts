@@ -168,11 +168,14 @@ interface WaitBuilding {
 }
 
 /**
- * What a waiting step waits for (Outputs). `buildings` has at least one item; `short` has at least one key, each a
- * whole number of at least 1. `building-busy.every` is true only for a produce with no instance on two or more
- * instances, and then `instance` is null and `buildings` has one item.
+ * What a waiting step waits for (Outputs). `age.landmark` is the landmark of the current age under construction or
+ * the age-up tech of the current age in research that completes first, or null. `buildings` has at least one item;
+ * `short` has at least one key, each a whole number of at least 1. `building-busy.every` is true only for a produce
+ * with no instance on two or more instances, and then `instance` is null and `buildings` has one item.
  */
 export type StepWaitDetail =
+  // landmark: the landmark under construction or the age-up tech in research that completes first; null when the
+  // age is not the next one or neither is in progress.
   | { kind: 'age'; age: 2 | 3 | 4; landmark: WaitBuilding | null }
   | { kind: 'building'; buildings: WaitBuilding[]; instance: number | null }
   | { kind: 'building-busy'; buildings: WaitBuilding[]; instance: number | null; every: boolean }
@@ -256,7 +259,7 @@ export type SimWarning =
 
 /** A problem with the input: a code, a message and where it is (Build order input). */
 export interface BuildOrderIssue {
-  code: 'syntax' | 'unknown-trigger-kind' | 'unknown-id' | 'unsupported-tech' | 'unknown-tech-effect' | 'unmodeled-age-up' | 'out-of-range' | 'invalid';
+  code: 'syntax' | 'unknown-trigger-kind' | 'unknown-id' | 'unsupported-tech' | 'unknown-tech-effect' | 'out-of-range' | 'invalid';
   message: string;
   step?: number;
   line?: number;
@@ -281,12 +284,12 @@ export interface BuildOrderLines {
   steps: number[];
 }
 
-/** How the engine treats a technology or upgrade: supported, effects ignored or unmodeled, or rejected with the property or class that rejects it (Technologies). */
+/** How the engine treats a technology or upgrade: supported, effects ignored or unmodeled, or rejected with the effect property, or `upgradeTargets`, that rejects it (Technologies). */
 export type TechSupport =
   | { kind: 'supported' }
   | { kind: 'effects-ignored'; properties: string[] }
   | { kind: 'effects-unmodeled' }
-  | { kind: 'rejected'; code: 'unsupported-tech' | 'unknown-tech-effect' | 'unmodeled-age-up'; property: string };
+  | { kind: 'rejected'; code: 'unsupported-tech' | 'unknown-tech-effect'; property: string };
 
 /** A hand-entered effect row that adds to the snapshot's effects, with what grants it and when it applies (Model rules). */
 export interface OverlayEffect extends SnapshotEffect {

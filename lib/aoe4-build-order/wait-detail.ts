@@ -1,3 +1,4 @@
+import { isAgeUpTech } from './effects';
 import { RESOURCE_TOLERANCE } from './engine-common';
 import type { Resources } from './engine-common';
 import { isLandmark } from './landmarks';
@@ -12,22 +13,45 @@ function named(state: Pick<EngineState, 'data'>, baseId: string): Named {
   return { baseId, name: state.data.byBaseId.get(baseId)?.[0]?.name ?? baseId };
 }
 
+type Advancing = Named & { completesAt: number };
+
+function landmarksUnderConstruction(state: EngineState): Advancing[] {
+  return state.constructing
+    .filter((item) => {
+      const entry = state.data.byBaseId.get(item.baseId)?.[0];
+      return entry !== undefined && isLandmark(entry) && entry.age === state.age;
+    })
+    .map((item) => ({ ...named(state, item.baseId), completesAt: item.completesAt }));
+}
+
+function ageUpTechsInResearch(state: EngineState): Advancing[] {
+  const items: Advancing[] = [];
+  for (const list of state.instances.values()) {
+    for (const instance of list) {
+      const entry = instance.paid[0]?.entry;
+      if (instance.busyUntil !== null && entry !== undefined && isAgeUpTech(entry) && entry.age === state.age) {
+        items.push({ baseId: entry.baseId, name: entry.name, completesAt: instance.busyUntil });
+      }
+    }
+  }
+  return items;
+}
+
 // Earliest completesAt first, ties by baseId in code-unit order.
 function nextLandmark(state: EngineState): Named | null {
-  let picked: { baseId: string; completesAt: number } | undefined;
-  for (const item of state.constructing) {
-    const entry = state.data.byBaseId.get(item.baseId)?.[0];
-    if (!entry || !isLandmark(entry) || entry.age !== state.age) {
-      continue;
-    }
+  let picked: Advancing | undefined;
+  for (const item of [...landmarksUnderConstruction(state), ...ageUpTechsInResearch(state)]) {
     if (!picked || item.completesAt < picked.completesAt || (item.completesAt === picked.completesAt && item.baseId < picked.baseId)) {
       picked = item;
     }
   }
-  return picked ? named(state, picked.baseId) : null;
+  return picked ? { baseId: picked.baseId, name: picked.name } : null;
 }
 
-/** A wait for an age; names the landmark of the current age under construction that completes first, only when the age is the next one (Outputs). */
+/**
+ * A wait for an age; only when the age is the next one, names what advances it first: a landmark of the current age
+ * under construction or an age-up tech of the current age in research, whichever completes first (Outputs).
+ */
 export function ageWait(state: EngineState, age: number): StepWaitDetail {
   return { kind: 'age', age: age as Age, landmark: age === state.age + 1 ? nextLandmark(state) : null };
 }
