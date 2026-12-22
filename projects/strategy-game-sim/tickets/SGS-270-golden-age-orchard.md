@@ -129,3 +129,9 @@ Source: reports/SGS-270-acceptance-test-9.md; passed tips: review=c02a0a89403797
 
 ### Required fixes
 - [x] acceptance/aoe4-abbasid-documented-api.spec.ts:48 - the loop over `WING_IDS` requires a research note for every age-up tech; the administration wing now yields none. Exclude it from the note assertion (assert `notes` has no entry for its step) and keep the 200 and schema validation for it.
+
+## Rework 3 - 2026-12-22 (rebase)
+Source: reports/rebase-behind-sgs-270-golden-age-orchard-1.md; passed tips: none; bounced tip: 5fd8a639ace0abe64073eb5c4694cdb0640b124c
+
+### Required fixes
+- [x] Merge `origin/main` into `sgs-270-golden-age-orchard` as a merge commit, resolve the conflicts, fix what the base change broke, and run the tests. The PR is open: never rebase or force-push the branch.
