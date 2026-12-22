@@ -370,10 +370,10 @@ test.describe('real responses against the schemas', () => {
     expectInvalid('SimulateError', mutated)
   })
 
-  test('a real 400 for an Abbasid wing research step validates with its unmodeled-age-up issue', async ({ request }) => {
+  test('a real 200 for an Abbasid wing research step validates', async ({ request }) => {
     const order = { civ: 'abbasid', name: 'Wing', start: START, steps: [PRODUCE, { action: 'research', tech: 'culture-wing' }] }
-    const body = await expect400(request, { buildOrder: order })
-    expect(body.issues.map((i: BuildOrderIssue) => i.code)).toEqual(['unmodeled-age-up'])
+    const body = await expect200(request, { buildOrder: order })
+    expect(body.notes).toContainEqual(expect.objectContaining({ code: 'tech-effect-ignored', step: 1, tech: 'culture-wing' }))
   })
 })
 

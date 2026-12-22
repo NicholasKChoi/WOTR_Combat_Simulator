@@ -28,14 +28,18 @@ test.describe('the simulate API on an Abbasid order', () => {
     expect(body.steps.map((step: { status: string }) => step.status)).toEqual(['completed', 'completed', 'completed'])
   })
 
-  test('a wing research step is rejected as an age-up the simulator does not model', async ({ request }) => {
-    const steps = [...DARK_AGE_ORDER.steps, { action: 'research', tech: 'military-wing' }]
-    const response = await postSimulate(request, { buildOrder: { ...DARK_AGE_ORDER, steps } }, WARM_UP_TIMEOUT_MS)
-    expect(response.status()).toBe(400)
+  test('a Dark Age wing research step simulates, and its completion advances to the Feudal Age', async ({ request }) => {
+    const steps = [...DARK_AGE_ORDER.steps, { action: 'move', count: 2, from: 'wood', to: 'gold' }, { action: 'research', tech: 'military-wing' }]
+    const response = await postSimulate(request, { buildOrder: { ...DARK_AGE_ORDER, steps }, inputs: { durationSeconds: 600 } }, WARM_UP_TIMEOUT_MS)
+    expect(response.status(), await response.text()).toBe(200)
     const body = await response.json()
-    expectValid('SimulateError', body)
-    expect(body.issues).toEqual([
-      { code: 'unmodeled-age-up', message: 'steps[3]: technology "military-wing" is an age-up the simulator does not model yet', step: 3 },
+    expectValid('SimulationResult', body)
+    const done = body.steps[4].completedAt
+    expect(body.steps[4].status).toBe('completed')
+    expect(body.ages).toEqual([
+      { age: 1, reachedAt: 0 },
+      { age: 2, reachedAt: done },
     ])
+    expect(body.markers.filter((m: { kind: string }) => m.kind === 'age-up')).toEqual([{ kind: 'age-up', label: 'Feudal', at: done }])
   })
 })

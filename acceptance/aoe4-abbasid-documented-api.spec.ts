@@ -2,7 +2,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { test, expect } from '@playwright/test'
 import { SIMULATE_PATH, postSimulate } from './helpers'
-import { schemas, spec } from './openapi-schemas'
+import { expectValid, schemas, spec } from './openapi-schemas'
 
 // next dev compiles the route on its first request, which can take longer than a simulation.
 const WARM_UP_TIMEOUT_MS = 60_000
@@ -19,8 +19,11 @@ const WING_IDS: string[] = [
 ]
 
 test.describe('the Abbasid parts of the simulate API document', () => {
-  test('the issue-code enum lists unmodeled-age-up', () => {
-    expect(schemas.BuildOrderIssue.properties.code.enum).toContain('unmodeled-age-up')
+  test('the issue-code enum and its description do not list unmodeled-age-up', () => {
+    const code = schemas.BuildOrderIssue.properties.code
+    expect(code.enum).toContain('unknown-tech-effect')
+    expect(code.enum).not.toContain('unmodeled-age-up')
+    expect(code.description).not.toContain('unmodeled-age-up')
   })
 
   test('the abbasid request example and its 200 example are both for the abbasid civ', () => {
@@ -35,15 +38,14 @@ test.describe('every Abbasid age-up technology', () => {
   })
 
   for (const tech of WING_IDS) {
-    test(`researching ${tech} answers 400 with the unmodeled-age-up issue naming it`, async ({ request }) => {
+    test(`researching ${tech} answers 200 and validates`, async ({ request }) => {
       const { buildOrder } = requestExample.value
       const steps = [...buildOrder.steps, { action: 'research', tech }]
       const response = await postSimulate(request, { buildOrder: { ...buildOrder, steps } }, WARM_UP_TIMEOUT_MS)
-      expect(response.status()).toBe(400)
-      const { issues } = await response.json()
-      expect(issues).toEqual([
-        { code: 'unmodeled-age-up', message: `steps[${steps.length - 1}]: technology "${tech}" is an age-up the simulator does not model yet`, step: steps.length - 1 },
-      ])
+      expect(response.status(), await response.text()).toBe(200)
+      const body = await response.json()
+      expectValid('SimulationResult', body)
+      expect(body.notes.map((n: { step: number; tech: string }) => [n.step, n.tech])).toContainEqual([steps.length - 1, tech])
     })
   }
 })

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GameData, SnapshotEntry } from './data';
-import { classifyTech } from './effects';
+import { classifyTech, isAgeUpTech } from './effects';
 import { VILLAGER_ID } from './engine-common';
 import { FINITE_NODE_REFS, GATHER_NODES, MAX_DEPOSITS, NODE_REFS, RESOURCE_KINDS, nodeKindOf, shortText } from './model';
 import type {
@@ -157,9 +157,9 @@ export function nodeRefIssue(value: unknown, finiteOnly: boolean): NodeRefProble
   return null;
 }
 
-type RejectedTech = { code: 'unsupported-tech' | 'unknown-tech-effect' | 'unmodeled-age-up'; property: string };
+type RejectedTech = { code: 'unsupported-tech' | 'unknown-tech-effect'; property: string };
 
-/** What validation and the editor read from the game data: the step options plus start, rejected-tech, landmark and default-input facts (Build order input). */
+/** What validation and the editor read from the game data: the step options plus start, rejected-tech, landmark, age-up tech and default-input facts (Build order input). */
 export interface BuildOrderCatalog extends StepOptions {
   civ: CivId;
   // The game patch of the data, stamped on every saved record.
@@ -169,12 +169,14 @@ export interface BuildOrderCatalog extends StepOptions {
   defaultStart: BuildStart;
   // Starting buildings that produce villagers: start.rally is required when non-empty.
   startVillagerProducers: readonly string[];
-  // Every tech baseId with an entry classifyTech rejects, with the first rejection by age: its code and the property or class that rejects it.
+  // Every tech baseId with an entry classifyTech rejects, with the first rejection by age: its code and the property that rejects it.
   rejectedTechs: Readonly<Record<string, RejectedTech>>;
   // Every unit baseId, producible or not, so an unproducible unit reads "cannot produce" rather than unknown.
   units: readonly string[];
   // Building baseIds with a landmark class, sorted.
   landmarks: readonly string[];
+  // Technology baseIds with an age-up entry (isAgeUpTech), sorted.
+  ageUpTechs: readonly string[];
   // The inputs defaults that come from the data rather than INPUT_DEFAULTS.
   inputDefaults: Readonly<Pick<SimInputs, 'trips' | 'walkSeconds' | 'nodeAmounts'>>;
 }
@@ -229,6 +231,10 @@ export function buildOrderCatalog(data: GameData): BuildOrderCatalog {
     units: [...data.byBaseId].filter(([, entries]) => entries.some((entry) => entry.type === 'unit')).map(([baseId]) => baseId),
     landmarks: [...data.byBaseId]
       .filter(([, entries]) => entries.some((entry) => entry.type === 'building' && isLandmark(entry)))
+      .map(([baseId]) => baseId)
+      .sort(),
+    ageUpTechs: [...data.byBaseId]
+      .filter(([, entries]) => entries.some(isAgeUpTech))
       .map(([baseId]) => baseId)
       .sort(),
     inputDefaults: inputDefaultsOf(data),
@@ -327,7 +333,6 @@ function knownId(name: string, kind: CatalogKind, catalog: BuildOrderCatalog | u
     const id = value as string;
     if (kind === 'tech' && Object.hasOwn(catalog.rejectedTechs, id)) {
       const { code, property } = catalog.rejectedTechs[id];
-      if (code === 'unmodeled-age-up') return { code, text: `technology "${id}" is an age-up the simulator does not model yet` };
       return { code, text: `technology "${id}" is not supported: property ${property}` };
     }
     const ids = { building: catalog.buildings, unit: catalog.units, tech: catalog.techs }[kind];

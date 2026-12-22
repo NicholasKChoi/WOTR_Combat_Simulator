@@ -1,3 +1,4 @@
+import type { CivRuleContext } from './civ-rules';
 import type { SnapshotEntry } from './data';
 import { modifiedValue } from './effects';
 import type { EffectState } from './effects';
@@ -76,6 +77,11 @@ export function villagerWalkSeconds(state: EffectState, walkSeconds: number): nu
 /** Whether an instance can take step `step`: nothing is paid in its queue and it is not held for another step (Model rules). */
 export function instanceFree(state: EngineState, instance: BuildingInstance, step: number): boolean {
   return instance.paid.length === 0 && !(state.held !== null && state.held.step !== step && state.held.instances.has(instance));
+}
+
+/** The context every CivRules hook gets from the engine state: its data, inputs and current time (CivRules seams). */
+export function ruleContext(state: EngineState): CivRuleContext {
+  return { data: state.data, inputs: state.inputs, time: state.time };
 }
 
 /** Marks a step completed at the current time. */

@@ -198,7 +198,6 @@ length (at least 1), and is absent when nothing is that close.
 | `unknown-trigger-kind` | the trigger's `kind` is not `time`, `villagers`, `depleted` or `bank` (an omitted trigger means no condition) (paste: unknown line prefix is `syntax`, and so is a `when` or `whenever` line that matches none of the forms above) |
 | `unknown-id` | a well-formed id not in the civilization's data (unit, producer, building, technology, node, resource, civilization), including an unknown `start` node key; in paste the civ comes from the civ line, and a civ id that is not a `CivId` is a `syntax` issue on that line instead |
 | `unsupported-tech`, `unknown-tech-effect` | a technology rejected by `classifyTech` for its effects or, for an upgrade, a missing upgrade target |
-| `unmodeled-age-up` | a technology that is an age-up the simulator does not model yet (class `age_up_upgrade`, the Abbasid wings) |
 | `out-of-range` | a number outside `SIM_INPUT_BOUNDS` (including a `start.villagers` value outside 0..200 and a trigger `atLeast` outside 0..100,000), a non-integer, or a non-finite number; also a gold deposit number outside 2..8 (Node references) |
 | `invalid` | well-formed, known ids, in range, but a cross-field rule fails (the rules below, and the node-ref cases in Node references) |
 
@@ -537,7 +536,7 @@ A `SimulationResult` holds:
 - `ages`: each age reached and its `reachedAt` time.
 - `markers`: `ChartMarker`s (`kind`, `label`, `at`, and `unit` when set) for the charts: one `age-up` marker per age reached after
   the start age (label `Feudal`, `Castle` or `Imperial`, `at` its `reachedAt`) and one per completed research
-  (label the tech's `baseId`, `at` the step's `completedAt`). `age-up` comes only from a landmark; a research
+  (label the tech's `baseId`, `at` the step's `completedAt`). `age-up` comes from a landmark or an age-up technology (an Abbasid wing), whose research also gets its own research marker at the same `at`; a research
   marker's `kind` is the first match of: `economy` (class `economic_upgrade`), `unit-tier` (a veterancy
   upgrade: type `upgrade` or class `scar_unit_upgrade`), `blacksmith` (produced at the blacksmith), else
   `other`. `unit` is the `baseId` of the unit line a research upgrades, set whenever the researched tech is a
@@ -642,7 +641,7 @@ none), and every count is a whole number:
 
 | `kind` | fields | given when |
 |---|---|---|
-| `age` | `age` (2 to 4), `landmark` (`{ baseId, name }` or `null`) | the entry is above the current age. `produce` and `build` name the entry's age; `research` names the lowest age among the tech's entries. `landmark` is set only when `age` is the next age: the landmark of the current age under construction that completes first (ties by `baseId`) |
+| `age` | `age` (2 to 4), `landmark` (`{ baseId, name }` or `null`) | the entry is above the current age. `produce` and `build` name the entry's age; `research` names the lowest age among the tech's entries. `landmark` is set only when `age` is the next age: the landmark of the current age under construction or the age-up technology of the current age in research (such as `Economic Wing`) that completes first (ties by `baseId`) |
 | `building` | `buildings` (at least one `{ baseId, name }`), `instance` (number or `null`) | no targeted instance exists. `produce` names its producer and its `instance`; `research` names `at`, else every `producedBy` building in snapshot order, with `instance: null` |
 | `building-busy` | `buildings`, `instance`, `every` (boolean) | a targeted instance is not free. `produce` names its producer and its `instance`; `every` is `true` only for a `produce` with no `instance` on two or more instances, which waits for all of them. `research` names the candidate buildings that have an instance, in candidate order, with `instance: null` and `every: false` |
 | `villagers` | `node`, `needed`, `available` | the villagers the step needs at `node` and those gathering or idle there |
@@ -654,7 +653,7 @@ waited for. Each interval the step waits under a `waitBreakdown` reason adds its
 target matches `waitingFor`, or appends an entry. Targets match by kind and, for `age`, the age; for
 `building` and `building-busy`, the buildings and instance (so a missing Barracks and a busy one are two
 entries); `resources`, `villagers` and `population` each have one target. An entry keeps the numbers of
-the interval that created it (and, for `building-busy`, its `every`), except that an `age` entry takes the landmark a later interval names, and a
+the interval that created it (and, for `building-busy`, its `every`), except that an `age` entry takes the landmark or age-up technology a later interval names, and a
 later `null` landmark does not clear it. A target never waited on for any time has no entry. `age`,
 `building` and `building-busy` entries count under `prerequisite`, the others under the reason of the same
 name, so for each reason the seconds of its entries add up to `waitBreakdown`. `waitDetails` is `[]` for a

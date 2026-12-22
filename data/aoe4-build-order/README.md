@@ -211,7 +211,7 @@ engine or the build is tuned, and the page shows them for any run.
   to wood from the 10th villager, and a lumber camp from wood. The House of Wisdom is built without
   advancing the age: the snapshot gives it age 2 but no `age2_landmark1` class, so `rules/abbasid.json`
   sets its entry age to 1 (`entryAgeOverrides`) and `isLandmark` is false for it, so completing it fires no
-  age-up. Omitted: any wing, research and the Golden Age (not modeled). Hand-written values: every step, its
+  age-up. Omitted: any wing and other research, so the build stays in the Dark Age, and the Golden Age (not modeled). Hand-written values: every step, its
   trigger and its builder count are chosen so that every non-reaction step starts and none is stuck on Abbasid
   data in the Dark Age; the 10-villager wood rally and the single house are an arbitrary reasonable opening,
   not taken from a guide.

@@ -2,9 +2,9 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { describe, expect, it } from 'vitest'
 import handler from '../../pages/api/aoe4-build-order/simulate'
 import { listBuilds } from './builds'
-import type { BuildOrderIssue, SimulationResult } from './model'
+import type { BuildOrderIssue, BuildStep, SimulationResult } from './model'
 import { simulateBuildOrder } from './simulate'
-import { ABBASID, ABBASID_DARK_AGE_ORDER, dataForCiv, inputsFor } from './test-helpers'
+import { ABBASID, ABBASID_DARK_AGE_ORDER, at, dataForCiv, inputsFor } from './test-helpers'
 
 function send(method: string, body: unknown): { status: number; headers: Record<string, string>; body: unknown } {
     const sent = { status: 0, headers: {} as Record<string, string>, body: undefined as unknown }
@@ -70,13 +70,24 @@ describe('simulate API with the civ the order names', () => {
         expect(issuesOf(sent)).toContainEqual({ code: 'unknown-id', message: `civ: unknown civ "${civ}"` })
     })
 
-    it('answers a wing research step with the unmodeled-age-up issue and no result', () => {
-        const steps = [...ABBASID_DARK_AGE_ORDER.steps, { action: 'research', tech: 'economic-wing' }]
-        const sent = post({ buildOrder: { ...ABBASID_DARK_AGE_ORDER, steps } })
-        expect(sent.status).toBe(400)
-        expect(issuesOf(sent)).toStrictEqual([
-            { code: 'unmodeled-age-up', message: 'steps[4]: technology "economic-wing" is an age-up the simulator does not model yet', step: 4 },
+    it('answers a wing research step with 200 and a result in which the wing advances the Dark Age', () => {
+        const steps: BuildStep[] = [
+            ...ABBASID_DARK_AGE_ORDER.steps,
+            { trigger: at(120), action: 'rally', producer: 'capital-town-center', to: 'gold' },
+            { action: 'research', tech: 'economic-wing' },
+        ]
+        const order = { ...ABBASID_DARK_AGE_ORDER, steps }
+        const sent = post({ buildOrder: order, inputs: { durationSeconds: 900 } })
+        expect(sent.status).toBe(200)
+        const result = sent.body as SimulationResult
+        expect(JSON.stringify(result)).toBe(JSON.stringify(simulateBuildOrder(order, ABBASID, inputsFor(ABBASID, { durationSeconds: 900 }))))
+        const done = result.steps[5].completedAt
+        expect(done).toBeLessThan(900)
+        expect(result.ages).toEqual([
+            { age: 1, reachedAt: 0 },
+            { age: 2, reachedAt: done },
         ])
+        expect(result.markers.filter((m) => m.kind === 'age-up')).toEqual([{ kind: 'age-up', label: 'Feudal', at: done }])
     })
 })
 

@@ -158,20 +158,27 @@ describe('checkBuildOrder ids and rules', () => {
         const abbasidCatalog = buildOrderCatalog(ABBASID)
         const ageUps = [...ABBASID.byId.values()].filter((e) => e.type === 'technology' && e.classes.includes('age_up_upgrade'))
 
-        it('lists every technology with the age-up class as rejected unmodeled-age-up and never as a tech', () => {
-            expect(ageUps.length).toBeGreaterThan(0)
-            for (const { baseId } of ageUps) {
-                expect(abbasidCatalog.rejectedTechs[baseId]).toStrictEqual({ code: 'unmodeled-age-up', property: 'age_up_upgrade' })
-                expect(abbasidCatalog.techs).not.toContain(baseId)
+        const wingBaseIds = [...new Set(ageUps.map((e) => e.baseId))].sort()
+
+        it('lists every technology with the age-up class as a tech and never as rejected', () => {
+            expect(wingBaseIds).toEqual(['administration-wing', 'culture-wing', 'economic-wing', 'military-wing'])
+            for (const baseId of wingBaseIds) {
+                expect(abbasidCatalog.techs).toContain(baseId)
+                expect(Object.keys(abbasidCatalog.rejectedTechs)).not.toContain(baseId)
             }
         })
 
-        it('reports research of a wing technology as an age-up the simulator does not model', () => {
-            const wing = { action: 'research', tech: 'culture-wing' }
-            const result = checkBuildOrder({ ...order([{ action: 'produce', producer: TC, unit: 'villager' }, wing]), civ: 'abbasid' }, abbasidCatalog)
-            expect(result.ok ? [] : result.issues).toStrictEqual([
-                { code: 'unmodeled-age-up', message: 'steps[1]: technology "culture-wing" is an age-up the simulator does not model yet', step: 1 },
-            ])
+        it.each(['administration-wing', 'culture-wing', 'economic-wing', 'military-wing'])('accepts research of %s with no issue', (tech) => {
+            const result = checkBuildOrder({ ...order([{ action: 'produce', producer: TC, unit: 'villager' }, { action: 'research', tech }]), civ: 'abbasid' }, abbasidCatalog)
+            expect(result.ok ? [] : result.issues).toStrictEqual([])
+        })
+
+        it('lists the age-up techs, sorted, as exactly the wing baseIds, and none for English', () => {
+            expect(abbasidCatalog.ageUpTechs).toEqual(wingBaseIds)
+            const reversed = editGameData((parts) => void parts.snapshot.technologies.reverse(), ABBASID)
+            expect([...reversed.byBaseId.keys()].filter((id) => wingBaseIds.includes(id))).toEqual([...wingBaseIds].reverse())
+            expect(buildOrderCatalog(reversed).ageUpTechs).toEqual(wingBaseIds)
+            expect(catalog.ageUpTechs).toEqual([])
         })
     })
 

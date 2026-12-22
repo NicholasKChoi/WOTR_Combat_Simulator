@@ -14,9 +14,9 @@ The simulator plays an *Age of Empires IV* build order step by step for the civi
 production, gathering, construction, research and age-ups. It returns one deterministic result per build
 order and data set: when each step started and finished and why it waited, series over time of units
 produced, gather rates, resources gathered, floating resources, spending and population, chart markers for age-ups and research,
-and warnings and notes. The civilizations are English and the Abbasid Dynasty (`CIV_IDS`); the Abbasid
-wing age-up is not modeled yet (Technologies), and further civilizations are a later extension through the
-seams in Extension points.
+and warnings and notes. The civilizations are English and the Abbasid Dynasty (`CIV_IDS`); an Abbasid
+House of Wisdom wing is an age-up technology (Ages and landmarks), and further civilizations are a later
+extension through the seams in Extension points.
 
 Unit combat stats are not modeled. There is no combat: blacksmith and other combat technologies and unit
 upgrades cost resources and queue time and mark the charts, but change no unit stat (hitpoints, attack,
@@ -29,7 +29,8 @@ The model treats the game as a small set of ordinary rules:
 - Villager producers (town center, King's Palace) are production buildings. By default each one produces
   villagers continuously ("optimal villagers") until a step changes its order. Each spawned villager walks
   to its producer's rally node.
-- An age-up is a landmark build. There is no separate age-up action.
+- An age-up is a landmark build or the research of an age-up technology (an Abbasid wing). There is no
+  separate age-up action.
 - Every construction pulls its builders off their resource for the whole build time; they gather nothing
   while walking and building. Build time depends on the builder count.
 - A finite node (sheep, berry, deer, boar, gold, stone) holds a starting stock and runs out; farm and wood
@@ -322,6 +323,14 @@ item or a running production time; a unit paid before it spawns as the entry it 
 completion the engine adds the instance, calls `onBuildingComplete`, advances the age, then calls
 `onAgeAdvance`.
 
+A technology entry whose `classes` include the whole class `age_up_upgrade` (`isAgeUpTech`; the Abbasid
+wings, such as `culture-wing-1`; classes such as `scar_castle_age_upgrade` do not match) is an age-up
+technology. It is researched like any technology, at the tier
+of the current age, and its completion advances the age by the landmark's rule: only when the entry's `age`
+equals the current age, through the same step. On its completion the engine records the research (the
+researched entry and `baseId`, and its research marker), then advances the age and calls `onAgeAdvance`,
+then marks the step completed. A wing researched in the last age (tier 4) advances no age.
+
 **Trip model.** A gathering villager repeats a cycle:
 
 `cycle = capacity / rate + walk / moveSpeedMultiplier + dropOffSeconds`, and effective rate = `capacity / cycle`.
@@ -495,7 +504,7 @@ The English farm bonus near a mill is four rows, one per age, with the wiki valu
 - generic military production: any production building queues any unit from the data, with continuous,
   pause and switch orders, and no combat; units produced at the Council Hall pay its discounted cost from
   the snapshot's `productionVariations`;
-- age-ups to all four ages via any landmark;
+- age-ups to all four ages via any landmark or Abbasid House of Wisdom wing;
 - every English technology whose effects use supported properties (gather rate, carry capacity, move
   speed, production speed);
 - combat-only technologies (Blacksmith, University: hitpoints, attack and similar), accepted for cost and
@@ -572,32 +581,32 @@ and `productionSpeed`. `IGNORED_EFFECT_PROPERTIES` are the combat properties (`h
 
 `classifyTech` returns a `TechSupport` by checking, in this order:
 
-1. One of `classes` is `age_up_upgrade` (the Abbasid wings, such as `culture-wing-1`): rejected as
-   `unmodeled-age-up` with `property: 'age_up_upgrade'`, whatever its effects. The match is on the whole
-   class, so classes such as `scar_castle_age_upgrade` do not match.
-2. Any effect `property` is `unknown` (`forestry-1`): rejected as `unknown-tech-effect`.
-3. Any property in neither set, or a supported property whose `effect` is not `change` or `multiply` or
+1. Any effect `property` is `unknown` (`forestry-1`): rejected as `unknown-tech-effect`.
+2. Any property in neither set, or a supported property whose `effect` is not `change` or `multiply` or
    whose `type` is not `passive`: rejected as `unsupported-tech`. `buildTime` is in neither set, so
    `military-academy` and `lightweight-beams` are rejected rather than silently mis-timed.
-4. Any property in `IGNORED_EFFECT_PROPERTIES`: `effects-ignored`. The technology costs resources and
+3. Any property in `IGNORED_EFFECT_PROPERTIES`: `effects-ignored`. The technology costs resources and
    queue time and applies its supported effects. Each research step of it gets one `tech-effect-ignored`
    note naming the ignored properties, reached or not, in step order, worded with the tech's `baseId`
    (`bloomery: its effect on meleeAttack is not simulated; it still costs resources and queue time.`).
-5. Empty or absent `effects` (`admiralty`) and no `OverlayEffect` with `grantedBy` equal to its
+4. Empty or absent `effects` (`admiralty`) and no `OverlayEffect` with `grantedBy` equal to its
    `baseId`: `effects-unmodeled`. It costs resources and queue time like any technology, and each research
    step of it gets one `tech-effect-unmodeled` note with empty `properties`, worded with the tech's
    `baseId` so an API client sees its effect is not simulated (`admiralty: its effect is not simulated; it still
    costs resources and queue time.`). With such an overlay row it is `supported`.
-6. Otherwise: `supported`.
+5. Otherwise: `supported`.
+
+An age-up technology is classified by these same rules; its age-up class rejects nothing. The economic,
+military and culture wings carry a `hitpoints` effect, so they are `effects-ignored` and each research step
+of one gets a `tech-effect-ignored` note naming `hitpoints`; the administration wing has no effects, so it
+is `effects-unmodeled` and gets a `tech-effect-unmodeled` note.
 
 Notes classify a tech by its lowest-age entry, so they depend only on the build order and the data, not on
 the age a step is reached at.
 
 An upgrade (`type: 'upgrade'`) is supported if and only if `upgradeTargets` lists it; otherwise it is
 rejected as `unsupported-tech` with `property: 'upgradeTargets'`. A rejection is a `BuildOrderIssue`
-naming the technology and, for `unsupported-tech` and `unknown-tech-effect`, the property; an
-`unmodeled-age-up` issue names the technology only (`technology "culture-wing" is an age-up the simulator
-does not model yet`).
+naming the technology and the property.
 
 Effects stated only in a technology's description text, beside non-empty `effects`, are not detected.
 
@@ -624,7 +633,7 @@ optional:
 A value hook is `(defaultValue, ctx) => value`; an event hook is `(state, ctx) => void`. The engine calls
 every hook as `rules.hook?.(...) ?? default`, so an absent hook leaves the default behavior.
 `onBuildingComplete` is called once per completed building, after its instance exists, and `onAgeAdvance`
-after a landmark moves the age, in the order given in Ages and landmarks. English and Abbasid need
+after a landmark or an age-up technology moves the age, in the order given in Ages and landmarks. English and Abbasid need
 none: `civRules('english')` and `civRules('abbasid')` return `NO_CIV_RULES`, a frozen `{}`. English bonuses that the data can
 express, such as the farm bonus and the King's Palace bonus, are `OverlayEffect` rows, not hooks.
 
