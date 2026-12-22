@@ -98,6 +98,15 @@ export interface CivData {
   entryAgeOverrides?: Record<string, HandValue<number>>;
   // Gather nodes this civ's villagers cannot gather; a build order naming one fails validation. Absent means none.
   forbiddenNodes?: HandValue<GatherNodeId[]>;
+  // Technology entry id to the effect rows that replace the snapshot's, where upstream's effects are wrong.
+  techEffectOverrides?: Record<string, TechEffectOverride[]>;
+}
+
+/** A hand-entered effect row that replaces a snapshot technology's effects, with its source (Data sources). */
+export interface TechEffectOverride extends SnapshotEffect {
+  select: NonNullable<SnapshotEffect['select']>;
+  source: string;
+  unverified: boolean;
 }
 
 /** The indexed data of one civ that the engine reads; look ids up only through the Maps, since a user id such as __proto__ must find nothing (Data sources). */
@@ -156,17 +165,32 @@ function withEntryAges(entries: SnapshotEntry[], overrides: CivData['entryAgeOve
   return entries.map((entry) => (ages.has(entry.baseId) ? { ...entry, age: ages.get(entry.baseId)! } : entry));
 }
 
+function withTechEffects(entries: SnapshotEntry[], overrides: CivData['techEffectOverrides']): SnapshotEntry[] {
+  const rows = new Map(Object.entries(overrides ?? {}));
+  for (const id of rows.keys()) {
+    const entry = entries.find((e) => e.id === id);
+    if (!entry) {
+      throw new Error(`techEffectOverrides: unknown entry "${id}"`);
+    }
+    if (entry.type !== 'technology') {
+      throw new Error(`techEffectOverrides: "${id}" is not a technology (type ${entry.type})`);
+    }
+  }
+  return entries.map((entry) => (rows.has(entry.id) ? { ...entry, effects: rows.get(entry.id)!.map((row) => ({ ...row })) } : entry));
+}
+
 /**
- * Indexes a snapshot with its rules into GameData, rejecting duplicate ids, unknown starting units and age fixes for unknown entries (Data sources).
+ * Indexes a snapshot with its rules into GameData, rejecting duplicate ids, unknown starting units, age fixes for
+ * unknown entries and effect fixes for unknown or non-technology entries (Data sources).
  * The engine shares one GameData across requests, so everything reachable from it is frozen: a stray write would
  * otherwise leak into later runs and break same-input, same-timings. The snapshot, base and civData passed in are
- * frozen in place; pass copies to keep them writable. An entry whose baseId has an age fix is indexed as a copy,
- * so the snapshot object keeps its upstream age.
+ * frozen in place; pass copies to keep them writable. An entry with an age fix or an effect fix is indexed as a
+ * copy, so the snapshot object keeps its upstream age and effects.
  */
 export function buildGameData(civ: CivId, snapshot: Snapshot, base: BaseRules, civData: CivData): GameData {
-  const entries = withEntryAges(
-    [...snapshot.units, ...snapshot.buildings, ...snapshot.technologies, ...snapshot.upgrades],
-    civData.entryAgeOverrides,
+  const entries = withTechEffects(
+    withEntryAges([...snapshot.units, ...snapshot.buildings, ...snapshot.technologies, ...snapshot.upgrades], civData.entryAgeOverrides),
+    civData.techEffectOverrides,
   );
   const byId = new Map<string, SnapshotEntry>();
   const byBaseId = new Map<string, SnapshotEntry[]>();

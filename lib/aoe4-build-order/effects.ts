@@ -15,6 +15,10 @@ export const SUPPORTED_EFFECT_PROPERTIES: ReadonlySet<string> = new Set([
   'huntCarryCapacity',
   'moveSpeed',
   'productionSpeed',
+  'foodCost',
+  'woodCost',
+  'goldCost',
+  'stoneCost',
 ]);
 
 /** Combat and non-economy effect properties the engine ignores: a tech carrying them still costs resources and queue time (Technologies). */
@@ -119,13 +123,22 @@ function isGranted(grantedBy: string, state: EffectState): boolean {
   return grantedBy === 'civ' || hasBuilding(state, grantedBy) || state.researched.has(grantedBy);
 }
 
-function activeEffects(state: EffectState): (SnapshotEffect | OverlayEffect)[] {
-  const fromTechs = [...state.researchedIds]
-    .map((id) => state.data.byId.get(id)!)
-    .filter((e) => e?.type === 'technology')
-    .flatMap((e) => e.effects ?? []);
-  const fromOverlay = state.data.civData.effects.filter((row) => isGranted(row.grantedBy, state));
-  return [...fromTechs, ...fromOverlay];
+// Completed technologies' effects in research order, then the granted overlay rows; sums and products follow this order.
+function forEachActiveEffect(state: EffectState, visit: (effect: SnapshotEffect | OverlayEffect) => void): void {
+  for (const id of state.researchedIds) {
+    const entry = state.data.byId.get(id);
+    if (entry?.type !== 'technology') {
+      continue;
+    }
+    for (const effect of entry.effects ?? []) {
+      visit(effect);
+    }
+  }
+  for (const row of state.data.civData.effects) {
+    if (isGranted(row.grantedBy, state)) {
+      visit(row);
+    }
+  }
 }
 
 function selects(select: SnapshotEffect['select'], target: ModifierTarget): boolean {
@@ -161,18 +174,48 @@ function conditionWeight(effect: SnapshotEffect | OverlayEffect, target: Modifie
 
 /** Applies the active change and multiply effects of a property to a base value, weighting conditional ones; productionSpeed is a speed, so callers divide the production time by the result (Model rules). */
 export function modifiedValue(base: number, property: string, target: ModifierTarget, state: EffectState): number {
-  let change = 0;
-  let multiplier = 1;
-  for (const effect of activeEffects(state)) {
-    if (effect.property !== property || effect.type !== MODELED_EFFECT_TYPE || !selects(effect.select, target)) {
-      continue;
+  const total = { change: 0, multiplier: 1 };
+  forEachActiveEffect(state, (effect) => {
+    if (effect.property === property) {
+      addEffect(total, effect, target, state);
     }
-    const weight = conditionWeight(effect, target, state);
-    if (effect.effect === 'change') {
-      change += effect.value * weight;
-    } else if (effect.effect === 'multiply') {
-      multiplier *= 1 + (effect.value - 1) * weight;
-    }
+  });
+  return (base + total.change) * total.multiplier;
+}
+
+/** modifiedValue for several properties of one target in a single pass over the active effects: each property's base mapped to its modified value. */
+export function modifiedValues(bases: ReadonlyMap<string, number>, target: ModifierTarget, state: EffectState): Map<string, number> {
+  const totals = new Map<string, EffectTotal>();
+  for (const property of bases.keys()) {
+    totals.set(property, { change: 0, multiplier: 1 });
   }
-  return (base + change) * multiplier;
+  forEachActiveEffect(state, (effect) => {
+    const total = totals.get(effect.property);
+    if (total) {
+      addEffect(total, effect, target, state);
+    }
+  });
+  const values = new Map<string, number>();
+  for (const [property, base] of bases) {
+    const { change, multiplier } = totals.get(property)!;
+    values.set(property, (base + change) * multiplier);
+  }
+  return values;
+}
+
+interface EffectTotal {
+  change: number;
+  multiplier: number;
+}
+
+function addEffect(total: EffectTotal, effect: SnapshotEffect | OverlayEffect, target: ModifierTarget, state: EffectState): void {
+  if (effect.type !== MODELED_EFFECT_TYPE || !selects(effect.select, target)) {
+    return;
+  }
+  const weight = conditionWeight(effect, target, state);
+  if (effect.effect === 'change') {
+    total.change += effect.value * weight;
+  } else if (effect.effect === 'multiply') {
+    total.multiplier *= 1 + (effect.value - 1) * weight;
+  }
 }

@@ -105,5 +105,42 @@
       "source": "fandom \"House of Wisdom\" intro: \"It can be built in the Dark Age\" and infobox Age = Dark Age (read 2026-12-21); the aoe4world snapshot at commit 4152ba7 gives house-of-wisdom-2 age 2",
       "unverified": false
     }
+  },
+  "techEffectOverrides": {
+    "fertile-crescent-2": [
+      {
+        "property": "woodCost",
+        "select": {
+          "id": [
+            "house",
+            "mill",
+            "lumber-camp",
+            "mining-camp",
+            "dock",
+            "town-center"
+          ]
+        },
+        "effect": "multiply",
+        "value": 0.7,
+        "type": "passive",
+        "source": "aoe4world snapshot fertile-crescent-2 at commit 4152ba7: description \"Reduce the cost of Economy buildings and Houses by 30%\" and value 0.7, coded there as foodCost on buildings that cost only wood, so the property is woodCost; town-center is added to the selected ids and farm is left out, since farm-1 has no economy_building class; not checked in game",
+        "unverified": true
+      }
+    ],
+    "agriculture-3": [
+      {
+        "property": "farmGatherRate",
+        "select": {
+          "id": [
+            "villager"
+          ]
+        },
+        "effect": "multiply",
+        "value": 1.15,
+        "type": "passive",
+        "source": "aoe4world snapshot agriculture-3 at commit 4152ba7: description \"Improve Villagers' gathering rate from Farms by +15%\" and value 1.15, coded there as foodGatherRate, which every food node reads, so the property is farmGatherRate, which only the farm node reads; not checked in game",
+        "unverified": true
+      }
+    ]
   }
 }
