@@ -137,7 +137,7 @@ patch stated.
 Abbasid villagers gather berries faster and carry more from them: two civ overlay rows, a `berryGatherRate`
 multiplier and a `berryCarryCapacity` change, both in `rules/abbasid.json`. The berry node lists
 `berryCarryCapacity` among its `capacityProperties`, so the bonus changes no other node's capacity, and English,
-with no such row, gathers berries at the base rate.
+with no such row, has no civ berry bonus.
 
 **Builder scaling.** The construction formula comes from the wiki Villager page, Building construction
 section, with no patch stated; it is unverified.

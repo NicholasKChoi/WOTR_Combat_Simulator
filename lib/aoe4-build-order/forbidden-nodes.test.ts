@@ -9,7 +9,7 @@ import type { BuildOrderIssue } from './model'
 import { buildOrderCatalog, checkBuildOrder, checkSimInputs } from './schema'
 import { stepOptions } from './step-options'
 import { textToBuildOrder } from './text-to-build'
-import { ABBASID, ENGLISH, editGameData, effectStateOf, tripInputsOf } from './test-helpers'
+import { ABBASID, ENGLISH, cycleRate, editGameData, effectStateOf, tripInputsOf } from './test-helpers'
 import type { GameData } from './data'
 
 const TC = 'capital-town-center'
@@ -17,10 +17,6 @@ const abbasidCatalog = buildOrderCatalog(ABBASID)
 const englishCatalog = buildOrderCatalog(ENGLISH)
 
 const withoutOverlay = (game: GameData) => editGameData((parts) => void (parts.civData.effects = []), game)
-
-function cycleRate(capacity: number, rate: number, walk: number, dropOff: number): number {
-    return capacity / (capacity / rate + walk + dropOff)
-}
 
 describe('Abbasid berry bonuses', () => {
     const berry = ABBASID.base.gatherNodes.berry
