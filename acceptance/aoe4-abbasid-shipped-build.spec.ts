@@ -9,12 +9,22 @@ const WARM_UP_TIMEOUT_MS = 60_000
 test.describe.configure({ timeout: 60_000 })
 
 const SHIPPED = listBuilds().filter((build) => build.civ === 'abbasid')
-const ABBASID_BUILD = SHIPPED[0]
+const ABBASID_BUILD = SHIPPED.find((build) => build.name === 'Abbasid Dark Age opening')!
+const ECO_WING_BUILD = SHIPPED.find((build) => build.name === 'Abbasid Eco Wing 2TC')!
 
 test.describe('the shipped Abbasid build through the simulate API', () => {
-  test('exactly one Abbasid build is shipped, after every English build', () => {
-    expect(SHIPPED).toHaveLength(1)
-    expect(listBuilds().at(-1)).toBe(ABBASID_BUILD)
+  test('the Dark Age opening then the Eco Wing 2TC are shipped, after every English build', () => {
+    expect(SHIPPED).toEqual([ABBASID_BUILD, ECO_WING_BUILD])
+    expect(listBuilds().slice(-2)).toEqual(SHIPPED)
+  })
+
+  test('the Eco Wing 2TC simulates past Feudal and answers a valid result with a Feudal entry in ages', async ({ request }) => {
+    const response = await postSimulate(request, { buildOrder: ECO_WING_BUILD, inputs: { durationSeconds: 420 } }, WARM_UP_TIMEOUT_MS)
+    expect(response.status(), await response.text()).toBe(200)
+    const body = await response.json()
+    expectValid('SimulationResult', body)
+    expect(body.civ).toBe('abbasid')
+    expect(body.ages.map((a: { age: number }) => a.age)).toEqual([1, 2])
   })
 
   for (const autoHouses of [true, false]) {
