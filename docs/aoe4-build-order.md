@@ -100,9 +100,11 @@ script and the data test reject an entry whose `costs` has a key outside food, w
 popcap and time, because the engine pays only food, wood, gold and stone, so a new resource cost would go unpaid; the runtime loader does not check it.
 A unit entry's optional `productionVariations` rows each name a producing building (`venue`, a `baseId`) and
 a `costs` object with the same keys as the entry's `costs`; the data test rejects a row whose `costs` has
-another key or a non-numeric value. A unit paid at a building that has a row pays that row's food, wood,
-gold and stone (the snapshot's Council Hall rows are its 10% discount); at any other building it pays its
-entry's `costs`. Its production time and population always come from the entry's `costs`, never from a row.
+another key or a non-numeric value. A unit paid at a building that has a row takes that row's food, wood,
+gold and stone as its base cost (the snapshot's Council Hall rows are its 10% discount); at any other building
+its base cost is its entry's `costs`. Every payment and affordability check then passes that base cost
+through the active cost effects (Overlay effects). Its production time and population always come from the
+entry's `costs`, never from a row.
 
 **Hand-entered rules.** Values the snapshot lacks are entered by hand in `rules/base.json` and one file per civ:
 
@@ -110,14 +112,22 @@ entry's `costs`. Its production time and population always come from the entry's
   capacity, the effect properties that modify them, drop-off buildings and trip seconds), `builderScaling`,
   `maxPopCap` (200), `villagerTarget` (100) and `walkSeconds`.
 - `data/aoe4-build-order/rules/<civ>.json`, the civ's overlay (`english.json`, `abbasid.json`): `startingState`,
-  `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides`. Abbasid has no effects and no
-  upgrade targets yet, so its upgrades are rejected as `unsupported-tech`. `entryAgeOverrides` maps a `baseId` to
+  `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides` and `techEffectOverrides`.
+  Abbasid has no upgrade targets yet, so its upgrades are rejected as `unsupported-tech`; its rules file
+  fixes the snapshot through `entryAgeOverrides` and `techEffectOverrides`. `entryAgeOverrides` maps a `baseId` to
   the age its entries report instead of the snapshot's, for an upstream age that is wrong: Abbasid's
   `house-of-wisdom` is age 1, though upstream says 2. The loader applies it to copies of the entries, in both
-  `byId` and `byBaseId`.
+  `byId` and `byBaseId`. `techEffectOverrides` maps a technology entry `id` to the effect rows that replace
+  its snapshot `effects`, for upstream effects that are wrong; each row is a snapshot effect with a required
+  `select` and its own `source` and `unverified`. The loader applies it to copies of the entries, in both
+  `byId` and `byBaseId`, so classification and evaluation read the replaced effects; an `id` that names no
+  entry, or names an entry that is not a technology, is a load error. Abbasid replaces two:
+  `fertile-crescent-2` becomes `woodCost` `multiply 0.7` on `house`, `mill`, `lumber-camp`, `mining-camp`,
+  `dock` and `town-center` (upstream codes it as `foodCost` on buildings that cost wood), and `agriculture-3`
+  becomes `farmGatherRate` `multiply 1.15` on `villager` (upstream's `foodGatherRate` raised every food node).
 
 Every hand-entered value carries its own `source` and its own `unverified` label: as a `HandValue`, or,
-for an overlay effect row, as fields of the `OverlayEffect` itself. The overlay effect rows, the trip walk and
+for an overlay effect row or a `techEffectOverrides` row, as fields of the row itself. The overlay effect rows, the trip walk and
 drop-off defaults, the six starting node amounts, the English upgrade targets, and the English starting age,
 resources and villagers are labeled unverified. Not every value is: the sheep, deer and boar carry capacities are observed in game,
 the English starting scout and building and its four supply values (Capital Town Center, Town Center,
@@ -468,7 +478,8 @@ construction that finishes within the window counts toward the planner's headroo
 starts after auto-houses already cover the demand adds a surplus house. With `autoHouses: false` no auto-house is built, and before the population
 limit lifts production blocks at supply until a `build house` step adds more. No warning reports production held at the supply limit.
 
-**Farms and mill coverage.** A farm costs its snapshot cost. The simulation lets one villager gather per
+**Farms and mill coverage.** A farm costs its snapshot cost passed through the active cost effects, like
+any building; Fertile Crescent does not select it, so an Abbasid farm stays at full price. The simulation lets one villager gather per
 built farm (one per instance of `gatherNodes.farm.createdBy`, starting farms included), with no input to turn
 this off. As a simulation rule, a villager that arrives, or starts, at `farm` with every farm taken waits idle
 there and is put on the next farm built, the instant it completes; this is how the simulator models extra
@@ -494,6 +505,17 @@ The English farm bonus near a mill is four rows, one per age, with the wiki valu
 +30% by age, unverified. The King's Palace villager production bonus, +10%, is a `productionSpeed`
 `multiply 1.1` row on `villager`, granted by `kings-palace` and conditioned on `producer: 'kings-palace'`.
 
+`foodCost`, `woodCost`, `goldCost` and `stoneCost` modify what an entry costs. For each resource, the
+per-unit base (the producer's `productionVariations` row when there is one, else the entry's `costs`) is
+modified by that resource's cost property, floored at 0, then multiplied by the unit count; costs are not
+rounded. The target of a cost property is the entry being paid for, and its classes include the entry's
+`type` (`technology`, `unit`, `building`, `upgrade`), so Preservation of Knowledge's selector, the class
+`technology`, makes every technology 20% cheaper, House of Wisdom wings included, and no `upgrade`. The
+type is added for cost properties only; no other property's target gains it. Every payment, step reserve,
+order need, auto-house hold and auto-house plan reads the modified cost, so a cost technology completing
+while a step waits on resources makes the step re-check at the new price at that instant. English data has
+no cost effect, so every English cost is its snapshot cost.
+
 **Coverage.** Modeled:
 
 - villager production (town center, King's Palace +10%), continuous until `villagerTarget` (100) villagers;
@@ -505,8 +527,8 @@ The English farm bonus near a mill is four rows, one per age, with the wiki valu
   pause and switch orders, and no combat; units produced at the Council Hall pay its discounted cost from
   the snapshot's `productionVariations`;
 - age-ups to all four ages via any landmark or Abbasid House of Wisdom wing;
-- every English technology whose effects use supported properties (gather rate, carry capacity, move
-  speed, production speed);
+- every technology whose effects use supported properties (gather rate, carry capacity, move
+  speed, production speed, and the food, wood, gold and stone cost);
 - combat-only technologies (Blacksmith, University: hitpoints, attack and similar), accepted for cost and
   queue time with the effect ignored; technologies whose effects aoe4world lists as `unknown` (such as
   `forestry-1`) are rejected with a clear error;
@@ -575,8 +597,8 @@ No item in a result has `error`: an invalid request is rejected before any simul
 ## Technologies
 
 `SUPPORTED_EFFECT_PROPERTIES` are `foodGatherRate`, `woodGatherRate`, `goldGatherRate`, `stoneGatherRate`,
-`farmGatherRate`, `berryGatherRate`, `huntGatherRate`, `carryCapacity`, `huntCarryCapacity`, `moveSpeed`
-and `productionSpeed`. `IGNORED_EFFECT_PROPERTIES` are the combat properties (`hitpoints`, `meleeAttack`,
+`farmGatherRate`, `berryGatherRate`, `huntGatherRate`, `carryCapacity`, `huntCarryCapacity`, `moveSpeed`,
+`productionSpeed`, `foodCost`, `woodCost`, `goldCost` and `stoneCost`. `IGNORED_EFFECT_PROPERTIES` are the combat properties (`hitpoints`, `meleeAttack`,
 `rangedArmor` and others), enumerated from the snapshot's English technologies in `effects.ts`.
 
 `classifyTech` returns a `TechSupport` by checking, in this order:

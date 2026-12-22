@@ -14,6 +14,10 @@ export const SUPPORTED_EFFECT_PROPERTIES: ReadonlySet<string> = new Set([
   'huntCarryCapacity',
   'moveSpeed',
   'productionSpeed',
+  'foodCost',
+  'woodCost',
+  'goldCost',
+  'stoneCost',
 ]);
 
 /** Combat and non-economy effect properties the engine ignores: a tech carrying them still costs resources and queue time (Technologies). */

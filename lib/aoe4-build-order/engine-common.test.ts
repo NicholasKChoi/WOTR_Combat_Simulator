@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { canAfford, canAffordHeld, costOf, heldNeed, markCompleted, payCost, villagerWalkSeconds } from './engine-common'
+import type { SnapshotEffect } from './data'
+import { canAfford, canAffordHeld, costOf, heldNeed, markCompleted, modifiedCostOf, payCost, villagerWalkSeconds } from './engine-common'
+import type { OverlayEffect } from './model'
 import type { EngineState } from './simulate'
-import { ENGLISH, effectStateOf, researchedOf } from './test-helpers'
+import { ABBASID, ENGLISH, editGameData, effectStateOf, researchedOf } from './test-helpers'
 
 const cost = { food: 50, wood: 25, gold: 0, stone: 0 }
 
@@ -54,6 +56,138 @@ describe('costOf', () => {
         ['the entry costs with no producer', undefined, longbowman.costs],
     ])('takes %s', (_, producer, costs) => {
         expect(costOf(longbowman, 2, producer)).toEqual({ food: costs.food * 2, wood: costs.wood * 2, gold: costs.gold * 2, stone: costs.stone * 2 })
+    })
+})
+
+const costRow = (property: string, effect: string, value: number, select: SnapshotEffect['select']): OverlayEffect => ({
+    property,
+    select,
+    effect,
+    value,
+    type: 'passive',
+    grantedBy: 'civ',
+    source: 'test',
+    unverified: true,
+})
+const withRows = (rows: OverlayEffect[]) => editGameData((parts) => void parts.civData.effects.push(...rows))
+
+describe('modifiedCostOf', () => {
+    it('equals costOf for every English entry at every producer it can be paid at, with every tech researched and every building built', () => {
+        const entries = [...ENGLISH.byId.values()]
+        const everything = effectStateOf({
+            age: 4,
+            buildings: new Map(entries.filter((e) => e.type === 'building').map((e) => [e.baseId, 1])),
+            researched: new Set(entries.map((e) => e.baseId)),
+            researchedIds: new Set(entries.map((e) => e.id)),
+        })
+        const venues = entries.flatMap((e) => e.productionVariations ?? []).map((row) => row.venue)
+        expect(venues).toContain('council-hall')
+        for (const entry of entries) {
+            for (const producer of new Set([undefined, ...entry.producedBy, ...(entry.productionVariations ?? []).map((row) => row.venue)])) {
+                expect(modifiedCostOf(entry, 3, producer, everything), `${entry.id} at ${producer}`).toEqual(costOf(entry, 3, producer))
+            }
+        }
+    })
+
+    it('applies the change and then the multiplier to the per-unit cost, and scales the result by the unit count', () => {
+        const game = withRows([costRow('foodCost', 'change', 10, { id: ['villager'] }), costRow('foodCost', 'multiply', 0.7, { id: ['villager'] })])
+        const villager = game.byBaseId.get('villager')![0]
+        expect(villager.costs.food).toBe(50)
+        const cost = modifiedCostOf(villager, 3, undefined, effectStateOf({ data: game }))
+        expect(cost.food).toBeCloseTo((50 + 10) * 0.7 * 3, 9)
+        expect({ ...cost, food: 0 }).toEqual({ food: 0, wood: 0, gold: 0, stone: 0 })
+    })
+
+    it("takes a producer's row as the base the effects apply to", () => {
+        const game = withRows([costRow('woodCost', 'multiply', 0.5, { id: ['longbowman'] })])
+        const longbowman = game.byId.get('longbowman-2')!
+        const row = longbowman.productionVariations!.find((r) => r.venue === 'council-hall')!.costs
+        expect(row.wood).not.toBe(longbowman.costs.wood)
+        expect(modifiedCostOf(longbowman, 2, 'council-hall', effectStateOf({ data: game, age: 2 }))).toEqual({
+            food: row.food * 2,
+            wood: row.wood * 0.5 * 2,
+            gold: row.gold * 2,
+            stone: row.stone * 2,
+        })
+    })
+
+    it('floors a resource at 0 when a change exceeds its cost', () => {
+        const game = withRows([costRow('foodCost', 'change', -80, { id: ['villager'] })])
+        const villager = game.byBaseId.get('villager')![0]
+        expect(modifiedCostOf(villager, 2, undefined, effectStateOf({ data: game }))).toEqual({ food: 0, wood: 0, gold: 0, stone: 0 })
+    })
+
+    describe('after Preservation of Knowledge', () => {
+        const before = effectStateOf({ data: ABBASID })
+        const after = effectStateOf({ data: ABBASID, ...researchedOf(['preservation-of-knowledge'], ABBASID) })
+
+        it.each([
+            ['a wing', 'economic-wing-1', 0.8],
+            ['an ordinary technology costing wood and gold', 'wheelbarrow-1', 0.8],
+            ['an ordinary technology costing food and gold', 'fertile-crescent-2', 0.8],
+            ['an upgrade', 'elite-archers-4', 1],
+            ['a unit', 'villager-1', 1],
+            ['a building', 'house-1', 1],
+        ])('discounts %s by the factor %s on food, wood and gold', (_, id, factor) => {
+            const entry = ABBASID.byId.get(id)!
+            expect(entry.costs.food + entry.costs.wood + entry.costs.gold).toBeGreaterThan(0)
+            const raw = costOf(entry, 1)
+            expect(modifiedCostOf(entry, 1, undefined, before)).toEqual(raw)
+            const cost = modifiedCostOf(entry, 1, undefined, after)
+            for (const kind of ['food', 'wood', 'gold'] as const) {
+                expect(cost[kind], kind).toBeCloseTo(raw[kind] * factor, 9)
+            }
+            expect(cost.stone).toBe(raw.stone)
+        })
+    })
+
+    it('adds the entry type as a class for cost properties only', () => {
+        const unitClass = [['unit']]
+        const game = withRows([costRow('foodCost', 'multiply', 0.5, { class: unitClass }), costRow('moveSpeed', 'multiply', 2, { class: unitClass })])
+        const villager = game.byBaseId.get('villager')![0]
+        expect(villager.classes).not.toContain('unit')
+        const state = effectStateOf({ data: game })
+        expect(modifiedCostOf(villager, 1, undefined, state).food).toBe(25)
+        expect(villagerWalkSeconds(state, 10)).toBe(10)
+    })
+
+    it('makes a villager cost 30 food at the town center after Fresh Foodstuffs and its raw 50 before', () => {
+        const villager = ABBASID.byBaseId.get('villager')![0]
+        const before = effectStateOf({ data: ABBASID })
+        const after = effectStateOf({ data: ABBASID, ...researchedOf(['fresh-foodstuffs'], ABBASID) })
+        expect(modifiedCostOf(villager, 1, 'capital-town-center', before).food).toBe(50)
+        expect(modifiedCostOf(villager, 1, 'capital-town-center', after)).toEqual({ food: 30, wood: 0, gold: 0, stone: 0 })
+    })
+
+    describe('after Fertile Crescent', () => {
+        const before = effectStateOf({ data: ABBASID })
+        const after = effectStateOf({ data: ABBASID, ...researchedOf(['fertile-crescent'], ABBASID) })
+
+        it.each([
+            ['house', 0.7],
+            ['mill', 0.7],
+            ['lumber-camp', 0.7],
+            ['mining-camp', 0.7],
+            ['dock', 0.7],
+            ['town-center', 0.7],
+            ['farm', 1],
+        ])('makes a %s cost %s of its wood and leaves its other resources', (baseId, factor) => {
+            const entry = ABBASID.byBaseId.get(baseId)![0]
+            expect(entry.costs.wood).toBeGreaterThan(0)
+            const raw = costOf(entry, 1)
+            expect(modifiedCostOf(entry, 1, undefined, before)).toEqual(raw)
+            const cost = modifiedCostOf(entry, 1, undefined, after)
+            expect(cost.wood).toBeCloseTo(raw.wood * factor, 9)
+            expect({ ...cost, wood: 0 }).toEqual({ ...raw, wood: 0 })
+        })
+
+        it.each([
+            ['house', 35],
+            ['town-center', 280],
+            ['farm', 75],
+        ])('makes a %s cost %s wood', (baseId, wood) => {
+            expect(modifiedCostOf(ABBASID.byBaseId.get(baseId)![0], 1, undefined, after).wood).toBeCloseTo(wood, 9)
+        })
     })
 })
 

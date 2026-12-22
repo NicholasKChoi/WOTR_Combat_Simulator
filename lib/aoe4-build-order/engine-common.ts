@@ -33,6 +33,22 @@ export function costOf(entry: SnapshotEntry, units: number, producer?: string): 
   return cost;
 }
 
+/**
+ * What a number of units of an entry cost after the active cost effects, per resource: each resource of the per-unit
+ * `costOf` base goes through `modifiedValue` with its `<kind>Cost` property, floored at 0, then times the unit count.
+ * The target's classes include the entry's type, so a selector on the class `technology` matches every technology
+ * (Model rules).
+ */
+export function modifiedCostOf(entry: SnapshotEntry, units: number, producer: string | undefined, state: EffectState): Resources {
+  const base = costOf(entry, 1, producer);
+  const target = { baseId: entry.baseId, classes: [...entry.classes, entry.type], producer };
+  const cost = {} as Resources;
+  for (const kind of RESOURCE_KINDS) {
+    cost[kind] = Math.max(0, modifiedValue(base[kind], `${kind}Cost`, target, state)) * units;
+  }
+  return cost;
+}
+
 /** Whether a bank covers a cost, within RESOURCE_TOLERANCE. */
 export function canAfford(bank: Readonly<Resources>, cost: Readonly<Resources>): boolean {
   return RESOURCE_KINDS.every((kind) => bank[kind] + RESOURCE_TOLERANCE >= cost[kind]);

@@ -53,8 +53,10 @@ Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
 
 - `simulate.ts`: `simulateBuildOrder`, the event loop, the engine state, the step handlers for `produce`,
   `pause`, `rally`, `build` and `move`, production queues and result assembly. See [The event loop](#the-event-loop).
-- `engine-common.ts`: cost and payment helpers (`costOf`, which takes a unit's cost from the snapshot's
-  `productionVariations` row for its producing building when there is one, `canAfford`, `canAffordHeld`, `payCost`), the
+- `engine-common.ts`: cost and payment helpers (`costOf`, which takes a unit's raw cost from the snapshot's
+  `productionVariations` row for its producing building when there is one; `modifiedCostOf`, which passes that
+  per-unit cost through the active cost effects, floors it at 0 and scales it by the unit count, and which every
+  engine payment and affordability check reads; `canAfford`, `canAffordHeld`, `payCost`), the
   resource tolerance, `instanceFree`, the one test of whether a building instance is free for a step, and small
   bookkeeping shared by handlers.
 - `gather.ts`: `effectiveGatherRate`, the per-villager rate for a node.
@@ -198,12 +200,13 @@ Where the pieces plug in:
   order of a held instance, and `houseDemand` leaves that order's rate out of the projected population.
   Rules: [Queues](../../docs/aoe4-build-order.md#model-rules).
 - Payment checks come from `engine-common.ts` (`canAfford`, `canAffordHeld`, `payCost`) and are used by the
-  handlers and by production. A need that cannot be met feeds `nextWake`, so the wait is reported rather than
-  the spend happening early.
+  handlers and by production, on costs from `modifiedCostOf`; step reserves, order needs, the auto-house hold
+  and `planAutoHouse` read the same modified cost. A need that cannot be met feeds `nextWake`, so the wait is
+  reported rather than the spend happening early.
 - Depletion: `collectRunOuts` and `recordRunOuts` in the loop use `depletion.ts`, and `nextWake` asks it for
   the next run-out.
-- Effects and rates: `gather.ts` and the production time calculation read `modifiedValue` from `effects.ts`;
-  `civ-rules.ts` hooks are called through the engine's rules.
+- Effects and rates: `gather.ts`, the production time calculation and `modifiedCostOf` read `modifiedValue`
+  from `effects.ts`; `civ-rules.ts` hooks are called through the engine's rules.
 - Houses: `runHousePass` calls `planAutoHouse` in `houses.ts`.
 - Result assembly, after the loop ends: each step gets its final status (`skipped` when it has a `skippedAt`),
   then the depletion results, the step-stuck warnings, the step-skipped warnings and the farm idle warnings

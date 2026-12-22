@@ -95,6 +95,8 @@ const overlayEffectSchema = z.object({
   unverified: z.boolean(),
 });
 
+const effectOverrideSchema = z.object({ ...snapshotEffectFields, select: effectSelect, source: text, unverified: z.boolean() });
+
 /** Validates a civ's hand-entered rules file (Data sources). */
 export const civRulesFileSchema: z.ZodType<CivData> = z.object({
   startingState: z.object({
@@ -108,4 +110,5 @@ export const civRulesFileSchema: z.ZodType<CivData> = z.object({
   effects: z.array(overlayEffectSchema),
   upgradeTargets: z.record(z.string(), handValue(z.string())),
   entryAgeOverrides: z.record(z.string(), handValue(z.number().int().min(1).max(4))).optional(),
+  techEffectOverrides: z.record(z.string(), z.array(effectOverrideSchema)).optional(),
 });
