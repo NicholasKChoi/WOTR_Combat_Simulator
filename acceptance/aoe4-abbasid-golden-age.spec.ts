@@ -70,7 +70,7 @@ test.describe('the Abbasid Golden Age through the simulate API', () => {
     expect(noWisdom).toBeCloseTo(none, 6)
   })
 
-  test('houses and farms are not counted', async ({ request }) => {
+  test('houses are not counted', async ({ request }) => {
     const withHouses = [VILLAGERS, HOUSE_OF_WISDOM, camps(7), { action: 'build', building: 'house', from: 'wood', then: 'wood', repeat: 12 }]
     const none = await wood(request, withHouses, 0)
     expect(await wood(request, withHouses)).toBeCloseTo(none, 6)
@@ -93,6 +93,7 @@ test.describe('the Abbasid Golden Age through the simulate API', () => {
     expect(response.status()).toBe(400)
     const body = await response.json()
     expect(JSON.stringify(body.issues)).toContain('house-of-wisdom')
+    expect(body.issues.map((issue: { code: string }) => issue.code)).toEqual(['out-of-range'])
   })
 })
 
