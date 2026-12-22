@@ -114,8 +114,9 @@ entry's `costs`, never from a row.
 - `data/aoe4-build-order/rules/<civ>.json`, the civ's overlay (`english.json`, `abbasid.json`): `startingState`,
   `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides`, `techEffectOverrides`,
   `forbiddenNodes`, `techRequires`, `researchGrants`, `goldenAge` and `orchardFood`.
-  Abbasid has two civ effects (berries gather faster and carry more) and no upgrade targets yet,
-  so its upgrades are rejected as `unsupported-tech`; its rules file fixes the snapshot through `entryAgeOverrides`
+  Abbasid has two civ effects (berries gather faster and carry more) and an upgrade target for each of its
+  13 upgrades (Hardened, Veteran and Elite tiers, each to the unit line its snapshot description names, such as
+  `elite-knights-or-lancers` to `lancer`); its rules file fixes the snapshot through `entryAgeOverrides`
   and `techEffectOverrides`. `forbiddenNodes` is a hand value listing gather nodes the civ's villagers cannot
   gather: Abbasid lists `boar`, English has none. `entryAgeOverrides` maps a `baseId` to
   the age its entries report instead of the snapshot's, for an upstream age that is wrong: Abbasid's

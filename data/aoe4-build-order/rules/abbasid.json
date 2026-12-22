@@ -98,7 +98,73 @@
     "source": "no page read lists the Abbasid hunting restriction; that Abbasid villagers cannot gather boar comes from the owner-approved M19 design",
     "unverified": true
   },
-  "upgradeTargets": {},
+  "upgradeTargets": {
+    "elite-archers": {
+      "value": "archer",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "elite-camel-archers": {
+      "value": "camel-archer",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "elite-camel-riders": {
+      "value": "camel-rider",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "elite-crossbowmen": {
+      "value": "crossbowman",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "elite-ghulam": {
+      "value": "ghulam",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "elite-horsemen": {
+      "value": "horseman",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "elite-knights-or-lancers": {
+      "value": "lancer",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "elite-spearmen": {
+      "value": "spearman",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "hardened-spearmen": {
+      "value": "spearman",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "veteran-archers": {
+      "value": "archer",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "veteran-camel-archers": {
+      "value": "camel-archer",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "veteran-horsemen": {
+      "value": "horseman",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    },
+    "veteran-spearmen": {
+      "value": "spearman",
+      "source": "aoe4world snapshot upgrade entry description (commit 4152ba7) names the unit line, and the unit has an entry at the upgrade's age; not checked in game",
+      "unverified": true
+    }
+  },
   "entryAgeOverrides": {
     "house-of-wisdom": {
       "value": 1,
