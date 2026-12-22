@@ -64,6 +64,14 @@ describe('simulate API with the civ the order names', () => {
         expect(issuesOf(sent)).toContainEqual(expect.objectContaining({ code: 'unknown-id', step: 1, message: expect.stringContaining('unknown building "house-of-wisdom"') }))
     })
 
+    it('answers an Abbasid order naming boar with 400 and one unavailable-node issue, and the same order named english with 200', () => {
+        const steps: BuildStep[] = [{ action: 'rally', producer: 'capital-town-center', to: 'boar' }]
+        const sent = post({ buildOrder: { ...ABBASID_DARK_AGE_ORDER, steps } })
+        expect(sent.status).toBe(400)
+        expect(issuesOf(sent)).toEqual([{ code: 'unavailable-node', message: 'steps[0]: Abbasid Dynasty villagers cannot gather boar in to', step: 0 }])
+        expect(post({ buildOrder: { ...ABBASID_DARK_AGE_ORDER, civ: 'english', steps } }).status).toBe(200)
+    })
+
     it.each(['french', 'constructor'])('answers civ %s with the unknown civ issue', (civ) => {
         const sent = post({ buildOrder: { ...ABBASID_DARK_AGE_ORDER, civ } })
         expect(sent.status).toBe(400)

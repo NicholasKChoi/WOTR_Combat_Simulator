@@ -7,6 +7,7 @@ import {
   RESOURCE_KINDS,
   type BuildStep,
   type FiniteNodeRef,
+  nodeKindOf,
   type NodeRef,
   type ResourceKind,
   type Trigger,
@@ -83,11 +84,12 @@ export function stepOptions(data: GameData): StepOptions {
     ...[...producedUnits].map(nameOf(['unit'])),
     ...techs.map(nameOf(['technology', 'upgrade'])),
   ]);
+  const forbidden = data.civData.forbiddenNodes?.value ?? [];
   return {
     actions: ACTIONS,
     triggerKinds: TRIGGER_KINDS,
-    nodes: NODE_REFS,
-    finiteNodes: FINITE_NODE_REFS,
+    nodes: NODE_REFS.filter((ref) => !forbidden.includes(nodeKindOf(ref))),
+    finiteNodes: FINITE_NODE_REFS.filter((ref) => !forbidden.includes(nodeKindOf(ref))),
     resources: RESOURCE_KINDS,
     buildings,
     producers,

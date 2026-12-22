@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { GameData, SnapshotEntry } from './data';
 import { classifyTech, isAgeUpTech } from './effects';
 import { VILLAGER_ID } from './engine-common';
-import { FINITE_NODE_REFS, GATHER_NODES, MAX_DEPOSITS, NODE_REFS, RESOURCE_KINDS, nodeKindOf, shortText } from './model';
+import { CIV_NAMES, FINITE_NODE_REFS, GATHER_NODES, MAX_DEPOSITS, NODE_REFS, RESOURCE_KINDS, nodeKindOf, shortText } from './model';
 import type {
   BuildOrderIssue,
   BuildOrderLines,
@@ -135,7 +135,7 @@ function isGatherNode(id: string): id is GatherNodeId {
   return (GATHER_NODES as readonly string[]).includes(id);
 }
 
-/** The problem with a node ref, or null for a valid ref; finiteOnly also rejects farm and wood, which never run dry (Build order input). */
+/** The problem with a node ref, or null for a valid ref (a civ's forbidden nodes are checked separately, by nodeAt); finiteOnly also rejects farm and wood, which never run dry (Build order input). */
 export function nodeRefIssue(value: unknown, finiteOnly: boolean): NodeRefProblem | null {
   if (typeof value !== 'string') return { code: 'syntax', reason: 'node must be a string' };
   const [node, ...suffix] = value.split('#');
@@ -175,6 +175,8 @@ export interface BuildOrderCatalog extends StepOptions {
   units: readonly string[];
   // Building baseIds with a landmark class, sorted.
   landmarks: readonly string[];
+  // The gather nodes this civ's villagers cannot gather, so a ref to one is an unavailable-node issue; empty when the civ has none.
+  forbiddenNodes: readonly GatherNodeId[];
   // Technology baseIds with an age-up entry (isAgeUpTech), sorted.
   ageUpTechs: readonly string[];
   // The inputs defaults that come from the data rather than INPUT_DEFAULTS.
@@ -233,6 +235,7 @@ export function buildOrderCatalog(data: GameData): BuildOrderCatalog {
       .filter(([, entries]) => entries.some((entry) => entry.type === 'building' && isLandmark(entry)))
       .map(([baseId]) => baseId)
       .sort(),
+    forbiddenNodes: data.civData.forbiddenNodes?.value ?? [],
     ageUpTechs: [...data.byBaseId]
       .filter(([, entries]) => entries.some(isAgeUpTech))
       .map(([baseId]) => baseId)
@@ -315,11 +318,15 @@ function inRange(name: string, key: BoundKey): Check {
   };
 }
 
-function nodeAt(name: string, finiteOnly: boolean): Check {
+function nodeAt(name: string, finiteOnly: boolean, catalog: BuildOrderCatalog | undefined, forbid = true): Check {
   return (value) => {
     const problem = nodeRefIssue(value, finiteOnly);
-    if (problem === null) return undefined;
-    const choices = finiteOnly ? FINITE_NODE_REFS : NODE_REFS;
+    if (problem === null) {
+      const node = nodeKindOf(value as NodeRef);
+      if (!forbid || !catalog?.forbiddenNodes.includes(node)) return undefined;
+      return { code: 'unavailable-node', text: `${CIV_NAMES[catalog.civ]} villagers cannot gather ${node}`, field: name };
+    }
+    const choices = catalog ? (finiteOnly ? catalog.finiteNodes : catalog.nodes) : finiteOnly ? FINITE_NODE_REFS : NODE_REFS;
     const suggestion = problem.code === 'unknown-id' ? nearestId(value as string, choices) : undefined;
     return { code: problem.code, text: problem.reason, suggestion, field: name };
   };
@@ -361,7 +368,7 @@ const triggerKindCheck: Check = (trigger) => {
 };
 
 // An omitted trigger means the step has no condition. bank holds while the stock of resource is at least atLeast.
-const triggerSchema = z
+const triggerSchema = (catalog: BuildOrderCatalog | undefined) => z
   .unknown()
   .check((payload) => {
     const problem = triggerKindCheck(payload.value);
@@ -373,7 +380,7 @@ const triggerSchema = z
       z.object({ kind: z.literal('villagers'), count: triggerNumber('count', 'triggerCount') }),
       z.object({
         kind: z.literal('depleted'),
-        node: field<FiniteNodeRef>(typed('trigger.node', 'string', nodeAt('trigger.node', true), { missing: false })),
+        node: field<FiniteNodeRef>(typed('trigger.node', 'string', nodeAt('trigger.node', true, catalog), { missing: false })),
       }),
       z.object({
         kind: z.literal('bank'),
@@ -412,12 +419,12 @@ function crossFieldProblems(step: BuildStep, catalog: BuildOrderCatalog): string
 
 function stepUnion(catalog: BuildOrderCatalog | undefined) {
   const id = (name: string, kind: CatalogKind) => field<string>(typed(name, 'string', knownId(name, kind, catalog)));
-  const node = (name: string) => field<NodeRef>(typed(name, 'string', nodeAt(name, false)));
+  const node = (name: string) => field<NodeRef>(typed(name, 'string', nodeAt(name, false, catalog)));
   const count = (name: BoundKey) => field<number>(typed(name, 'number', inRange(name, name)));
   // A reaction (depleted trigger only) arms when its trigger holds, without waiting for earlier steps. A step with
   // skipAfterSeconds that has not started that many seconds after it armed is skipped.
   const common = {
-    trigger: triggerSchema.optional(),
+    trigger: triggerSchema(catalog).optional(),
     reaction: z.literal(true, { error: 'reaction must be true' }).optional(),
     repeat: count('repeat').optional(),
     skipAfterSeconds: count('skipAfterSeconds').optional(),
@@ -466,7 +473,7 @@ function stepUnion(catalog: BuildOrderCatalog | undefined) {
 }
 
 /** When a step becomes eligible to start: a time, a villager count, a depleted node or a bank level (Model rules). */
-export type Trigger = z.output<typeof triggerSchema>;
+export type Trigger = z.output<ReturnType<typeof triggerSchema>>;
 /** One step of a build order, tagged by its action (Build order input). */
 export type BuildStep = z.output<ReturnType<typeof stepUnion>>;
 
@@ -488,29 +495,29 @@ const stepsSchema = (catalog: BuildOrderCatalog | undefined): z.ZodType<BuildSte
     })
     .pipe(z.array(stepSchema(catalog)));
 
-const startVillagersSchema = z.custom<Partial<Record<NodeRef, number>>>().check((payload) => {
+const startVillagersSchema = (catalog: BuildOrderCatalog | undefined) => z.custom<Partial<Record<NodeRef, number>>>().check((payload) => {
   if (!isRecord(payload.value)) {
     report(payload, syntax('start.villagers must be an object'));
     return;
   }
   for (const [node, count] of Object.entries(payload.value)) {
     const name = `start.villagers.${shortText(node)}`;
-    const problems = [typed(name, 'number', inRange(name, 'startVillagers'), { missing: false })(count), nodeAt('start.villagers', false)(node)];
+    const problems = [typed(name, 'number', inRange(name, 'startVillagers'), { missing: false })(count), nodeAt('start.villagers', false, catalog, typeof count === 'number' && count > 0)(node)];
     for (const problem of problems) if (problem) report(payload, problem);
   }
 });
 
 // The t=0 villager split (absent means the civ's default split) and the rally in effect at t=0.
-const startSchema = z.object(
+const startSchema = (catalog: BuildOrderCatalog | undefined) => z.object(
   {
-    villagers: startVillagersSchema.optional(),
-    rally: field<NodeRef>(typed('start.rally', 'string', nodeAt('start.rally', false))).optional(),
+    villagers: startVillagersSchema(catalog).optional(),
+    rally: field<NodeRef>(typed('start.rally', 'string', nodeAt('start.rally', false, catalog))).optional(),
   },
   { error: 'must be an object' },
 );
 
 /** The starting villager split and rally of a build order (Build order input). */
-export type BuildStart = z.output<typeof startSchema>;
+export type BuildStart = z.output<ReturnType<typeof startSchema>>;
 
 const text = <T extends string = string>(then?: Check) => field<T>((value) => (typeof value === 'string' ? then?.(value) : syntax('must be a string')));
 
@@ -552,7 +559,7 @@ function orderObject(catalog: BuildOrderCatalog | undefined) {
       civ: text<CivId>((civ) => (catalog === undefined || civ === catalog.civ ? undefined : { code: 'unknown-id', text: `unknown civ "${shortText(civ)}"` })),
       name: text(),
       source: text().optional(),
-      start: startSchema.optional(),
+      start: startSchema(catalog).optional(),
       steps: stepsSchema(catalog),
     },
     { error: 'must be an object' },
