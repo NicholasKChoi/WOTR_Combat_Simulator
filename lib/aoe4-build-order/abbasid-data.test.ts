@@ -198,9 +198,10 @@ describe('techEffectOverrides', () => {
 
     it('lets classification and cost evaluation read the replaced effects', () => {
         const { snapshot, base, civData } = abbasidInputs()
-        civData.techEffectOverrides = { 'wheelbarrow-1': [row('foodCost', ['villager'])] }
+        civData.techEffectOverrides = { 'wheelbarrow-1': [row('foodCost', ['villager']), row('buildTime', ['house'])] }
         const built = buildGameData('abbasid', snapshot, base, civData)
-        expect(classifyTech(built.byId.get('wheelbarrow-1')!, built)).toEqual({ kind: 'supported' })
+        expect(classifyTech(ABBASID.byId.get('wheelbarrow-1')!, ABBASID)).toEqual({ kind: 'supported' })
+        expect(classifyTech(built.byId.get('wheelbarrow-1')!, built)).toEqual({ kind: 'rejected', code: 'unsupported-tech', property: 'buildTime' })
         const state = { ...effectStateOf({ data: built }), ...researchedOf(['wheelbarrow'], built) }
         expect(modifiedCostOf(built.byBaseId.get('villager')![0], 1, undefined, state).food).toBe(75)
     })

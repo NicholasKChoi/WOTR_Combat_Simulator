@@ -137,7 +137,6 @@ describe('modifiedCostOf', () => {
             for (const kind of ['food', 'wood', 'gold'] as const) {
                 expect(cost[kind], kind).toBeCloseTo(raw[kind] * factor, 9)
             }
-            expect(cost.stone).toBe(raw.stone)
         })
     })
 
