@@ -245,6 +245,67 @@ whenever the engine or a template is tuned.
   - the farm ring when the deer runs out;
   - The White Tower and Castle Age.
 
+## Writing a good build
+
+Guidance for authoring a build, prebuilt or shared. Unlike the bar under Prebuilt builds, it is not checked by
+a test: it is the target to tune toward. A good build ends its run in a steady state, where production spends
+roughly what the economy gathers, resource by resource.
+
+- **End with little floating.** At the run's last sample (1200 s by default), aim for each resource's float
+  under about 500, well inside the 2600 cap the tests enforce on English prebuilt builds. Over the last two to three minutes, each
+  resource's gather rate and spend rate should roughly match, and no float should be climbing.
+- **Plan for production past the population cap.** The simulator has no combat, so no unit dies. Once
+  `populationCapReachedAt` is set and supply is at the cap, `produce` steps and continuous orders skip the supply check, and the units
+  past 200 stand in for the combat losses the simulator does not model. Supply and auto-houses still stop at
+  the cap. Keep enough production running past the cap to spend the income, or it floats.
+- **Give every resource a sink.** Castle units like the man-at-arms, crossbowman and knight cost no wood. Once
+  the last farms and buildings are paid, wood gatherers only float, so move them to the resource production
+  is short of (usually gold or food). Gatherers on a resource with no consumer are wasted.
+- **Time gold to its use.** Mine gold when something will spend it: a landmark, a technology or a gold unit.
+  Gold gathered for a Castle army before Castle floats while production waits on the age. Research pending
+  Feudal blacksmith and economy technologies as soon as their building is up, so that gold is spent.
+- **Build enough production to spend the income.** Add producers until production can use more of each
+  resource than the economy gathers, so the economy, not idle buildings, sets the pace. A `produce` step
+  covers only the instances that exist when it starts, so add one after each new production building.
+- **Check the run's table, not just the end.** Read float, gather rate and spend rate per minute, and step
+  waits. A step waiting on `resources` shows what is short; a float that keeps rising shows what is over.
+
+### Improving on a build you play
+
+To make a build you already play better, search for builds that are never worse than it at any point and
+better somewhere: curve dominance, with your build as the reference. A build that passes is a pure efficiency
+gain, since it gives up nothing at any timing.
+
+1. **Calibrate first.** Simulate your build and compare it with a replay of yours: age-up times, villager count
+   at 5 and 10 minutes, and the first military unit out. If the simulated build is, say, 15 s faster than you
+   play it, a gain the search finds may only be the simulator's optimism. Close that gap (with `walkSeconds`,
+   triggers and step order) before you trust a result.
+2. **Record the reference's curves** on a fixed grid, such as every 10 s to 1200 s: cumulative military spend,
+   villager count (a proxy for the economy), resources banked and the age-up times.
+3. **Make "never behind" a constraint, not a score.** A candidate is behind when its military spend falls below
+   the reference's at any grid time, or it reaches an age later. A candidate that is never behind is feasible;
+   among the rest, prefer the smallest shortfall. Score the feasible ones by their gain (the area between their
+   military spend curve and the reference's), with average float over the middle of the game as a second goal.
+   Every feasible build that is best on both beats your build outright.
+
+What it finds, and what it does not:
+
+- Strict dominance at every grid time is a high bar. It finds free efficiencies: a tighter production queue,
+  better gatherer allocation, less idle Town Center time, a house placed early enough that production is never
+  supply blocked.
+- It does not find strategic alternatives. One more villager usually means slightly less army at 7:00 and more
+  at 12:00, so it fails "never behind" even when it is better overall. To loosen it, allow a tolerance (behind
+  by up to, say, 100 resources or 5 s), or require "never behind" only in a protected window, such as the time a
+  typical Feudal rush lands, and let the curve dip outside it.
+- Distrust a large gain. Ask what the found build does that you would not do in a game. The larger the gain
+  over a calibrated reference, the likelier it relies on something the simulator gets wrong, such as perfect
+  walk times or no reaction delay.
+
+The build search (`docs/aoe4-build-order-search.md`) has no reference-build constraint yet. Today it gets
+partway: `#search age <n> by <m:ss>` with the reference's age-up times keeps candidates from aging up later,
+and `#search score military at ...` with times on the grid rewards spend at those times, but a candidate can
+still fall behind at one time and make it up at another.
+
 ## Hand-entered values
 
 Each hand-entered leaf is a `HandValue`: `{ "value": ..., "source": "...", "unverified": true }`.
