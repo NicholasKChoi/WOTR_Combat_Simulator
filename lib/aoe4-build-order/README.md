@@ -76,7 +76,8 @@ Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
   [CivRules seams](../../docs/aoe4-build-order.md#civrules-seams).
 - `abbasid-rules.ts`: `ABBASID_RULES`, the Abbasid Golden Age (`gatherRateModifier`, `constructionModifier`)
   and the first mill's orchard (`onBuildingComplete`), with every number read from `rules/abbasid.json`. Rules:
-  [CivRules seams](../../docs/aoe4-build-order.md#civrules-seams).- `landmarks.ts`: the class-name rule that identifies a landmark.
+  [CivRules seams](../../docs/aoe4-build-order.md#civrules-seams).
+- `landmarks.ts`: the class-name rule that identifies a landmark.
 - `age-up.ts`: `advanceAge`, the one age advance that a landmark's completion and an age-up technology's
   research completion both take. Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
 - `markers.ts`: chart marker kinds and ordering for age-ups and research; a research marker carries the unit

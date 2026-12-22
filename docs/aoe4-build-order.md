@@ -121,10 +121,11 @@ entry's `costs`. Its production time and population always come from the entry's
   least 1, a rate or `boost` that is not positive, and a negative `orchardFood`. The loader throws for a
   `boostedBy` that is not a technology `baseId` of the snapshot and for a `countClass` no snapshot entry has.
 
-Every hand-entered value carries its own `source` and its own `unverified` label: as a `HandValue`, or,
-for an overlay effect row, as fields of the `OverlayEffect` itself. The overlay effect rows, the trip walk and
-drop-off defaults, the six starting node amounts, the English upgrade targets, and the English starting age,
-resources and villagers are labeled unverified. Not every value is: the sheep, deer and boar carry capacities are observed in game,
+Every hand-entered value carries a `source` and an `unverified` label: its own as a `HandValue`; for an
+overlay effect row, as fields of the `OverlayEffect` itself; and for the Abbasid `goldenAge`, one pair on that
+object for all its fields. The overlay effect rows, the trip walk and drop-off defaults, the six starting node
+amounts, the English upgrade targets, the English starting age, resources and villagers, and the Abbasid
+`goldenAge` and `orchardFood` are labeled unverified. Not every value is: the sheep, deer and boar carry capacities are observed in game,
 the English starting scout and building and its four supply values (Capital Town Center, Town Center,
 House, King's Palace) are confirmed by a cited page, and so are the Abbasid starting scout and building,
 supply and House of Wisdom age; none of these is labeled unverified. The rules files are
@@ -600,17 +601,18 @@ and `productionSpeed`. `IGNORED_EFFECT_PROPERTIES` are the combat properties (`h
    queue time and applies its supported effects. Each research step of it gets one `tech-effect-ignored`
    note naming the ignored properties, reached or not, in step order, worded with the tech's `baseId`
    (`bloomery: its effect on meleeAttack is not simulated; it still costs resources and queue time.`).
-4. Empty or absent `effects` (`admiralty`) and no `OverlayEffect` with `grantedBy` equal to its
-   `baseId`: `effects-unmodeled`. It costs resources and queue time like any technology, and each research
-   step of it gets one `tech-effect-unmodeled` note with empty `properties`, worded with the tech's
-   `baseId` so an API client sees its effect is not simulated (`admiralty: its effect is not simulated; it still
-   costs resources and queue time.`). With such an overlay row it is `supported`.
+4. Empty or absent `effects` (`admiralty`), no `OverlayEffect` with `grantedBy` equal to its `baseId`, and
+   not the civ's `goldenAge.boostedBy`: `effects-unmodeled`. It costs resources and queue time like any
+   technology, and each research step of it gets one `tech-effect-unmodeled` note with empty `properties`,
+   worded with the tech's `baseId` so an API client sees its effect is not simulated (`admiralty: its effect
+   is not simulated; it still costs resources and queue time.`). With such an overlay row, or as the civ's
+   `goldenAge.boostedBy`, it is `supported`.
 5. Otherwise: `supported`.
 
 An age-up technology is classified by these same rules; its age-up class rejects nothing. The economic,
 military and culture wings carry a `hitpoints` effect, so they are `effects-ignored` and each research step
-of one gets a `tech-effect-ignored` note naming `hitpoints`; the administration wing has no effects, so it
-is `effects-unmodeled` and gets a `tech-effect-unmodeled` note.
+of one gets a `tech-effect-ignored` note naming `hitpoints`; the administration wing has no effects but is
+the Abbasid `goldenAge.boostedBy`, so it is `supported` and gets no note.
 
 Notes classify a tech by its lowest-age entry, so they depend only on the build order and the data, not on
 the age a step is reached at.
