@@ -127,7 +127,8 @@ entry's `costs`, never from a row.
   `byId` and `byBaseId`, so classification and evaluation read the replaced effects; an `id` that names no
   entry, or names an entry that is not a technology, is a load error. Abbasid replaces two:
   `fertile-crescent-2` becomes `woodCost` `multiply 0.7` on `house`, `mill`, `lumber-camp`, `mining-camp`,
-  `dock` and `town-center` (upstream codes it as `foodCost` on buildings that cost wood), and `agriculture-3`
+  `dock` and `town-center`, plus `stoneCost` `multiply 0.7` on `town-center` alone, since the discount takes 30% of the
+  town center's stone as well as its wood (upstream codes it as `foodCost` on buildings that cost wood), and `agriculture-3`
   becomes `farmGatherRate` `multiply 1.15` on `villager` (upstream's `foodGatherRate` raised every food node).
   `techRequires` maps a tech `baseId` to the `baseId` of the tech that must be
   researched before it (each Abbasid wing's techs to that wing), and `researchGrants` maps a tech entry `id`

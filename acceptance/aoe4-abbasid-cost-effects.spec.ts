@@ -59,15 +59,15 @@ test.describe('Abbasid cost techs through the simulate API', () => {
     expect(paid(result, 'villagers', after)).toBe(30)
   })
 
-  test('after Fertile Crescent the economy buildings cost 70% of their wood, and the farm stays at its full 75', async ({ request }) => {
-    // A town center also costs 300 stone, which the discount leaves alone.
+  test('after Fertile Crescent the economy buildings cost 70% of their wood, a town center 70% of its stone too, and the farm stays at its full 75', async ({ request }) => {
+    // A town center costs 300 stone, which the discount takes 30% of as well.
     const buildings = [
       ['house', 35],
       ['mill', 35],
       ['lumber-camp', 35],
       ['mining-camp', 35],
       ['dock', 52.5],
-      ['town-center', 280 + 300],
+      ['town-center', 280 + 210],
       ['farm', 75],
     ] as const
     const steps = [
