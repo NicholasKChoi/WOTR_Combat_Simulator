@@ -106,7 +106,8 @@
         "unverified": true
       }
     ]
-  },  "techRequires": {
+  },
+  "techRequires": {
     "fertile-crescent": {
       "value": "economic-wing",
       "source": "aoe4world snapshot economic-wing-1 description lists \"Fertile Crescent\" among the technologies the Economic Wing makes available (commit 4152ba7)",
