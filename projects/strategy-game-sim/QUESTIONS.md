@@ -26,4 +26,15 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q190
+next: Q191
+
+## Q190: Merge PR #270 (SGS-262) by hand: merge.sh run was denied
+kind: handoff
+blocks: SGS-262 (Ship the Abbasid Dark Age build and run each shipped build…)
+options: A) Done | B) Not now
+recommendation: A: merge it with gh pr merge 270 --squash --admin, or rerun /code-factory:manage strategy-game-sim drive once and approve the call
+thread: 1584724681217417457
+
+PR #270 (SGS-262, Abbasid Dark Age build) qualified for auto-merge (low risk, Vercel checks passed at 19eb2b5) but the permission classifier denied merge.sh run, though its allow rule exists.
+
+### Answer
