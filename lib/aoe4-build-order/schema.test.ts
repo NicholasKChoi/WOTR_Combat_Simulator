@@ -19,7 +19,7 @@ import {
     nodeRefIssue,
     resolveSimInputs,
 } from './schema'
-import { ABBASID, ENGLISH, editGameData } from './test-helpers'
+import { ABBASID, ENGLISH, dataForCiv, editGameData } from './test-helpers'
 
 const catalog = buildOrderCatalog(ENGLISH)
 
@@ -1144,6 +1144,6 @@ describe('buildOrderCatalog', () => {
     })
 
     it.each(listBuilds().map((build) => [build.name, build] as const))('accepts the shipped build %s unchanged', (_, build) => {
-        expect(checkBuildOrder(build, catalog)).toStrictEqual({ ok: true, order: build })
+        expect(checkBuildOrder(build, buildOrderCatalog(dataForCiv(build.civ)))).toStrictEqual({ ok: true, order: build })
     })
 })

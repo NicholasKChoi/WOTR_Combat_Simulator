@@ -4,13 +4,19 @@ import { buildGameData, loadGameData } from './data'
 import type { BaseRules, CivData, GameData, Snapshot } from './data'
 import type { EffectState } from './effects'
 import { FINITE_GATHER_NODES, GATHER_NODES } from './model'
-import type { BuildOrder, BuildStart, BuildStep, FiniteGatherNodeId, GatherNodeId, ResourceKind, SimInputs, SimulationResult, Trigger, TripInputs } from './model'
+import type { BuildOrder, CivId, BuildStart, BuildStep, FiniteGatherNodeId, GatherNodeId, ResourceKind, SimInputs, SimulationResult, Trigger, TripInputs } from './model'
 import { resolveSimInputs } from './schema'
 import { simulateBuildOrder, stepHandlers } from './simulate'
 import type { StepHandler } from './simulate'
 
 export const ENGLISH: GameData = loadGameData('english')
 export const ABBASID: GameData = loadGameData('abbasid')
+
+const DATA_BY_CIV: Record<CivId, GameData> = { english: ENGLISH, abbasid: ABBASID }
+
+export function dataForCiv(civ: CivId): GameData {
+    return DATA_BY_CIV[civ]
+}
 
 export interface Parts {
     snapshot: Snapshot

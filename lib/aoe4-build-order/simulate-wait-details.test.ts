@@ -5,7 +5,7 @@ import { formatMinSec } from './format-time'
 import type { BreakdownReason, BuildStart, BuildStep, SimulationResult, StepTiming, StepWaitDetail } from './model'
 import { accrueWait, simulateBuildOrder, stepHandlers } from './simulate'
 import type { StepHandler, StepStart } from './simulate'
-import { ENGLISH, at, editGameData, inputsFor, noAutoVillagers, run, startingWith, withHandler } from './test-helpers'
+import { ENGLISH, at, dataForCiv, editGameData, inputsFor, noAutoVillagers, run, startingWith, withHandler } from './test-helpers'
 import type { Parts } from './test-helpers'
 import { waitReasonOf, waitTargetKey } from './wait-detail'
 
@@ -44,7 +44,8 @@ function recordOffers(fn: () => void): StepStart[] {
 
 function simulateBuild(name: string, durationSeconds: number): SimulationResult {
     const build = listBuilds().find((b) => b.name === name)!
-    return simulateBuildOrder(build, ENGLISH, inputsFor(ENGLISH, { durationSeconds }))
+    const data = dataForCiv(build.civ)
+    return simulateBuildOrder(build, data, inputsFor(data, { durationSeconds }))
 }
 
 const onlyEntry = (timing: StepTiming) => {
@@ -260,7 +261,7 @@ describe('waitingFor lifecycle', () => {
 
     it('counts every failed offer of a breakdown reason under the reason of its detail', () => {
         const outcomes = recordOffers(() => {
-            listBuilds().forEach((build) => simulateBuildOrder(build, ENGLISH, inputsFor(ENGLISH, { durationSeconds: 1200 })))
+            listBuilds().forEach((build) => simulateBuildOrder(build, dataForCiv(build.civ), inputsFor(dataForCiv(build.civ), { durationSeconds: 1200 })))
             run(scoutThenVillager, { inputs: { durationSeconds: 120 } })
             run([{ action: 'research', tech: 'steeled-arrow' }, { action: 'research', tech: 'fitted-leatherwork' }], { game: blacksmith, inputs: { durationSeconds: 150 } })
             run([barracks('spearman', { instance: 1 }), barracks('man-at-arms', { trigger: at(1) })], { game: twoBarracks, inputs: { durationSeconds: 60 } })

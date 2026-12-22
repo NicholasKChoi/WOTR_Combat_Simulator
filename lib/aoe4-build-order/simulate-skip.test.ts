@@ -3,7 +3,7 @@ import { listBuilds } from './builds'
 import type { CivRules } from './civ-rules'
 import type { BuildStep, SimulationResult, SimWarning } from './model'
 import { simulateBuildOrder } from './simulate'
-import { ENGLISH, at, inputsFor, noAutoVillagers, noneNegative, run, startingWith } from './test-helpers'
+import { ENGLISH, at, dataForCiv, inputsFor, noAutoVillagers, noneNegative, run, startingWith } from './test-helpers'
 
 // Nobody gathers gold at the start, so a move off gold waits on villagers until someone is sent there.
 const offGold = (fields: Partial<Extract<BuildStep, { action: 'move' }>> = {}): BuildStep => ({ action: 'move', count: 1, from: 'gold', to: 'wood', ...fields })
@@ -181,15 +181,15 @@ describe('wait accounting and the step-skipped warning', () => {
 })
 
 describe('shipped presets', () => {
-    const inputs = inputsFor(ENGLISH)
-
     it.each(listBuilds().map((build) => [build.name, build] as const))('%s runs with no skip, and a timer past the run end changes nothing', (_, build) => {
-        const result = simulateBuildOrder(build, ENGLISH, inputs)
+        const data = dataForCiv(build.civ)
+        const inputs = inputsFor(data)
+        const result = simulateBuildOrder(build, data, inputs)
         expect(result.steps.length).toBeGreaterThan(0)
         expect(result.steps.every((s) => s.skippedAt === null && s.status !== 'skipped')).toBe(true)
         expect(warningsOf(result, 'step-skipped')).toEqual([])
         expect(inputs.durationSeconds).toBeLessThan(3600)
         const timed = { ...build, steps: build.steps.map((step) => ({ ...step, skipAfterSeconds: 3600 })) }
-        expect(simulateBuildOrder(timed, ENGLISH, inputs)).toEqual(result)
+        expect(simulateBuildOrder(timed, data, inputs)).toEqual(result)
     })
 })
