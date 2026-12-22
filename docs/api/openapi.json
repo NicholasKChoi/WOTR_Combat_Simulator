@@ -8642,9 +8642,10 @@
               "unsupported-tech",
               "unknown-tech-effect",
               "out-of-range",
-              "invalid"
+              "invalid",
+              "unavailable-node"
             ],
-            "description": "syntax: shape or spelling; unknown-trigger-kind: trigger kind other than time, villagers, depleted or bank; unknown-id: id not in the civ data; unsupported-tech and unknown-tech-effect: a technology that cannot be simulated; out-of-range: a number outside its bound, non-integer where an integer is required, or non-finite; invalid: a cross-field rule fails."
+            "description": "syntax: shape or spelling; unknown-trigger-kind: trigger kind other than time, villagers, depleted or bank; unknown-id: id not in the civ data; unsupported-tech and unknown-tech-effect: a technology that cannot be simulated; out-of-range: a number outside its bound, non-integer where an integer is required, or non-finite; invalid: a cross-field rule fails; unavailable-node: a node ref to a node the civ's villagers cannot gather, such as boar for Abbasid."
           },
           "message": {
             "type": "string",

@@ -44,7 +44,13 @@ to `gold#8` are deposits 2 to 8; only gold has numbered deposits. The `#k` form 
 form (`town-center#2`). A node ref is accepted in every node field of every step (`from`, `to`, `then`,
 `rally`), in `start.rally` and as a `start.villagers` key, in the `depleted` trigger's `node` and as an
 `inputs.nodeAmounts` key. The `depleted` trigger and `nodeAmounts` need a finite node, so there `farm` and
-`wood` are not valid. Every node position gives the same issue for the same value:
+`wood` are not valid. Every node position gives the same issue for the same value, except that a node the civ's
+villagers cannot gather (the catalog's `forbiddenNodes`, `boar` for Abbasid) is an `unavailable-node` issue in a
+step's `rally`, `to`, `from` and `then`, in `start.rally`, in a `depleted` trigger's `node` and in a
+`start.villagers` key whose count is above 0, and nowhere else: a `start.villagers` count of 0 (the Abbasid default
+start names `boar: 0`) and an `inputs.nodeAmounts` key are not checked, since inputs are not per civ. A ref that is
+also malformed keeps its own issue. The picker lists (`catalog.nodes` and `catalog.finiteNodes`) and the `unknown-id`
+suggestion leave out a forbidden node.
 
 | value | issue |
 |---|---|
@@ -197,6 +203,7 @@ length (at least 1), and is absent when nothing is that close.
 | `syntax` | text cannot be parsed, or JSON structure is wrong: bad paste grammar, a step that is not an object, a missing or mistyped field, an unknown `action` value, a wrong-typed `trigger` |
 | `unknown-trigger-kind` | the trigger's `kind` is not `time`, `villagers`, `depleted` or `bank` (an omitted trigger means no condition) (paste: unknown line prefix is `syntax`, and so is a `when` or `whenever` line that matches none of the forms above) |
 | `unknown-id` | a well-formed id not in the civilization's data (unit, producer, building, technology, node, resource, civilization), including an unknown `start` node key; in paste the civ comes from the civ line, and a civ id that is not a `CivId` is a `syntax` issue on that line instead |
+| `unavailable-node` | a well-formed node ref to a node the civ cannot gather, such as `boar` for Abbasid; the message reads `<civ name> villagers cannot gather <node>` (Node references) |
 | `unsupported-tech`, `unknown-tech-effect` | a technology rejected by `classifyTech` for its effects or, for an upgrade, a missing upgrade target |
 | `out-of-range` | a number outside `SIM_INPUT_BOUNDS` (including a `start.villagers` value outside 0..200 and a trigger `atLeast` outside 0..100,000), a non-integer, or a non-finite number; also a gold deposit number outside 2..8 (Node references) |
 | `invalid` | well-formed, known ids, in range, but a cross-field rule fails (the rules below, and the node-ref cases in Node references) |

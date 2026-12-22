@@ -110,8 +110,10 @@ entry's `costs`. Its production time and population always come from the entry's
   capacity, the effect properties that modify them, drop-off buildings and trip seconds), `builderScaling`,
   `maxPopCap` (200), `villagerTarget` (100) and `walkSeconds`.
 - `data/aoe4-build-order/rules/<civ>.json`, the civ's overlay (`english.json`, `abbasid.json`): `startingState`,
-  `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides`. Abbasid has no effects and no
-  upgrade targets yet, so its upgrades are rejected as `unsupported-tech`. `entryAgeOverrides` maps a `baseId` to
+  `supply`, `effects`, `upgradeTargets` and the optional `entryAgeOverrides` and `forbiddenNodes`. Abbasid has
+  two civ effects (berries gather faster and carry more) and no upgrade targets yet, so its upgrades are
+  rejected as `unsupported-tech`. `forbiddenNodes` is a hand value listing gather nodes the civ's villagers cannot
+  gather: Abbasid lists `boar`, English has none. `entryAgeOverrides` maps a `baseId` to
   the age its entries report instead of the snapshot's, for an upstream age that is wrong: Abbasid's
   `house-of-wisdom` is age 1, though upstream says 2. The loader applies it to copies of the entries, in both
   `byId` and `byBaseId`.
@@ -131,6 +133,11 @@ pages): for example 0.75/s for sheep, farms, gold, stone and wood, and 0.69/s fo
 Every node's rate and capacity (deer and boar included) and each one's source and label live in
 `rules/base.json`; this doc does not restate them. The wiki-sourced gather rates are unverified, with no
 patch stated.
+
+Abbasid villagers gather berries faster and carry more from them: two civ overlay rows, a `berryGatherRate`
+multiplier and a `berryCarryCapacity` change, both in `rules/abbasid.json`. The berry node lists
+`berryCarryCapacity` among its `capacityProperties`, so the bonus changes no other node's capacity, and English,
+with no such row, gathers berries at the base rate.
 
 **Builder scaling.** The construction formula comes from the wiki Villager page, Building construction
 section, with no patch stated; it is unverified.
@@ -497,7 +504,7 @@ The English farm bonus near a mill is four rows, one per age, with the wiki valu
 **Coverage.** Modeled:
 
 - villager production (town center, King's Palace +10%), continuous until `villagerTarget` (100) villagers;
-- gathering sheep, berries, hunt (deer and boar), farms, wood, gold and stone;
+- gathering sheep, berries, hunt (deer, and boar for a civ that may gather it), farms, wood, gold and stone;
 - mill, lumber camp and mining camp drop-offs;
 - farms (cost, one villager per built farm, extra farmers idle until a farm is built, mill coverage as an input, English farm bonus near a mill, wiki
   values +20/25/30/30% by age);
@@ -575,8 +582,8 @@ No item in a result has `error`: an invalid request is rejected before any simul
 ## Technologies
 
 `SUPPORTED_EFFECT_PROPERTIES` are `foodGatherRate`, `woodGatherRate`, `goldGatherRate`, `stoneGatherRate`,
-`farmGatherRate`, `berryGatherRate`, `huntGatherRate`, `carryCapacity`, `huntCarryCapacity`, `moveSpeed`
-and `productionSpeed`. `IGNORED_EFFECT_PROPERTIES` are the combat properties (`hitpoints`, `meleeAttack`,
+`farmGatherRate`, `berryGatherRate`, `huntGatherRate`, `carryCapacity`, `berryCarryCapacity`, `huntCarryCapacity`,
+`moveSpeed` and `productionSpeed`. `IGNORED_EFFECT_PROPERTIES` are the combat properties (`hitpoints`, `meleeAttack`,
 `rangedArmor` and others), enumerated from the snapshot's English technologies in `effects.ts`.
 
 `classifyTech` returns a `TechSupport` by checking, in this order:

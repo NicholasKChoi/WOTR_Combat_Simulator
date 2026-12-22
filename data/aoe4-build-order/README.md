@@ -9,7 +9,7 @@ none.
 | `aoe4world/abbasid.json` | Abbasid entries (`civs` includes `ab`) from the same upstream, verbatim, with the same `source` as `english.json`: one refresh run writes both files at one commit and patch |
 | `rules/base.json` | civ-agnostic hand-entered values: gather nodes, builder scaling, max population, task-switch walk |
 | `rules/english.json` | English hand-entered values: starting state, supply, overlay effects, upgrade targets |
-| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, no overlay effects, no upgrade targets, and `entryAgeOverrides` |
+| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, two civ overlay effects (the berry gather rate and carry capacity bonuses), no upgrade targets, `entryAgeOverrides` and `forbiddenNodes` |
 | `refresh-snapshot.mjs` | rewrites `aoe4world/<civ>.json` for every civ in `CIV_CODES`, or exits 1 and writes nothing when any of those civs has a cost key outside the allowed list or no entries; not imported by the app |
 | `snapshot-source.mjs` | upstream repo, the four kinds, the upstream code of each civ (`CIV_CODES`), the per-civ filter (`filterCiv`), the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
 | `check-freshness.mjs` | read-only comparison of every `aoe4world/<civ>.json` with the latest `aoe4world/data` commit; not imported by the app |
@@ -259,6 +259,8 @@ upstream's age is wrong. The loader applies it to a copy of each entry, in both 
 snapshot file keeps the upstream age; a key that names no baseId in the snapshot is a load error. Abbasid sets
 `house-of-wisdom` to age 1: upstream lists `house-of-wisdom-2` at age 2, but the building is built in the Dark Age.
 A refresh that corrects the age upstream makes the data test for the override fail, so the override is revisited.
+
+`forbiddenNodes` in a civ's rules file is a hand value (`value`, `source`, `unverified`) listing gather node ids the civ's villagers cannot gather; an id that is not a gather node fails the file schema, and the field is absent for English. Abbasid lists `boar`: a build order naming it in a node position is an `unavailable-node` validation issue, and the step and start pickers leave it out.
 
 ## Known data gaps
 

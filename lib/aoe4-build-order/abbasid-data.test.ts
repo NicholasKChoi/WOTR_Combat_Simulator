@@ -66,7 +66,7 @@ describe('abbasid rules file', () => {
             for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`)
         }
         walk(abbasidRules, 'abbasid')
-        expect(found).toHaveLength(9)
+        expect(found).toHaveLength(12)
     })
 
     it('starts at age 1 with a capital town center that supplies, and a single scout', () => {
@@ -83,8 +83,11 @@ describe('abbasid rules file', () => {
         expect([...ABBASID.supply.keys()].sort()).toEqual(['capital-town-center', 'house', 'town-center'])
     })
 
-    it('models no effects and no upgrade targets', () => {
-        expect(ABBASID.civData.effects).toEqual([])
+    it('models the two berry bonuses and no upgrade targets', () => {
+        expect(ABBASID.civData.effects.map(({ property, effect, value, grantedBy, type, select }) => ({ property, effect, value, grantedBy, type, select }))).toEqual([
+            { property: 'berryGatherRate', effect: 'multiply', value: 1.25, grantedBy: 'civ', type: 'passive', select: { id: ['villager'] } },
+            { property: 'berryCarryCapacity', effect: 'change', value: 3, grantedBy: 'civ', type: 'passive', select: { id: ['villager'] } },
+        ])
         expect(ABBASID.civData.upgradeTargets).toEqual({})
         expect(ABBASID.upgradeTargets.size).toBe(0)
     })

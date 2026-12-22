@@ -108,4 +108,5 @@ export const civRulesFileSchema: z.ZodType<CivData> = z.object({
   effects: z.array(overlayEffectSchema),
   upgradeTargets: z.record(z.string(), handValue(z.string())),
   entryAgeOverrides: z.record(z.string(), handValue(z.number().int().min(1).max(4))).optional(),
+  forbiddenNodes: handValue(z.array(gatherNode)).optional(),
 });
