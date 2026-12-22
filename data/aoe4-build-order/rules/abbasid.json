@@ -142,5 +142,98 @@
         "unverified": true
       }
     ]
+  },
+  "techRequires": {
+    "fertile-crescent": {
+      "value": "economic-wing",
+      "source": "aoe4world snapshot economic-wing-1 description lists \"Fertile Crescent\" among the technologies the Economic Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "agriculture": {
+      "value": "economic-wing",
+      "source": "aoe4world snapshot economic-wing-1 description lists \"Agriculture\" among the technologies the Economic Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "improved-processing": {
+      "value": "economic-wing",
+      "source": "aoe4world snapshot economic-wing-1 description lists \"Improved Processing\" among the technologies the Economic Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "boot-camp": {
+      "value": "military-wing",
+      "source": "aoe4world snapshot military-wing-1 description lists \"Boot Camp\" among the technologies the Military Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "composite-bows": {
+      "value": "military-wing",
+      "source": "aoe4world snapshot military-wing-1 description lists \"Composite Bows\" among the technologies the Military Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "camel-support": {
+      "value": "military-wing",
+      "source": "aoe4world snapshot military-wing-1 description lists \"Camel Support\" among the technologies the Military Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "preservation-of-knowledge": {
+      "value": "culture-wing",
+      "source": "aoe4world snapshot culture-wing-1 description lists \"Preservation of Knowledge\" among the technologies the Culture Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "algebra": {
+      "value": "culture-wing",
+      "source": "aoe4world snapshot culture-wing-1 description lists \"Algebra\" among the technologies the Culture Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "public-libraries": {
+      "value": "culture-wing",
+      "source": "aoe4world snapshot culture-wing-1 description lists \"Public Libraries\" among the technologies the Culture Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "city-planning": {
+      "value": "administration-wing",
+      "source": "aoe4world snapshot administration-wing-1 description lists \"City Planning\" among the technologies the Administration Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "siege-directive": {
+      "value": "administration-wing",
+      "source": "aoe4world snapshot administration-wing-1 description lists \"Siege Directive\" among the technologies the Administration Wing makes available (commit 4152ba7)",
+      "unverified": false
+    },
+    "grand-bazaar": {
+      "value": "administration-wing",
+      "source": "aoe4world snapshot administration-wing-1 description lists \"Grand Bazaar\" among the technologies the Administration Wing makes available (commit 4152ba7)",
+      "unverified": false
+    }
+  },
+  "researchGrants": {
+    "military-wing-1": {
+      "value": {
+        "spearman": 2,
+        "archer": 2
+      },
+      "source": "aoe4world snapshot military-wing-1..4 description: \"Upon completion, grants 2 Spearmen & 2 Archers (Age II), 2 Camel Riders (Age III), or 3 Handcannoneers (Age IV)\" (commit 4152ba7); the Dark Age wing reaches Age II",
+      "unverified": false
+    },
+    "military-wing-2": {
+      "value": {
+        "camel-rider": 2
+      },
+      "source": "aoe4world snapshot military-wing-1..4 description: \"Upon completion, grants 2 Spearmen & 2 Archers (Age II), 2 Camel Riders (Age III), or 3 Handcannoneers (Age IV)\" (commit 4152ba7); the Feudal Age wing reaches Age III",
+      "unverified": false
+    },
+    "military-wing-3": {
+      "value": {
+        "handcannoneer": 3
+      },
+      "source": "aoe4world snapshot military-wing-1..4 description: \"Upon completion, grants 2 Spearmen & 2 Archers (Age II), 2 Camel Riders (Age III), or 3 Handcannoneers (Age IV)\" (commit 4152ba7); the Castle Age wing reaches Age IV",
+      "unverified": false
+    },
+    "military-wing-4": {
+      "value": {
+        "handcannoneer": 3
+      },
+      "source": "aoe4world snapshot military-wing-1..4 description: \"Upon completion, grants 2 Spearmen & 2 Archers (Age II), 2 Camel Riders (Age III), or 3 Handcannoneers (Age IV)\" (commit 4152ba7); the description names no grant for the Imperial Age wing, which reaches no new age, so it is taken to grant what the Castle Age wing does",
+      "unverified": true
+    }
   }
 }

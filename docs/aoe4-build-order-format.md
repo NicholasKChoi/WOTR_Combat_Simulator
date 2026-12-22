@@ -626,13 +626,14 @@ the first check that fails, with the detail of that check:
 
 | `waitingOn` | produced when | `waitingFor` kind |
 |---|---|---|
-| `prerequisite` | `produce`: the unit's entry is above the current age, or no targeted instance exists, or a targeted instance is not free. `build`: the building's entry is above the current age. `research`: every tier of the tech is above the current age, or no producing instance exists, or no candidate instance is free. An action with no handler always reports it, with a `null` detail; every `BuildStep` action has a handler, so every second in `waitBreakdown` has a detail | `age`, `building` (a missing building) or `building-busy` (a busy one) |
+| `prerequisite` | `produce`: the unit's entry is above the current age, or no targeted instance exists, or a targeted instance is not free. `build`: the building's entry is above the current age. `research`: every tier of the tech is above the current age, or the tech its `techRequires` row names is not researched, or no producing instance exists, or no candidate instance is free. An action with no handler always reports it, with a `null` detail; every `BuildStep` action has a handler, so every second in `waitBreakdown` has a detail | `age`, `research` (a required tech not researched), `building` (a missing building) or `building-busy` (a busy one) |
 | `villagers` | `build`: fewer than `builders` villagers gather at `from` or idle there. `move` with a number `count`: fewer than `count` do. `move` with `count: all` never waits and never reports it | `villagers` |
 | `population` | `produce`: the population after paying would pass supply. Only before the population limit lifts; after it no step waits on `population` | `population` |
 | `resources` | every earlier check passes but the bank is short of the step's cost, plus a due auto-house's hold on the resources it spends, except for an explicit `build house` step ([Houses and supply](aoe4-build-order.md#model-rules)) | `resources` |
 
-The order is an age, then a missing building (both `prerequisite`; a `produce` whose unit is above the age
-and whose producer is not built reports the age), then `villagers` or `population`, then `resources`, then,
+The order is an age, then, for `research`, a required tech not researched, then a missing building (all
+`prerequisite`; a `produce` whose unit is above the age and whose producer is not built reports the age, and a
+`research` whose tech is above the age reports the age even while its required tech is not researched), then `villagers` or `population`, then `resources`, then,
 for `produce` and `research`, a busy building (`prerequisite`). A non-reaction step
 waiting on `resources` or on a busy building reserves its cost; no other wait reserves. `rally` and `pause`
 never wait. A `trigger` or `earlier-step` reason is only reported for a step that never armed. A `produce` step completes when no
@@ -649,6 +650,7 @@ none), and every count is a whole number:
 | `kind` | fields | given when |
 |---|---|---|
 | `age` | `age` (2 to 4), `landmark` (`{ baseId, name }` or `null`) | the entry is above the current age. `produce` and `build` name the entry's age; `research` names the lowest age among the tech's entries. `landmark` is set only when `age` is the next age: the landmark of the current age under construction or the age-up technology of the current age in research (such as `Economic Wing`) that completes first (ties by `baseId`) |
+| `research` | `tech` (`{ baseId, name }`) | the tech of a `research` step has a `techRequires` row whose tech is not researched yet; `tech` is that required tech (for Abbasid, the House of Wisdom wing the tech belongs to). Checked after the age and before the building, and it reserves nothing |
 | `building` | `buildings` (at least one `{ baseId, name }`), `instance` (number or `null`) | no targeted instance exists. `produce` names its producer and its `instance`; `research` names `at`, else every `producedBy` building in snapshot order, with `instance: null` |
 | `building-busy` | `buildings`, `instance`, `every` (boolean) | a targeted instance is not free. `produce` names its producer and its `instance`; `every` is `true` only for a `produce` with no `instance` on two or more instances, which waits for all of them. `research` names the candidate buildings that have an instance, in candidate order, with `instance: null` and `every: false` |
 | `villagers` | `node`, `needed`, `available` | the villagers the step needs at `node` and those gathering or idle there |
@@ -658,10 +660,10 @@ none), and every count is a whole number:
 `waitDetails` holds one `StepWaitEntry` (`detail`, `seconds`) per target, in the order each was first
 waited for. Each interval the step waits under a `waitBreakdown` reason adds its seconds to the entry whose
 target matches `waitingFor`, or appends an entry. Targets match by kind and, for `age`, the age; for
-`building` and `building-busy`, the buildings and instance (so a missing Barracks and a busy one are two
+`research`, the required tech; for `building` and `building-busy`, the buildings and instance (so a missing Barracks and a busy one are two
 entries); `resources`, `villagers` and `population` each have one target. An entry keeps the numbers of
 the interval that created it (and, for `building-busy`, its `every`), except that an `age` entry takes the landmark or age-up technology a later interval names, and a
 later `null` landmark does not clear it. A target never waited on for any time has no entry. `age`,
-`building` and `building-busy` entries count under `prerequisite`, the others under the reason of the same
+`research`, `building` and `building-busy` entries count under `prerequisite`, the others under the reason of the same
 name, so for each reason the seconds of its entries add up to `waitBreakdown`. `waitDetails` is `[]` for a
 step that never waited.

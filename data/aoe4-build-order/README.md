@@ -9,7 +9,7 @@ none.
 | `aoe4world/abbasid.json` | Abbasid entries (`civs` includes `ab`) from the same upstream, verbatim, with the same `source` as `english.json`: one refresh run writes both files at one commit and patch |
 | `rules/base.json` | civ-agnostic hand-entered values: gather nodes, builder scaling, max population, task-switch walk |
 | `rules/english.json` | English hand-entered values: starting state, supply, overlay effects, upgrade targets |
-| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, two civ overlay effects (the berry gather rate and carry capacity bonuses), no upgrade targets, `entryAgeOverrides`, `techEffectOverrides` (Fertile Crescent and Agriculture) and `forbiddenNodes` |
+| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, two civ overlay effects (the berry gather rate and carry capacity bonuses), no upgrade targets, `entryAgeOverrides`, `techEffectOverrides` (Fertile Crescent and Agriculture), `forbiddenNodes`, `techRequires` and `researchGrants` |
 | `refresh-snapshot.mjs` | rewrites `aoe4world/<civ>.json` for every civ in `CIV_CODES`, or exits 1 and writes nothing when any of those civs has a cost key outside the allowed list or no entries; not imported by the app |
 | `snapshot-source.mjs` | upstream repo, the four kinds, the upstream code of each civ (`CIV_CODES`), the per-civ filter (`filterCiv`), the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
 | `check-freshness.mjs` | read-only comparison of every `aoe4world/<civ>.json` with the latest `aoe4world/data` commit; not imported by the app |
@@ -270,6 +270,16 @@ one that is not a technology, is a load error. Abbasid replaces `fertile-crescen
 x0.7 on buildings that cost wood) with `woodCost` x0.7 on house, mill, lumber camp, mining camp, dock and
 town center, and `agriculture-3` (upstream: `foodGatherRate` x1.15, which raises every food node) with
 `farmGatherRate` x1.15 on the villager, which only the farm node reads.
+
+`techRequires` maps a tech baseId to the baseId of the tech that must be researched first; a `research` step
+of the tech waits on it, reserving nothing. Abbasid gates each House of Wisdom wing's three techs behind that
+wing, as each wing's snapshot description lists them. `researchGrants` maps a tech entry id (one tier, such as
+`military-wing-2`) to the units, by unit baseId and count, that spawn at the House of Wisdom instance at the
+instant that entry's research completes; Abbasid has a row for each Military Wing tier, the tier 4 row
+unverified. A `techRequires` key or value that is no technology baseId (`techRequires: unknown tech "<id>"`),
+a `researchGrants` key that is no entry id (`researchGrants: unknown entry "<id>"`) and a granted baseId that
+is no unit (`researchGrants: unknown unit "<id>"`) are load errors; the schema rejects a count that is not an
+integer of at least 1.
 
 ## Known data gaps
 

@@ -66,10 +66,11 @@ Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
   warnings. Rules: [Depletion](../../docs/aoe4-build-order.md#depletion).
 - `effects.ts`: the overlay effect interpreter (`modifiedValue`, `modifiedValues`) and `classifyTech`, which sorts a technology
   into supported and ignored effects. Rules: [Technologies](../../docs/aoe4-build-order.md#technologies).
-- `research.ts`: the `research` step handler, which takes the first free instance of its candidate buildings,
-  unit upgrade conversion and the research notes.
+- `research.ts`: the `research` step handler, which waits on a `techRequires` tech not yet researched and
+  takes the first free instance of its candidate buildings, the research completion (which spawns a tech's
+  `researchGrants` units through the engine's `spawn` member), unit upgrade conversion and the research notes.
 - `wait-detail.ts`: what a waiting step waits for: the builders a handler calls to describe a failed check
-  (`ageWait`, `buildingWait`, `busyWait`, `resourceWait`, `villagerWait`, `populationWait`), the key and
+  (`ageWait`, `buildingWait`, `busyWait`, `techWait`, `resourceWait`, `villagerWait`, `populationWait`), the key and
   breakdown reason of a detail, and its words (`waitDetailText`). Browser-safe: its only value imports are
   `model.ts`, `engine-common.ts`, `landmarks.ts` and `effects.ts`.
 - `civ-rules.ts`: the `CivRules` hook interface and `civRules`, the per-civilization lookup. Rules:

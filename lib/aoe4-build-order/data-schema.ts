@@ -112,4 +112,6 @@ export const civRulesFileSchema: z.ZodType<CivData> = z.object({
   entryAgeOverrides: z.record(z.string(), handValue(z.number().int().min(1).max(4))).optional(),
   forbiddenNodes: handValue(z.array(gatherNode)).optional(),
   techEffectOverrides: z.record(z.string(), z.array(effectOverrideSchema)).optional(),
+  techRequires: z.record(z.string(), handValue(z.string())).optional(),
+  researchGrants: z.record(z.string(), handValue(z.record(z.string(), z.number().int().min(1)))).optional(),
 });

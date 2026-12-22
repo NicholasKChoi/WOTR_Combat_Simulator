@@ -171,7 +171,8 @@ interface WaitBuilding {
  * What a waiting step waits for (Outputs). `age.landmark` is the landmark of the current age under construction or
  * the age-up tech of the current age in research that completes first, or null. `buildings` has at least one item;
  * `short` has at least one key, each a whole number of at least 1. `building-busy.every` is true only for a produce
- * with no instance on two or more instances, and then `instance` is null and `buildings` has one item.
+ * with no instance on two or more instances, and then `instance` is null and `buildings` has one item. `research.tech`
+ * is the tech a research step's tech requires and that is not yet researched.
  */
 export type StepWaitDetail =
   // landmark: the landmark under construction or the age-up tech in research that completes first; null when the
@@ -179,6 +180,7 @@ export type StepWaitDetail =
   | { kind: 'age'; age: 2 | 3 | 4; landmark: WaitBuilding | null }
   | { kind: 'building'; buildings: WaitBuilding[]; instance: number | null }
   | { kind: 'building-busy'; buildings: WaitBuilding[]; instance: number | null; every: boolean }
+  | { kind: 'research'; tech: WaitBuilding }
   | { kind: 'villagers'; node: NodeRef; needed: number; available: number }
   | { kind: 'population'; needed: number; used: number; supply: number }
   | { kind: 'resources'; short: Partial<Record<ResourceKind, number>> };

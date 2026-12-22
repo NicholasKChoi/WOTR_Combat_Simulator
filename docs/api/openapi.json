@@ -8739,7 +8739,7 @@
         "description": "Why a step has not started yet."
       },
       "StepWaitDetail": {
-        "description": "What a waiting step waits for, a oneOf tagged by the kind const. age, building and building-busy count under prerequisite; villagers, population and resources under the reason of the same name.",
+        "description": "What a waiting step waits for, a oneOf tagged by the kind const. age, building, building-busy and research count under prerequisite; villagers, population and resources under the reason of the same name.",
         "oneOf": [
           {
             "type": "object",
@@ -8889,6 +8889,40 @@
               "every": {
                 "type": "boolean",
                 "description": "true only for a produce with no instance on two or more instances, which waits for every one of them to be free; then instance is null and buildings has one item."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A technology the research step's technology requires and that is not researched yet, such as the House of Wisdom wing an Abbasid technology belongs to.",
+            "required": [
+              "kind",
+              "tech"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "research",
+                "description": "Detail kind: research."
+              },
+              "tech": {
+                "type": "object",
+                "required": [
+                  "baseId",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "baseId": {
+                    "type": "string",
+                    "description": "baseId of the required technology."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Display name of the required technology from the snapshot, or the baseId when the snapshot has none."
+                  }
+                },
+                "description": "The required technology."
               }
             }
           },
