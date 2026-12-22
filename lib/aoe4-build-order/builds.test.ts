@@ -342,6 +342,13 @@ describe('Abbasid Eco Wing 2TC build', () => {
         expect(result.markers.filter((m) => m.kind === 'age-up').map((m) => m.at)).toEqual([reachedAt])
     })
 
+    it('builds a mill from berry, returning to berry, right after the house step', () => {
+        const steps = fixture().steps
+        const house = steps.findIndex((s) => s.action === 'build' && s.building === 'house')
+        expect(house).toBeGreaterThanOrEqual(0)
+        expect(steps[house + 1]).toMatchObject({ action: 'build', building: 'mill', from: 'berry', then: 'berry' })
+    })
+
     it('has no production-floors row', () => {
         expect(Object.keys(PRODUCTION_FLOORS)).not.toContain(ECO_WING_NAME)
         expect(Object.keys(PRODUCTION_FLOORS).sort()).toEqual([...ENGLISH_NAMES].sort())

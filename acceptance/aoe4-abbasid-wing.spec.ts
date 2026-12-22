@@ -36,7 +36,9 @@ test('choosing the Eco Wing 2TC runs it as Abbasid, marks Feudal on the chart an
   await expect(ageUpMarkers(page)).toHaveAttribute('data-at', String(feudal?.reachedAt))
 
   await showView(page, 'table')
-  await expect(page.locator(`[data-testid="step-row"][data-step="${wingStep}"]`)).toHaveAttribute('data-kind', 'age-up')
+  const wingRow = page.locator(`[data-testid="step-row"][data-step="${wingStep}"]`)
+  await expect(wingRow).toHaveAttribute('data-kind', 'age-up')
+  await expect(wingRow.getByTestId('step-kind-badge')).toHaveText('Age up')
 })
 
 test('choosing the Dark Age opening shows no age marker and no age-up step', async ({ page }) => {
@@ -49,5 +51,5 @@ test('choosing the Dark Age opening shows no age marker and no age-up step', asy
   await expect(ageUpMarkers(page)).toHaveCount(0)
 
   await showView(page, 'table')
-  await expect(page.locator('[data-testid="step-row"][data-kind="age-up"]')).toHaveCount(0)
+  await expect(page.getByTestId('step-kind-badge').filter({ hasText: 'Age up' })).toHaveCount(0)
 })

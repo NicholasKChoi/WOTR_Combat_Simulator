@@ -242,9 +242,9 @@ engine or the build is tuned, and the page shows them for any run.
 
   Transcription choices: every step the guide dates uses a `time` trigger (0, 20, 60, 130, 132 and 275 s); the
   rally to wood uses the guide's 18 villagers; the Fertile Crescent and Fresh Foodstuffs steps carry no trigger,
-  so they start when Feudal arrives. The mill is not in the guide's step list: the Abbasid data makes Fresh
-  Foodstuffs require a mill, so the mill after the house is a hand value (its position is chosen, not taken
-  from the guide). Omitted techs: every economy tech after Fresh Foodstuffs, and the Agriculture and Improved
+  so they start when Feudal arrives. The mill after the house is an approved addition that is not in the guide's
+  step list: the Abbasid data researches Fresh Foodstuffs at a mill, so without one that step and the second
+  Town Center never start. Its position right after the house is the owner's choice, not the guide's. Omitted techs: every economy tech after Fresh Foodstuffs, and the Agriculture and Improved
   Processing the Economic Wing makes available.
 
 ## Search templates
