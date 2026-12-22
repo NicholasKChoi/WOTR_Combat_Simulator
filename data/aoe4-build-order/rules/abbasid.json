@@ -189,8 +189,21 @@
         "effect": "multiply",
         "value": 0.7,
         "type": "passive",
-        "source": "aoe4world snapshot fertile-crescent-2 at commit 4152ba7: description \"Reduce the cost of Economy buildings and Houses by 30%\" and value 0.7, coded there as foodCost on buildings that cost only wood, so the property is woodCost; town-center is added to the selected ids and farm is left out, since farm-1 has no economy_building class; not checked in game",
+        "source": "aoe4world snapshot fertile-crescent-2 at commit 4152ba7: description \"Reduce the cost of Economy buildings and Houses by 30%\" and value 0.7, coded there as foodCost on buildings that cost only wood, so the property is woodCost; town-center is added to the selected ids and farm is left out, since farm-1 has no economy_building class; only the town center's discount is checked in game (2026-12-22), see the stoneCost row",
         "unverified": true
+      },
+      {
+        "property": "stoneCost",
+        "select": {
+          "id": [
+            "town-center"
+          ]
+        },
+        "effect": "multiply",
+        "value": 0.7,
+        "type": "passive",
+        "source": "confirmed in game (2026-12-22): Fertile Crescent discounts the Abbasid town center's stone by 30% as well as its wood, so it costs 280 wood and 210 stone; the other selected buildings cost wood only, so only town-center is selected",
+        "unverified": false
       }
     ],
     "agriculture-3": [

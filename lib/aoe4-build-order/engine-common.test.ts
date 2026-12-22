@@ -161,21 +161,29 @@ describe('modifiedCostOf', () => {
         const after = effectStateOf({ data: ABBASID, ...researchedOf(['fertile-crescent'], ABBASID) })
 
         it.each([
-            ['house', 0.7],
-            ['mill', 0.7],
-            ['lumber-camp', 0.7],
-            ['mining-camp', 0.7],
-            ['dock', 0.7],
-            ['town-center', 0.7],
-            ['farm', 1],
-        ])('makes a %s cost %s of its wood and leaves its other resources', (baseId, factor) => {
+            ['house', 0.7, 1],
+            ['mill', 0.7, 1],
+            ['lumber-camp', 0.7, 1],
+            ['mining-camp', 0.7, 1],
+            ['dock', 0.7, 1],
+            ['town-center', 0.7, 0.7],
+            ['farm', 1, 1],
+        ])('makes a %s cost %s of its wood and %s of its stone and leaves its other resources', (baseId, woodFactor, stoneFactor) => {
             const entry = ABBASID.byBaseId.get(baseId)![0]
             expect(entry.costs.wood).toBeGreaterThan(0)
+            if (stoneFactor !== 1) expect(entry.costs.stone).toBeGreaterThan(0)
             const raw = costOf(entry, 1)
             expect(modifiedCostOf(entry, 1, undefined, before)).toEqual(raw)
             const cost = modifiedCostOf(entry, 1, undefined, after)
-            expect(cost.wood).toBeCloseTo(raw.wood * factor, 9)
-            expect({ ...cost, wood: 0 }).toEqual({ ...raw, wood: 0 })
+            expect(cost.wood).toBeCloseTo(raw.wood * woodFactor, 9)
+            expect(cost.stone).toBeCloseTo(raw.stone * stoneFactor, 9)
+            expect({ ...cost, wood: 0, stone: 0 }).toEqual({ ...raw, wood: 0, stone: 0 })
+        })
+
+        it('makes a town center cost 280 wood and 210 stone, and 400 wood and 300 stone before it', () => {
+            const townCenter = ABBASID.byBaseId.get('town-center')![0]
+            expect(modifiedCostOf(townCenter, 1, undefined, before)).toMatchObject({ wood: 400, stone: 300 })
+            expect(modifiedCostOf(townCenter, 1, undefined, after)).toMatchObject({ wood: 280, stone: 210 })
         })
 
         it.each([

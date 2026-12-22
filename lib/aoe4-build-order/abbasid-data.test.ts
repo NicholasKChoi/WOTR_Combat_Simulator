@@ -70,7 +70,7 @@ describe('abbasid rules file', () => {
             for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`)
         }
         walk(abbasidRules, 'abbasid')
-        expect(found).toHaveLength(44)
+        expect(found).toHaveLength(45)
     })
 
     it('starts at age 1 with a capital town center that supplies, and a single scout', () => {
@@ -274,6 +274,7 @@ describe('techEffectOverrides', () => {
         expect(Object.keys(overrides)).toEqual(['fertile-crescent-2', 'agriculture-3'])
         expect(overrides['fertile-crescent-2'].map((r) => [r.property, r.effect, r.value, r.type, r.select.id])).toEqual([
             ['woodCost', 'multiply', 0.7, 'passive', ['house', 'mill', 'lumber-camp', 'mining-camp', 'dock', 'town-center']],
+            ['stoneCost', 'multiply', 0.7, 'passive', ['town-center']],
         ])
         expect(overrides['agriculture-3'].map((r) => [r.property, r.effect, r.value, r.type, r.select.id])).toEqual([['farmGatherRate', 'multiply', 1.15, 'passive', ['villager']]])
         for (const r of Object.values(overrides).flat()) {

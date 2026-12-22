@@ -360,7 +360,7 @@ plus its own `source` and `unverified`. The loader replaces the effects on a cop
 and `byBaseId`, so the snapshot file keeps the upstream effects; an id that names no snapshot entry, or names
 one that is not a technology, is a load error. Abbasid replaces `fertile-crescent-2` (upstream: `foodCost`
 x0.7 on buildings that cost wood) with `woodCost` x0.7 on house, mill, lumber camp, mining camp, dock and
-town center, and `agriculture-3` (upstream: `foodGatherRate` x1.15, which raises every food node) with
+town center, plus `stoneCost` x0.7 on the town center alone (the discount takes 30% of its stone as well as its wood), and `agriculture-3` (upstream: `foodGatherRate` x1.15, which raises every food node) with
 `farmGatherRate` x1.15 on the villager, which only the farm node reads.
 
 `techRequires` maps a tech baseId to the baseId of the tech that must be researched first; a `research` step
