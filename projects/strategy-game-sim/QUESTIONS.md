@@ -26,17 +26,18 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q194
+next: Q195
 
-## Q193: M19.6: check the Abbasid Eco Wing 2TC build on preview and production
+## Q194: Start M20 (design is asked in chat): run /code-factory:manage strategy-game-sim milestone M20
 kind: handoff
-blocks: M19 (AoE4 Abbasid rules: wing age-up, economy, Golden Age)
+blocks: M20
 options: A) Done | B) Not now
-links: https://github.com/NicholasKChoi/WOTR_Combat_Simulator/pull/278
-priority: low
-thread: 1585034834776948746
+priority: standard
+thread: 1585051369822355630
 
-All M19 code criteria are done and PR #278 (Eco Wing 2TC build) merged; the last criterion M19.6 is your check.
-- Open the Abbasid Eco Wing 2TC build on the preview, then production: Feudal should show near 241 s with 18 villagers and an Age up badge on the Economic Wing step.
+M19 is closed (M19.6 confirmed done). The next milestone, M20, starts with its criteria and design, which are asked in chat, so a headless drive stops here.
+- Run in an interactive session in the code repo (Remote Control works from a phone): /code-factory:manage strategy-game-sim milestone M20
+- It will draft M20's criteria from the (milestone) items in BACKLOG.md; the AoE4 page Search readability item (owner 2026-12-20) is the likely first pick, and the confirmation shows what it took and left.
+- Waits on this: M20's criteria and design. Nothing else is queued: no open PRs, no tickets, no board questions.
 
 ### Answer

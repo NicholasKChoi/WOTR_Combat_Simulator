@@ -453,4 +453,4 @@ Confirmed by the owner in chat 2026-12-21 as drafted from `design/M18-criteria-d
 | M19.3 | Golden Age tiers 10 (+15% gather) and 20 (+20% construction): completed buildings times an in-influence fraction input (default 100%) on Abbasid builds; combat tiers ignored | code | SGS-270 | done |
 | M19.4 | Reference check: the aoe4guides Eco Wing 2TC build ships and simulates with Feudal within 15 s of the guide and its villager count | code | SGS-271 | done |
 | M19.5 | `docs/aoe4-build-order*.md` and the OpenAPI describe the Abbasid rules; unit tests cover each rule above; Playwright covers an Abbasid wing age-up build | code | SGS-266, SGS-267, SGS-268, SGS-269, SGS-270, SGS-271 | done |
-| M19.6 | Owner checks the changes on the PR previews and then production | evidence | owner | |
+| M19.6 | Owner checks the changes on the PR previews and then production | evidence | owner | done |
