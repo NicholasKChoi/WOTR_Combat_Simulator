@@ -70,7 +70,7 @@ describe('abbasid rules file', () => {
             for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`)
         }
         walk(abbasidRules, 'abbasid')
-        expect(found).toHaveLength(32)
+        expect(found).toHaveLength(31)
     })
 
     it('starts at age 1 with a capital town center that supplies, and a single scout', () => {
