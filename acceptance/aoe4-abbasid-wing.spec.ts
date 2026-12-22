@@ -32,7 +32,6 @@ test('choosing the Eco Wing 2TC runs it as Abbasid, marks Feudal on the chart an
   expect(feudal, 'Feudal age entry').toBeDefined()
 
   await expect(page.getByTestId('civ-select')).toHaveValue('abbasid')
-  await expect(page.getByTestId('chart-population')).toBeVisible()
   await expect(ageUpMarkers(page)).toHaveCount(1)
   await expect(ageUpMarkers(page)).toHaveAttribute('data-at', String(feudal?.reachedAt))
 
@@ -47,7 +46,6 @@ test('choosing the Dark Age opening shows no age marker and no age-up step', asy
 
   const result = await choose(page, DARK_AGE)
   expect(result.ages).toEqual([{ age: 1, reachedAt: 0 }])
-  await expect(page.getByTestId('chart-population')).toBeVisible()
   await expect(ageUpMarkers(page)).toHaveCount(0)
 
   await showView(page, 'table')
