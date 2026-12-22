@@ -1,0 +1,31 @@
+# SGS-267 spec-gate report 2
+
+Ticket: `/home/choin/git/WOTR_Combat_Simulator/.claude/code-factory/projects/strategy-game-sim/tickets/SGS-267-cost-effects.md` (Feature, M19, risk high). Base `origin/main`, read with `git show` and `git grep` only; no scratch checkout made, so nothing to remove. `ticket-lint.py` printed no errors. Its only output was `sibling-overlap` warnings, judged under Notes.
+
+## Checked and fine
+
+- Scope names exist. The seven `costOf` call sites in `simulate.ts` (392, 423, 473, 526, 649, 734; payUnit, produce, startConstruction, build, payOrder, runHousePass), `research.ts:57` and `houses.ts:44` match `git grep costOf`. No other engine file reads `entry.costs` for a payment; the remaining `.costs` reads are popcap and time.
+- `EngineState` carries every `EffectState` field. The `stateOf` fake in `houses.test.ts` has them too, so `planAutoHouse` with `modifiedCostOf` does not break it. The other `as EngineState` fakes never reach a payment path.
+- Snapshot facts hold. Villager costs 50 food, so x0.6 gives 30. House costs 50 wood, so x0.7 gives 35. Town center costs 400 wood, so x0.7 gives 280. Farm is 75 wood and not in the list. `fertile-crescent-2` carries a mis-coded `foodCost`. `agriculture-3` is `foodGatherRate` on `villager` and `farm`. `preservation-of-knowledge-2` selects `class [['technology']]` and no snapshot class matches it. `improved-processing-4` is `unknown`.
+- The `engine-common.ts` literal limit (0, 1, `1e-9`) is real, at `simulate.test.ts:870`.
+- English has no cost effect, so English output cannot move. No existing test pins the Abbasid `rejectedTechs` for these three techs. The English `unsupported-tech` lists (`enclosures`, `lightweight-beams`, `military-academy`) are unaffected.
+- `runInstant` re-offers steps after `applyDueEvents` at the same instant, so criterion 10's claim (a waiting step starts at the completion instant) matches the code.
+- Risk high is right (A2 payment paths, order of operations). Diagram, Depends-on, On merge, Invariants A1-A3 and Unverified assumptions are consistent with the design. No open question touches the main path.
+
+## Notes (non-blocking)
+
+- Sibling-overlap warnings. SGS-267 and SGS-266 edit disjoint hunks (SGS-266 touches `classifyTechnology`, `complete` and `advanceAge`; this ticket touches the property set, payment sites and the research cost line). SGS-268, SGS-269 and SGS-270 depend on SGS-266 and touch `data.ts`, `data-schema.ts`, `abbasid.json` and the docs. Their conflicts with this ticket are mechanical. SGS-268's own text avoids needing these techs. Parallel is fine.
+- `abbasid-data.test.ts` pins the hand-value count (`toHaveLength(9)`). Every M19 ticket that adds a hand value edits that one literal, so each rebase conflicts on it. Consider replacing the literal with a rule (the walk finds every `value` object and the per-object assertions already prove `source` and `unverified`).
+- `modifiedValue` rebuilds the active-effect list on each call, and cost evaluation calls it four times per cost, from `payOrder` and the planners at every instant. English search runs will pay this although no English cost effect exists. Not a gap, but the implementer may skip the cost loop when the state has no cost-property effect.
+- The design says "re-checks at the next engine tick". The ticket says the step starts at the completion instant. The ticket matches the code, so keep it.
+
+## Spec gaps
+
+- Acceptance criterion 8 (Agriculture) - "a farm's gather rate rises by its 15%" is false through the engine's gather path. `effectiveGatherRate` multiplies the rate property, then divides capacity by `capacity/rate + walk/moveSpeed + dropOff` (`gather.ts`), and the farm has a 3.01 s walk. The net rate rises by less than 15%. An implementer asserting +15% on the net rate fails, or loosens the test until it proves nothing. - Rewrite as the rule. With Agriculture the farm's effective rate equals the trip-cycle formula evaluated with the farm base rate times 1.15 (inputs from `base.json`), and the berry and sheep effective rates equal their values without Agriculture. [mechanical]
+- Acceptance criterion 9 (payment paths) - it tests the charge on each path but not the reserve, hold, need and planner reads, which Scope says must all use the modified cost. A path can charge correctly and still reserve or wake at the raw cost, and the criterion passes. The row "an auto-house start and the house cost it holds and plans around" can also be read as one test for three behaviors. - Add or split into separate tests, each failing when its read uses the raw cost: (i) the `reserve` of a waiting `produce`, `build` and `research` step is the modified cost, observable as the amount a non-villager order payment must leave in the bank; (ii) `payOrder`'s `need` for an unaffordable order sets the next wake at the modified cost; (iii) the auto-house start pays the modified house cost; (iv) `houseHold` equals the modified house cost, observable as what a step payment leaves in the bank; (v) `planAutoHouse`'s gather window changes with a cost effect (a case where the count differs between modified and raw). [mechanical]
+- Acceptance criterion 11 (English builds unchanged) - "the implementer runs the existing build tests and records that no expected value changed" is a process step. It is not an observable outcome of the change. - State it as: the existing English build, golden-output and search tests pass with no expected value edited in the diff. [mechanical]
+- Docs made untrue, not in Scope - `docs/aoe4-build-order.md` "Coverage" bullet (about line 499) lists the supported technology effects as "gather rate, carry capacity, move speed, production speed", which omits the cost properties. Its "Farms and mill coverage" line (about 462) says "A farm costs its snapshot cost", which a cost effect makes untrue as a general statement. The ticket says no other doc was found. - Add both sites to the `docs/aoe4-build-order.md` item of Scope: the Coverage technology-effects list gains the cost properties, and the farm-cost sentence states the cost passes through cost effects (the farm is unaffected by Fertile Crescent). [mechanical]
+
+## Verdict
+verdict: NEEDS_SPEC
+gaps: 4 owner=0 mechanical=4

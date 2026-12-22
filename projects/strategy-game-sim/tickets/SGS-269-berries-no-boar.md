@@ -64,10 +64,16 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] `catalog.forbiddenNodes` is `['boar']` for Abbasid and `[]` for English; Abbasid's `catalog.nodes` and `catalog.finiteNodes` contain no `boar` and are otherwise `NODE_REFS` / `FINITE_NODE_REFS` in the same order, and English's are equal to them.
 - [ ] A civ rules file whose `forbiddenNodes` value names an id that is not a gather node fails `civRulesFileSchema`; a file without the field loads and gives `forbiddenNodes` `[]` in the catalog.
 - [ ] Over the real simulate route, an Abbasid request naming `boar` answers 400 with the `unavailable-node` issue, and `docs/api/openapi.json` `BuildOrderIssue.code` lists `unavailable-node` and its description explains it; the English example requests are unchanged in status and body.
-- [ ] Every shipped English build's simulation result and every English issue list is unchanged from the base (the new field and rows are absent from the English data); the implementer's report records the comparison.
+- [ ] (respec 1) The English data gains neither the new field nor the berry rows: the existing English unit and acceptance tests (shipped builds' simulation results, the catalog, issue lists) pass with their assertions unchanged, and English `catalog.forbiddenNodes` is `[]` (the catalog criterion above).
 - [ ] No section of `docs/aoe4-build-order.md`, `docs/aoe4-build-order-format.md` or `data/aoe4-build-order/README.md` says the Abbasid data has no effects, and the docs state each rule above: the Abbasid berry bonuses, `unavailable-node` and the positions it covers, and that the pickers omit forbidden nodes (reviewer checks the listed sites).
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-21
+
+- Underspecified: the English-unchanged criterion was met only by a comparison in the implementer's report, which no test observes and which gave no rule for what to compare.
+- Changed: that criterion now requires the existing English unit and acceptance tests to pass with unchanged assertions, plus English `catalog.forbiddenNodes` `[]`; the report clause is gone. Scope is unchanged.
+- No branch exists yet, so no branch work is affected.

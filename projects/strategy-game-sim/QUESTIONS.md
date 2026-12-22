@@ -27,12 +27,3 @@ Detail goes in the research report. Each item has this shape:
     <the owner's answer; empty while open>
 
 next: Q192
-
-## Q191: M18.6: check the Abbasid civ changes on production
-kind: handoff
-options: A) Done | B) Not now
-recommendation: A: open the build-order page, pick Abbasid, paste or load the Dark Age build and simulate it
-thread: 1584728732734849037
-body: All code criteria of M18 (M18.1-M18.5) are done and merged (#270, #271). Only M18.6, the owner check on previews and production, is open. Nothing else is queued, so the project is drained until it is done.
-
-### Answer

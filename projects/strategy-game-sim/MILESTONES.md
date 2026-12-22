@@ -436,7 +436,7 @@ Confirmed by the owner in chat 2026-12-19 (`design/M18-criteria-draft.md`).
 | M18.3 | Civ choice: an optional first paste line `civ: <id>` (absent means english, so existing builds, links and templates are unchanged) round-trips with the JSON `civ`; the page has a civ picker for a new build; saved builds, named builds, sets and links keep the civ; a set may mix civs; build-search templates take the same line | code | SGS-260, SGS-261 | done |
 | M18.4 | A Dark Age Abbasid build (villagers, House of Wisdom, houses, Mill on berries, gathering) simulates; a wing age-up step is rejected with a named "not modeled yet" error rather than a wrong result, until M19 | code | SGS-259, SGS-262 | done |
 | M18.5 | `docs/aoe4-build-order*.md`, ARCHITECTURE.md and the OpenAPI describe two civs; unit tests cover civ round-trips and per-civ data loading; Playwright covers picking Abbasid and simulating a build | code | SGS-258, SGS-259, SGS-260, SGS-261, SGS-262, SGS-263 | done |
-| M18.6 | Owner checks the changes on the PR previews and then production | evidence | owner | |
+| M18.6 | Owner checks the changes on the PR previews and then production | evidence | owner | done |
 
 ## M19: AoE4 Abbasid rules: wing age-up, economy, Golden Age
 
