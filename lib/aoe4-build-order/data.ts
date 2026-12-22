@@ -82,7 +82,7 @@ export interface BaseRules {
   walkSeconds: HandValue<number>;
 }
 
-/** The hand-entered rules of one civ: starting state, supply, overlay effects, upgrade targets, entry age fixes, forbidden nodes, tech requirements and research grants (Data sources). */
+/** The hand-entered rules of one civ: starting state, supply, overlay effects, upgrade targets, entry age and effect fixes, forbidden nodes, tech requirements, research grants, and the Golden Age and orchard of a civ that has them (Data sources). */
 export interface CivData {
   startingState: {
     age: HandValue<number>;
@@ -104,6 +104,18 @@ export interface CivData {
   techRequires?: Record<string, HandValue<string>>;
   // Entry id of a tech to the units, by unit baseId and count, its completion spawns.
   researchGrants?: Record<string, HandValue<Record<string, number>>>;
+  // Tiers ascend by buildings, the Golden Age points (completed buildings with countClass) that reach them.
+  goldenAge?: {
+    countClass: string;
+    tiers: { buildings: number; gatherRate?: number; constructionRate?: number }[];
+    // Technology baseId whose research multiplies each tier's bonus part by boost.
+    boostedBy: string;
+    boost: number;
+    source: string;
+    unverified: boolean;
+  };
+  // Food the first completed mill adds to the berry stock.
+  orchardFood?: HandValue<number>;
 }
 
 /** A hand-entered effect row that replaces a snapshot technology's effects, with its source (Data sources). */
@@ -159,6 +171,19 @@ function checkStartingUnits(civData: CivData, byBaseId: ReadonlyMap<string, read
   }
 }
 
+function checkGoldenAge(civData: CivData, byBaseId: ReadonlyMap<string, readonly SnapshotEntry[]>): void {
+  const goldenAge = civData.goldenAge;
+  if (!goldenAge) {
+    return;
+  }
+  if (byBaseId.get(goldenAge.boostedBy)?.[0].type !== 'technology') {
+    throw new Error(`goldenAge.boostedBy: unknown technology "${goldenAge.boostedBy}"`);
+  }
+  if (![...byBaseId.values()].some((tiers) => tiers.some((entry) => entry.classes.includes(goldenAge.countClass)))) {
+    throw new Error(`goldenAge.countClass: unknown class "${goldenAge.countClass}"`);
+  }
+}
+
 function checkTechRequires(civData: CivData, byBaseId: ReadonlyMap<string, readonly SnapshotEntry[]>): void {
   for (const [tech, required] of Object.entries(civData.techRequires ?? {})) {
     for (const baseId of [tech, required.value]) {
@@ -208,8 +233,9 @@ function withTechEffects(entries: SnapshotEntry[], overrides: CivData['techEffec
 
 /**
  * Indexes a snapshot with its rules into GameData, rejecting duplicate ids, unknown starting units, age fixes for
- * unknown entries, effect fixes for unknown or non-technology entries, `techRequires` rows naming an unknown tech and
- * `researchGrants` rows naming an unknown entry or unit (Data sources).
+ * unknown entries, effect fixes for unknown or non-technology entries, `techRequires` rows naming an unknown tech,
+ * `researchGrants` rows naming an unknown entry or unit, and a Golden Age whose boostedBy is no technology or whose
+ * countClass no entry has (Data sources).
  * The engine shares one GameData across requests, so everything reachable from it is frozen: a stray write would
  * otherwise leak into later runs and break same-input, same-timings. The snapshot, base and civData passed in are
  * frozen in place; pass copies to keep them writable. An entry with an age fix or an effect fix is indexed as a
@@ -237,6 +263,7 @@ export function buildGameData(civ: CivId, snapshot: Snapshot, base: BaseRules, c
   checkStartingUnits(civData, byBaseId);
   checkTechRequires(civData, byBaseId);
   checkResearchGrants(civData, byId, byBaseId);
+  checkGoldenAge(civData, byBaseId);
 
   deepFreeze(snapshot.source);
   entries.forEach(deepFreeze);

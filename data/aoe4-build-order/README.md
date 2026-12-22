@@ -9,7 +9,7 @@ none.
 | `aoe4world/abbasid.json` | Abbasid entries (`civs` includes `ab`) from the same upstream, verbatim, with the same `source` as `english.json`: one refresh run writes both files at one commit and patch |
 | `rules/base.json` | civ-agnostic hand-entered values: gather nodes, builder scaling, max population, task-switch walk |
 | `rules/english.json` | English hand-entered values: starting state, supply, overlay effects, upgrade targets |
-| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, two civ overlay effects (the berry gather rate and carry capacity bonuses), no upgrade targets, `entryAgeOverrides`, `techEffectOverrides` (Fertile Crescent and Agriculture), `forbiddenNodes`, `techRequires` and `researchGrants` |
+| `rules/abbasid.json` | Abbasid hand-entered values: starting state, supply, two civ overlay effects (the berry gather rate and carry capacity bonuses), no upgrade targets, `entryAgeOverrides`, `techEffectOverrides` (Fertile Crescent and Agriculture), `forbiddenNodes`, `techRequires`, `researchGrants`, `goldenAge` and `orchardFood` |
 | `refresh-snapshot.mjs` | rewrites `aoe4world/<civ>.json` for every civ in `CIV_CODES`, or exits 1 and writes nothing when any of those civs has a cost key outside the allowed list or no entries; not imported by the app |
 | `snapshot-source.mjs` | upstream repo, the four kinds, the upstream code of each civ (`CIV_CODES`), the per-civ filter (`filterCiv`), the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
 | `check-freshness.mjs` | read-only comparison of every `aoe4world/<civ>.json` with the latest `aoe4world/data` commit; not imported by the app |
@@ -211,7 +211,8 @@ engine or the build is tuned, and the page shows them for any run.
   to wood from the 10th villager, and a lumber camp from wood. The House of Wisdom is built without
   advancing the age: the snapshot gives it age 2 but no `age2_landmark1` class, so `rules/abbasid.json`
   sets its entry age to 1 (`entryAgeOverrides`) and `isLandmark` is false for it, so completing it fires no
-  age-up. Omitted: any wing and other research, so the build stays in the Dark Age, and the Golden Age (not modeled). Hand-written values: every step, its
+  age-up. The mill is the first, so its orchard adds `orchardFood` to the berry stock. The build stays below
+  the first Golden Age tier. Omitted: any wing and other research, so the build stays in the Dark Age. Hand-written values: every step, its
   trigger and its builder count are chosen so that every non-reaction step starts and none is stuck on Abbasid
   data in the Dark Age; the 10-villager wood rally and the single house are an arbitrary reasonable opening,
   not taken from a guide.
@@ -341,6 +342,16 @@ unverified. A `techRequires` key or value that is no technology baseId (`techReq
 a `researchGrants` key that is no entry id (`researchGrants: unknown entry "<id>"`) and a granted baseId that
 is no unit (`researchGrants: unknown unit "<id>"`) are load errors; the schema rejects a count that is not an
 integer of at least 1.
+
+`goldenAge` and `orchardFood` in `rules/abbasid.json` hold the Abbasid Golden Age and orchard numbers that the
+Abbasid civ rules read. `goldenAge` is one object, not a `HandValue`, so it carries `source` and `unverified`
+itself: `countClass` (the snapshot class a building needs to count, `golden_age_tier_1_building_abb`), `tiers`
+(each the `buildings` count that reaches it, with an optional `gatherRate` and `constructionRate`), `boostedBy`
+(the Administration Wing) and `boost`. `orchardFood` is the food the first mill adds to the berry stock. The
+schema rejects tiers not strictly ascending by `buildings`, a `buildings` that is not an integer of at least 1, a
+rate or `boost` that is not positive, and a negative `orchardFood`; a `boostedBy` that is not a technology
+baseId of the snapshot, or a `countClass` no snapshot entry has, is a load error naming the field and the value.
+Every value in both is a hand value no page was read to confirm, so both are labeled unverified.
 
 ## Known data gaps
 

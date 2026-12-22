@@ -1,4 +1,4 @@
-import { constructionSeconds } from './construction';
+import { constructionSeconds, modifiedConstructionSeconds } from './construction';
 import type { GameData } from './data';
 import { HOUSE_ID, RESOURCE_TOLERANCE, modifiedCostOf, villagerWalkSeconds } from './engine-common';
 import type { Resources } from './engine-common';
@@ -45,7 +45,7 @@ export function planAutoHouse(state: EngineState, inputs: SimInputs, data: GameD
   if (gather === null) {
     return 0;
   }
-  const horizon = villagerWalkSeconds(state, inputs.walkSeconds) + constructionSeconds(house.costs.time, inputs.houseBuilders, data) + gather;
+  const horizon = villagerWalkSeconds(state, inputs.walkSeconds) + modifiedConstructionSeconds(state, HOUSE_ID, constructionSeconds(house.costs.time, inputs.houseBuilders, data)) + gather;
   const arriving = demand.pending.filter((item) => item.completesAt <= state.time + horizon);
   const headroom = state.supply + arriving.reduce((sum, item) => sum + item.supply, 0);
   const shortfall = state.population + demand.populationPerSecond * horizon - headroom;

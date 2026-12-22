@@ -97,6 +97,24 @@ const overlayEffectSchema = z.object({
 
 const effectOverrideSchema = z.object({ ...snapshotEffectFields, select: effectSelect, source: text, unverified: z.boolean() });
 
+const goldenAgeTierSchema = z.object({
+  buildings: z.number().int().min(1),
+  gatherRate: z.number().positive().optional(),
+  constructionRate: z.number().positive().optional(),
+});
+
+// source and unverified sit on the object itself: it has no value key to hang them on.
+const goldenAgeSchema = z.object({
+  countClass: text,
+  tiers: z
+    .array(goldenAgeTierSchema)
+    .refine((tiers) => tiers.every((tier, i) => i === 0 || tier.buildings > tiers[i - 1].buildings), 'tiers must be strictly ascending by buildings'),
+  boostedBy: text,
+  boost: z.number().positive(),
+  source: text,
+  unverified: z.boolean(),
+});
+
 /** Validates a civ's hand-entered rules file (Data sources). */
 export const civRulesFileSchema: z.ZodType<CivData> = z.object({
   startingState: z.object({
@@ -114,4 +132,6 @@ export const civRulesFileSchema: z.ZodType<CivData> = z.object({
   techEffectOverrides: z.record(z.string(), z.array(effectOverrideSchema)).optional(),
   techRequires: z.record(z.string(), handValue(z.string())).optional(),
   researchGrants: z.record(z.string(), handValue(z.record(z.string(), z.number().int().min(1)))).optional(),
+  goldenAge: goldenAgeSchema.optional(),
+  orchardFood: handValue(z.number().min(0)).optional(),
 });

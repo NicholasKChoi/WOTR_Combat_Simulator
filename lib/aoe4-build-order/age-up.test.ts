@@ -140,8 +140,11 @@ describe('a wing research', () => {
         ['economic-wing', { code: 'tech-effect-ignored', properties: ['hitpoints'] }],
         ['military-wing', { code: 'tech-effect-ignored', properties: ['hitpoints'] }],
         ['culture-wing', { code: 'tech-effect-ignored', properties: ['hitpoints'] }],
-        ['administration-wing', { code: 'tech-effect-unmodeled', properties: [] }],
     ])('of %s yields one debug note', (tech, note) => {
         expect(simulate(1, [research(tech)]).notes).toEqual([expect.objectContaining({ ...note, step: 0, tech, severity: 'debug' })])
+    })
+
+    it('of administration-wing yields no note, since the Golden Age models it', () => {
+        expect(simulate(1, [research('administration-wing')]).notes).toEqual([])
     })
 })

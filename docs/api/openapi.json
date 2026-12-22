@@ -8026,7 +8026,7 @@
             "default": {
               "mill": 1
             },
-            "description": "Share of gatherers inside a building influence once one exists, keyed by building baseId, each 0..1; keys left out keep their default ({ mill: 1 }). An unknown building key is an unknown-id issue."
+            "description": "Share of gatherers inside a building influence once one exists, keyed by building baseId, each 0..1; keys left out keep their default ({ mill: 1 }). For Abbasid, house-of-wisdom is the Golden Age share, 0..1: the share of the counted buildings that makes the Golden Age points, 1 when the key is absent. An unknown building key is an unknown-id issue."
           },
           "nodeAmounts": {
             "type": "object",

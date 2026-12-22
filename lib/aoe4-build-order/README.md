@@ -60,7 +60,9 @@ Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
   resource tolerance, `instanceFree`, the one test of whether a building instance is free for a step, and small
   bookkeeping shared by handlers.
 - `gather.ts`: `effectiveGatherRate`, the per-villager rate for a node.
-- `construction.ts`: `constructionSeconds`, build time for a number of builders.
+- `construction.ts`: `constructionSeconds`, build time for a number of builders, and
+  `modifiedConstructionSeconds`, which passes it through `constructionModifier` for the engine and the
+  auto-house planner.
 - `houses.ts`: `planAutoHouse`, the automatic house planning.
 - `depletion.ts`: the finite node stock, draw-down, run-out times, idle arrivals and the depletion results and
   warnings. Rules: [Depletion](../../docs/aoe4-build-order.md#depletion).
@@ -74,6 +76,9 @@ Rules: [Model rules](../../docs/aoe4-build-order.md#model-rules).
   breakdown reason of a detail, and its words (`waitDetailText`). Browser-safe: its only value imports are
   `model.ts`, `engine-common.ts`, `landmarks.ts` and `effects.ts`.
 - `civ-rules.ts`: the `CivRules` hook interface and `civRules`, the per-civilization lookup. Rules:
+  [CivRules seams](../../docs/aoe4-build-order.md#civrules-seams).
+- `abbasid-rules.ts`: `ABBASID_RULES`, the Abbasid Golden Age (`gatherRateModifier`, `constructionModifier`)
+  and the first mill's orchard (`onBuildingComplete`), with every number read from `rules/abbasid.json`. Rules:
   [CivRules seams](../../docs/aoe4-build-order.md#civrules-seams).
 - `landmarks.ts`: the class-name rule that identifies a landmark.
 - `age-up.ts`: `advanceAge`, the one age advance that a landmark's completion and an age-up technology's
