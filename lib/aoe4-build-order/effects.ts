@@ -9,6 +9,7 @@ export const SUPPORTED_EFFECT_PROPERTIES: ReadonlySet<string> = new Set([
   'stoneGatherRate',
   'farmGatherRate',
   'berryGatherRate',
+  'berryCarryCapacity',
   'huntGatherRate',
   'carryCapacity',
   'huntCarryCapacity',

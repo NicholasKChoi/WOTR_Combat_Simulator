@@ -73,7 +73,7 @@ describe('rules files', () => {
     it('gather node rates, capacities, properties, drop-offs and trip seeds match the ticket table', () => {
         const expected: Record<string, [string, number, number, string[], string[], string[], number]> = {
             sheep: ['food', 0.75, 10, ['foodGatherRate'], ['carryCapacity'], ['mill'], 2.86],
-            berry: ['food', 0.69, 10, ['foodGatherRate', 'berryGatherRate'], ['carryCapacity'], ['mill'], 3.73],
+            berry: ['food', 0.69, 10, ['foodGatherRate', 'berryGatherRate'], ['carryCapacity', 'berryCarryCapacity'], ['mill'], 3.73],
             deer: ['food', 0.825, 25, ['huntGatherRate'], ['carryCapacity', 'huntCarryCapacity'], ['mill'], 5.67],
             boar: ['food', 0.9, 25, ['huntGatherRate'], ['carryCapacity', 'huntCarryCapacity'], ['mill'], 5.67],
             farm: ['food', 0.75, 10, ['foodGatherRate', 'farmGatherRate'], ['carryCapacity'], ['mill'], 3.01],

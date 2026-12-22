@@ -2,17 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { GameData, GatherNodeRules } from './data'
 import { effectiveGatherRate } from './gather'
 import type { GatherNodeId } from './model'
-import { ENGLISH, effectStateOf, researchedOf, tripInputsOf } from './test-helpers'
+import { ENGLISH, cycleRate, effectStateOf, researchedOf, tripInputsOf } from './test-helpers'
 
 const data = ENGLISH
 
 function withNode(node: GatherNodeId, edit: (rules: GatherNodeRules) => GatherNodeRules): GameData {
     const gatherNodes = { ...data.base.gatherNodes, [node]: edit(data.base.gatherNodes[node]) }
     return { ...data, base: { ...data.base, gatherNodes } }
-}
-
-function cycleRate(capacity: number, rate: number, walk: number, dropOff: number): number {
-    return capacity / (capacity / rate + walk + dropOff)
 }
 
 const inputs = tripInputsOf(data)

@@ -261,7 +261,7 @@ export type SimWarning =
 
 /** A problem with the input: a code, a message and where it is (Build order input). */
 export interface BuildOrderIssue {
-  code: 'syntax' | 'unknown-trigger-kind' | 'unknown-id' | 'unsupported-tech' | 'unknown-tech-effect' | 'out-of-range' | 'invalid';
+  code: 'syntax' | 'unknown-trigger-kind' | 'unknown-id' | 'unsupported-tech' | 'unknown-tech-effect' | 'out-of-range' | 'invalid' | 'unavailable-node';
   message: string;
   step?: number;
   line?: number;

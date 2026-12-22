@@ -82,7 +82,7 @@ export interface BaseRules {
   walkSeconds: HandValue<number>;
 }
 
-/** The hand-entered rules of one civ: starting state, supply, overlay effects, upgrade targets, entry age and effect fixes, tech requirements, research grants, and the Golden Age and orchard of a civ that has them (Data sources). */
+/** The hand-entered rules of one civ: starting state, supply, overlay effects, upgrade targets, entry age and effect fixes, forbidden nodes, tech requirements, research grants, and the Golden Age and orchard of a civ that has them (Data sources). */
 export interface CivData {
   startingState: {
     age: HandValue<number>;
@@ -96,6 +96,8 @@ export interface CivData {
   upgradeTargets: Record<string, HandValue<string>>;
   // baseId to the age every entry of that baseId reports instead of the snapshot's, where upstream's age is wrong.
   entryAgeOverrides?: Record<string, HandValue<number>>;
+  // Gather nodes this civ's villagers cannot gather; a build order naming one fails validation. Absent means none.
+  forbiddenNodes?: HandValue<GatherNodeId[]>;
   // Technology entry id to the effect rows that replace the snapshot's, where upstream's effects are wrong.
   techEffectOverrides?: Record<string, TechEffectOverride[]>;
   // Tech baseId to the baseId of the tech that must be researched before it.

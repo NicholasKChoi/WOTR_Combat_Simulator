@@ -3,7 +3,7 @@ import { classifyTech } from './effects'
 import { FINITE_NODE_REFS, NODE_REFS, RESOURCE_KINDS } from './model'
 import { buildOrderCatalog, checkBuildOrder } from './schema'
 import { stepOptions } from './step-options'
-import { buildOrder, editGameData, ENGLISH } from './test-helpers'
+import { ABBASID, buildOrder, editGameData, ENGLISH } from './test-helpers'
 
 const options = stepOptions(ENGLISH)
 
@@ -19,6 +19,18 @@ describe('stepOptions constants', () => {
         expect(options.finiteNodes).toEqual(FINITE_NODE_REFS)
         expect(options.resources).toEqual(RESOURCE_KINDS)
         expect(options.nodes.indexOf('gold#2')).toBe(options.nodes.indexOf('gold') + 1)
+    })
+})
+
+describe('stepOptions node pickers', () => {
+    const without = <T extends string>(refs: readonly T[], node: string) => refs.filter((ref) => ref !== node)
+
+    it('drops the nodes a civ forbids and keeps the rest in constant order', () => {
+        expect(stepOptions(ABBASID).nodes).toEqual(without(NODE_REFS, 'boar'))
+        expect(stepOptions(ABBASID).finiteNodes).toEqual(without(FINITE_NODE_REFS, 'boar'))
+        const deerless = editGameData((parts) => void (parts.civData.forbiddenNodes = { value: ['deer'], source: 'test', unverified: true }))
+        expect(stepOptions(deerless).nodes).toEqual(without(NODE_REFS, 'deer'))
+        expect(stepOptions(deerless).finiteNodes).toEqual(without(FINITE_NODE_REFS, 'deer'))
     })
 })
 

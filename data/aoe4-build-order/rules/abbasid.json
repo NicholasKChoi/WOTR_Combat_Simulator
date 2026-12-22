@@ -61,7 +61,43 @@
       "unverified": false
     }
   },
-  "effects": [],
+  "effects": [
+    {
+      "property": "berryGatherRate",
+      "select": {
+        "id": [
+          "villager"
+        ]
+      },
+      "effect": "multiply",
+      "value": 1.25,
+      "type": "passive",
+      "grantedBy": "civ",
+      "source": "no page read lists the Abbasid berry gather rate; the +25% comes from the owner-approved M19 design",
+      "unverified": true
+    },
+    {
+      "property": "berryCarryCapacity",
+      "select": {
+        "id": [
+          "villager"
+        ]
+      },
+      "effect": "change",
+      "value": 3,
+      "type": "passive",
+      "grantedBy": "civ",
+      "source": "no page read lists the Abbasid berry carry capacity; the +3 comes from the owner-approved M19 design",
+      "unverified": true
+    }
+  ],
+  "forbiddenNodes": {
+    "value": [
+      "boar"
+    ],
+    "source": "no page read lists the Abbasid hunting restriction; that Abbasid villagers cannot gather boar comes from the owner-approved M19 design",
+    "unverified": true
+  },
   "upgradeTargets": {},
   "entryAgeOverrides": {
     "house-of-wisdom": {

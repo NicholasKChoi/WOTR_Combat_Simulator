@@ -24,6 +24,10 @@ export interface Parts {
     civData: CivData
 }
 
+export function cycleRate(capacity: number, rate: number, walk: number, dropOff: number): number {
+    return capacity / (capacity / rate + walk + dropOff)
+}
+
 export const at = (seconds: number): Trigger => ({ kind: 'time', seconds })
 
 // Pins every shipped node amount to infinite.
