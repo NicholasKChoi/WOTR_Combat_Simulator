@@ -269,6 +269,62 @@ test.describe('the Search view', () => {
     await expect.poll(() => workers[0].closed).toBe(true)
   })
 
+  test('each hole row lists a best score per scored value and a dash for the rest, emphasises the top value, and a new Run clears the scores and refills them', async ({ page }) => {
+    await openPage(page)
+    await finishedSearch(page)
+    const readScores = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid="search-hole-scores"]')].map((list) => {
+          const items = [...list.querySelectorAll('[data-testid="search-hole-score"]')].map((item) => ({
+            text: item.textContent ?? '',
+            top: item.getAttribute('data-top') === 'true',
+            weight: Number(getComputedStyle(item).fontWeight),
+            value: item.getAttribute('data-value') ?? '',
+          }))
+          return { items }
+        }),
+      )
+    const readTable = () =>
+      byId(page, 'search-table').evaluate((table) => {
+        const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent ?? '')
+        return [...table.querySelectorAll('tbody tr')].map((tr) => {
+          const cell = (header: string) => tr.children[headers.indexOf(header)].textContent ?? ''
+          return { V: cell('V'), W: cell('W'), score: cell('Score') }
+        })
+      })
+    const rows = await readScores()
+    expect(rows).toHaveLength(2)
+    for (const [i, { items }] of rows.entries()) {
+      expect(items).toHaveLength(i === 0 ? 20 : 5)
+      const scored = items.filter(({ text }) => !text.endsWith('—'))
+      expect(scored.length).toBeGreaterThan(0)
+      expect(scored.every(({ text }) => Number.isFinite(Number(text.split(': ')[1])))).toBe(true)
+      const top = items.filter(({ top }) => top)
+      expect(top.length).toBeGreaterThan(0)
+      const plain = items.filter(({ top }) => !top)
+      expect(plain.length).toBeGreaterThan(0)
+      expect(Math.min(...top.map(({ weight }) => weight))).toBeGreaterThan(Math.max(...plain.map(({ weight }) => weight)))
+    }
+    expect(rows.some(({ items }) => items.some(({ text }) => text.endsWith('—')))).toBe(true)
+
+    const table = await readTable()
+    expect(new Set(table.map(({ V }) => V)).size).toBeGreaterThan(1)
+    const itemFor = (hole: number, value: string) => rows[hole].items.find((item) => item.value === value)!
+    for (const row of table) {
+      for (const [hole, value] of [[0, row.V], [1, row.W]] as const) {
+        expect(itemFor(hole, value).text, `table row V=${row.V} W=${row.W}`).toMatch(/^\d+: -?\d+(\.\d+)?$/)
+      }
+    }
+    for (const [hole, value] of [[0, table[0].V], [1, table[0].W]] as const) {
+      const item = itemFor(hole, value)
+      expect({ top: item.top, text: item.text }).toEqual({ top: true, text: `${value}: ${table[0].score}` })
+    }
+
+    await byId(page, 'search-run').click()
+    await expect(byId(page, 'search-hole-score')).toHaveCount(0)
+    await expect(byId(page, 'search-hole-score')).not.toHaveCount(0, { timeout: 30_000 })
+  })
+
   test('the page stays responsive during a run: the duration field takes typed input while Stop is shown', async ({ page }) => {
     await openPage(page)
     await openSearch(page)

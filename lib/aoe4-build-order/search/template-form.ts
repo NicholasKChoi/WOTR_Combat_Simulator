@@ -52,7 +52,7 @@ type FloatField = 'floatWeight' | 'floatFrom' | 'floatTo';
 const FLOAT_FIELDS: readonly FloatField[] = ['floatWeight', 'floatFrom', 'floatTo'];
 const AGES = [2, 3, 4] as const;
 
-const tidy = (text: string) => text.replace(/\s+/g, ' ').trim();
+export const tidy = (text: string) => text.replace(/\s+/g, ' ').trim();
 const joinWords = (...words: string[]) => words.filter((word) => word !== '').join(' ');
 
 /** The `#search` line each set field writes, in order, with the field it came from; the float line is located at `floatWeight` first. */

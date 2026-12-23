@@ -16,7 +16,7 @@ const noop = () => {}
 const hole = (name: string): SearchFormHole => ({ name, values: '1..3', start: '' })
 const withHoles = (count: number): SearchForm => ({ ...DEFAULT_SEARCH_FORM, holes: Array.from({ length: count }, (_, i) => hole(`H${i}`)) })
 
-const EMPTY: SearchProgress = { evaluated: 5, budget: 20, best: [], rejected: [{ kind: 'stall', count: 5 }] }
+const EMPTY: SearchProgress = { evaluated: 5, budget: 20, best: [], rejected: [{ kind: 'stall', count: 5 }], holeScores: [] }
 const WITH_ROW: SearchProgress = { ...EMPTY, best: [acceptedEntry(1, { F: 7 }, 321, [{ age: 2, reachedAt: 300 }])] }
 const PANEL_BODY = 'start -> sheep'
 const template = (form: SearchForm, body = PANEL_BODY) => ({ durationSeconds: 930, name: 'Mine', form, body, formLines: composeSearchTemplate(form, body).formLines })
@@ -232,6 +232,76 @@ describe('SearchPanelView status', () => {
         expect(textOf(markup, 'search-stop-reason')).toBe('Stopped: every point was tried.')
         expect(markup).toContain('stalled step: 5')
         expect(markup).toContain('>buildings spent by 15:00<')
+    })
+})
+
+describe('SearchPanelView hole scores', () => {
+    const SCORED: SearchProgress = {
+        ...WITH_ROW,
+        holeScores: [
+            {
+                name: 'F',
+                values: [
+                    { value: 6, best: 10.126 },
+                    { value: 7, best: 25.5 },
+                    { value: 8, best: null },
+                    { value: 9, best: 25.5 },
+                ],
+            },
+            {
+                name: 'G',
+                values: [
+                    { value: 1, best: null },
+                    { value: 2, best: null },
+                ],
+            },
+        ],
+    }
+    const form = (...names: string[]): SearchForm => ({ ...DEFAULT_SEARCH_FORM, holes: names.map(hole) })
+    const done = (progress: SearchProgress, runForm: SearchForm): SearchRunState => ({ status: 'done', progress, stoppedBy: 'budget', template: template(runForm) })
+    const scoreTags = (markup: string) => tags(markup).filter((t) => t.includes('data-testid="search-hole-score"'))
+    const scoreRows = (markup: string) => [...markup.matchAll(/<li[^>]*data-testid="search-hole-score"[^>]*data-value="(\d+)"([^>]*)>([^<]*)</g)].map(([, value, rest, text]) => [value, text, rest.includes('data-top="true"')])
+
+    it('lists each value with its best score rounded as the table shows it, a null best as a dash, and emphasises every tied top value', () => {
+        const markup = view({ form: form('F'), run: done(SCORED, form('F')) })
+        expect(scoreRows(markup)).toStrictEqual([
+            ['6', '6: 10.13', false],
+            ['7', '7: 25.5', true],
+            ['8', '8: —', false],
+            ['9', '9: 25.5', true],
+        ])
+    })
+
+    it('shows a dash for each value of a hole whose bests are all null and emphasises none', () => {
+        const markup = view({ form: form('G'), run: done(SCORED, form('G')) })
+        expect(scoreRows(markup)).toStrictEqual([
+            ['1', '1: —', false],
+            ['2', '2: —', false],
+        ])
+    })
+
+    it('matches each row to its entry by the name the template uses, and shows nothing for a renamed row or one with an empty name', () => {
+        const markup = view({ form: form('G', 'F', 'Renamed', '', ' F '), run: done(SCORED, form('G', 'F')) })
+        expect(testIdsOf(markup).filter((id) => id === 'search-hole-scores')).toHaveLength(3)
+        expect(scoreRows(markup).map(([value]) => value)).toStrictEqual(['1', '2', '6', '7', '8', '9', '6', '7', '8', '9'])
+    })
+
+    it.each<[string, SearchRunState]>([
+        ['idle', { status: 'idle' }],
+        ['a failed run with no progress', { status: 'failed', message: 'boom', progress: null, template: null }],
+        ['a new run that has no scores yet', { status: 'running', progress: { ...SCORED, evaluated: 0, holeScores: [] }, template: template(form('F')) }],
+    ])('shows no scores for %s', (_label, run) => {
+        expect(scoreTags(view({ form: form('F'), run }))).toHaveLength(0)
+    })
+
+    it.each<[string, SearchRunState]>([
+        ['running', { status: 'running', progress: SCORED, template: template(form('F')) }],
+        ['stopped', { status: 'stopped', progress: SCORED, stoppedBy: 'stopped', template: template(form('F')) }],
+        ['failed with a kept run', { status: 'failed', message: 'boom', progress: SCORED, template: template(form('F')) }],
+    ])('shows the scores of a %s run exactly when the result table shows', (_label, run) => {
+        const markup = view({ form: form('F'), run })
+        expect(markup).toContain('data-testid="search-results"')
+        expect(scoreTags(markup)).toHaveLength(4)
     })
 })
 

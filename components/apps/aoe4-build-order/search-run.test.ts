@@ -33,7 +33,7 @@ class FakeWorker {
 const BODY = 'start -> sheep'
 const FORM: SearchForm = { ...DEFAULT_SEARCH_FORM, holes: [{ name: 'F', values: '5..10', start: '' }], durationText: '15:30', name: '  A  ' }
 const RUN_TEMPLATE = { durationSeconds: 930, name: 'A', form: FORM, body: BODY, formLines: composeSearchTemplate(FORM, BODY).formLines }
-const progressOf = (evaluated: number, budget = 50): SearchProgress => ({ evaluated, budget, best: [], rejected: [{ kind: 'age', count: evaluated }] })
+const progressOf = (evaluated: number, budget = 50): SearchProgress => ({ evaluated, budget, best: [], rejected: [{ kind: 'age', count: evaluated }], holeScores: [] })
 const issueAt = (line: number): TemplateIssue => ({ code: 'hole', message: 'bad hole', line })
 
 function harness(createWorker?: () => FakeWorker) {
@@ -62,7 +62,7 @@ describe('createSearchRun start', () => {
         expect(first).toEqual([{ type: 'start', runId: expect.any(Number), templateText: composeSearchTemplate(FORM, BODY).text }])
         expect(controller.getState()).toEqual({
             status: 'running',
-            progress: { evaluated: 0, budget: 0, best: [], rejected: [] },
+            progress: { evaluated: 0, budget: 0, best: [], rejected: [], holeScores: [] },
             template: RUN_TEMPLATE,
         })
         expect(states).toHaveLength(1)

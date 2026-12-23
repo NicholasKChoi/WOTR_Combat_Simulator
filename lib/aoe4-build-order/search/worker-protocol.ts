@@ -1,4 +1,5 @@
 // The messages between the page and the build-search worker. Browser-safe: types and constants only.
+import type { HoleScores } from './hole-scores';
 import type { SearchCandidate } from './optimize';
 import type { CandidateRejection } from './score';
 import type { TemplateIssue } from './template';
@@ -17,6 +18,8 @@ export interface SearchProgress {
   /** Up to `BEST_ROWS` accepted candidates, best score first, with their expanded build text and, per output line, the whole-template line it came from. */
   best: { candidate: SearchCandidate; text: string; lineMap: number[] }[];
   rejected: { kind: CandidateRejection['kind']; count: number }[];
+  /** The best accepted score per hole value, over every candidate evaluated so far. */
+  holeScores: HoleScores;
 }
 
 /** Milliseconds between progress posts. */

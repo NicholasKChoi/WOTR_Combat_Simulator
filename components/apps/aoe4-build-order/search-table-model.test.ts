@@ -5,7 +5,7 @@ import type { SearchProgress } from '../../../lib/aoe4-build-order/search/worker
 import { acceptedEntry as entry } from './search-test-helpers'
 import { searchTableModel } from './search-table-model'
 
-const progress = (patch: Partial<SearchProgress> = {}): SearchProgress => ({ evaluated: 40, budget: 100, best: [], rejected: [], ...patch })
+const progress = (patch: Partial<SearchProgress> = {}): SearchProgress => ({ evaluated: 40, budget: 100, best: [], rejected: [], holeScores: [], ...patch })
 const FORM: SearchForm = { ...DEFAULT_SEARCH_FORM, category: 'buildings' }
 
 describe('searchTableModel rows', () => {

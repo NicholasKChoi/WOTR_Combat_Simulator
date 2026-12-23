@@ -1,5 +1,5 @@
 import cn from 'classnames'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { formatMinSec } from '../../../lib/aoe4-build-order/format-time'
 import { searchLineMarks } from '../../../lib/aoe4-build-order/search/search-marks'
@@ -10,10 +10,12 @@ import {
     DEFAULT_SEARCH_FORM,
     bodyIssueMessage,
     importSearchDirectives,
+    tidy,
     locateTemplateIssue,
     type SearchForm,
     type TemplateIssueLocation,
 } from '../../../lib/aoe4-build-order/search/template-form'
+import type { HoleScores } from '../../../lib/aoe4-build-order/search/hole-scores'
 import type { SearchProgress } from '../../../lib/aoe4-build-order/search/worker-protocol'
 import { COULD_NOT_START_MESSAGE, createSearchRun, initialSearchRunState, type SearchRunController, type SearchRunState, type SearchRunTemplate } from './search-run'
 import styles from './search-panel.module.css'
@@ -250,7 +252,25 @@ function Combinations({ form }: { form: SearchForm }) {
     )
 }
 
-function HoleRows({ form, onFormChange, onFocusedHoleChange, marks, uses }: SearchPanelViewProps & { marks: Marks; uses: HoleUseMap }) {
+function HoleValueScores({ scores }: { scores: HoleScores[number] | undefined }) {
+    if (scores === undefined) return null
+    const top = Math.max(...scores.values.map(({ best }) => best ?? -Infinity))
+    return (
+        <ul data-testid="search-hole-scores" className={styles.holeScores}>
+            {scores.values.map(({ value, best }) => {
+                const emphasised = best !== null && best === top
+                return (
+                    <li key={value} data-testid="search-hole-score" data-value={value} data-top={invalid(emphasised)} className={cn(styles.holeScore, emphasised && styles.topScore)}>
+                        {`${value}: ${best === null ? '—' : shown(best)}`}
+                    </li>
+                )
+            })}
+        </ul>
+    )
+}
+
+function HoleRows({ form, run, onFormChange, onFocusedHoleChange, marks, uses }: SearchPanelViewProps & { marks: Marks; uses: HoleUseMap }) {
+    const holeScores = keptRun(run)?.progress.holeScores ?? []
     const setRow = (index: number, key: 'name' | 'values' | 'start', value: string) =>
         onFormChange({ ...form, holes: form.holes.map((hole, i) => (i === index ? { ...hole, [key]: value } : hole)) })
     return (
@@ -276,40 +296,42 @@ function HoleRows({ form, onFormChange, onFocusedHoleChange, marks, uses }: Sear
                     </div>
                 )}
                 {form.holes.map((hole, i) => (
-                    <div
-                        key={i}
-                        data-testid="search-hole"
-                        className={styles.holeRow}
-                        onFocus={() => onFocusedHoleChange(i)}
-                        onBlur={() => onFocusedHoleChange(null)}
-                    >
-                        {(['name', 'values', 'start'] as const).map((key) => (
-                            <input
-                                key={key}
-                                data-testid={`search-hole-${key}`}
-                                className="form-control form-control-sm"
-                                aria-label={`Hole ${i + 1} ${key === 'name' ? 'name' : key === 'values' ? 'values (5..10, 4..24 step 2 or 0,240,300)' : 'start value (blank for the first)'}`}
-                                value={hole[key]}
-                                aria-invalid={invalid(marks.holes.has(i))}
-                                onChange={(event) => setRow(i, key, event.target.value)}
-                            />
-                        ))}
-                        <span data-testid="search-hole-uses" className={styles.uses}>
-                            {hole.name.trim() === '' ? null : useCountText(uses.get(hole.name.trim())?.count ?? 0)}
-                        </span>
-                        <button
-                            type="button"
-                            data-testid="search-hole-remove"
-                            className="btn btn-outline-secondary btn-sm"
-                            aria-label={`Remove hole ${i + 1}`}
-                            onClick={() => {
-                                onFocusedHoleChange(null)
-                                onFormChange(removeHole(form, i))
-                            }}
+                    <Fragment key={i}>
+                        <div
+                            data-testid="search-hole"
+                            className={styles.holeRow}
+                            onFocus={() => onFocusedHoleChange(i)}
+                            onBlur={() => onFocusedHoleChange(null)}
                         >
-                            Remove
-                        </button>
-                    </div>
+                            {(['name', 'values', 'start'] as const).map((key) => (
+                                <input
+                                    key={key}
+                                    data-testid={`search-hole-${key}`}
+                                    className="form-control form-control-sm"
+                                    aria-label={`Hole ${i + 1} ${key === 'name' ? 'name' : key === 'values' ? 'values (5..10, 4..24 step 2 or 0,240,300)' : 'start value (blank for the first)'}`}
+                                    value={hole[key]}
+                                    aria-invalid={invalid(marks.holes.has(i))}
+                                    onChange={(event) => setRow(i, key, event.target.value)}
+                                />
+                            ))}
+                            <span data-testid="search-hole-uses" className={styles.uses}>
+                                {hole.name.trim() === '' ? null : useCountText(uses.get(hole.name.trim())?.count ?? 0)}
+                            </span>
+                            <button
+                                type="button"
+                                data-testid="search-hole-remove"
+                                className="btn btn-outline-secondary btn-sm"
+                                aria-label={`Remove hole ${i + 1}`}
+                                onClick={() => {
+                                    onFocusedHoleChange(null)
+                                    onFormChange(removeHole(form, i))
+                                }}
+                            >
+                                Remove
+                            </button>
+                        </div>
+                        <HoleValueScores scores={holeScores.find(({ name }) => name === tidy(hole.name))} />
+                    </Fragment>
                 ))}
             </div>
             <button type="button" data-testid="search-add-hole" className="btn btn-outline-secondary btn-sm" disabled={form.holes.length >= MAX_HOLES} onClick={() => onFormChange(addHole(form))}>
