@@ -247,7 +247,7 @@ describe('checkBuildSetListQuery', () => {
     })
 
     it('accepts a q of 100 characters', () => {
-        expect(checkedQuery({ q: 'q'.repeat(100) }).q).toHaveLength(100)
+        expect(checkBuildSetListQuery({ q: 'q'.repeat(100) })).toStrictEqual({ ok: true, query: { q: 'q'.repeat(100) } })
     })
 
     it.each([
