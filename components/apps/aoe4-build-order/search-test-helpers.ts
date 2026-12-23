@@ -23,5 +23,5 @@ export function acceptedEntry(index: number, point: Record<string, number>, scor
             ages,
         },
     }
-    return { candidate, text: `build ${index}` }
+    return { candidate, text: `build ${index}`, lineMap: [1] }
 }

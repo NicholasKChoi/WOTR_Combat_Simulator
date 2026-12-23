@@ -2,6 +2,7 @@ import { BUILD_SET_MAX_MEMBERS } from '../../../lib/aoe4-build-order/build-sets'
 import { SAVED_NAME_MAX_CHARS } from '../../../lib/aoe4-build-order/saved-builds'
 import type { CivId } from '../../../lib/aoe4-build-order/model'
 import type { BuildOrderCatalog } from '../../../lib/aoe4-build-order/schema'
+import { formatBuildOrderText } from '../../../lib/aoe4-build-order/parse-text'
 import { textToBuildOrder } from '../../../lib/aoe4-build-order/text-to-build'
 import { catalogForText } from './auto-run'
 import type { NamedSaveFailure } from './named-build-client'
@@ -24,6 +25,11 @@ export function addToSetPlan({ openSet, selectedId, newId }: { openSet: { ids: r
 
 export function bestBuildOrder(bestText: string, catalogs: Record<CivId, BuildOrderCatalog>) {
     return textToBuildOrder(bestText, catalogForText(catalogs, bestText))
+}
+
+/** True when a build saved from `bestText` loads back with exactly that text, since every load formats the stored order. */
+export function bestRoundTrips(bestText: string, order: Parameters<typeof formatBuildOrderText>[0]): boolean {
+    return formatBuildOrderText(order) === bestText
 }
 
 export function addToSetFailureMessage(failure: Pick<NamedSaveFailure, 'status' | 'message'>): string {

@@ -83,6 +83,7 @@
 }
 
 .annotations li {
+    position: relative;
     height: 1.5em;
     white-space: nowrap;
     overflow: hidden;
@@ -92,6 +93,17 @@
 .annotations li > span {
     font-size: calc(0.8 * var(--editor-font-size));
     font-variant-numeric: tabular-nums;
+}
+
+.lineMark {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 0 0.125rem;
+    background: var(--bs-warning, #ffc107);
+    color: #212529;
+    font-size: calc(0.7 * var(--editor-font-size));
+    line-height: 1.5;
 }
 
 .annotations li[data-gutter-active='true'] {

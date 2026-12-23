@@ -10,6 +10,8 @@ export interface SearchRunTemplate {
     durationSeconds: number
     name: string
     form: SearchForm
+    body: string
+    formLines: number
 }
 
 export type SearchRunState =
@@ -87,7 +89,7 @@ export function createSearchRun(deps: { createWorker: () => Worker }, onChange: 
             set({ status: 'failed', message: COULD_NOT_START_MESSAGE, progress: null, template: null })
             return
         }
-        const template = { durationSeconds: parseTemplateSeconds(form.durationText) ?? 0, name: form.name.trim(), form: copySearchForm(form) }
+        const template = { durationSeconds: parseTemplateSeconds(form.durationText) ?? 0, name: form.name.trim(), form: copySearchForm(form), body, formLines: composed.formLines }
         const mine: Run = { id: runId, worker, template, formLines: composed.formLines, received: null }
         run = mine
         worker.onmessage = (event: MessageEvent<SearchWorkerMessage>) => handle(mine, event.data)
