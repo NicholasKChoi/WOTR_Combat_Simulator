@@ -269,3 +269,5 @@ Retired task-graph rows. The ready-set scan ignores this file.
 | SGS-278 | Browse sets dialog | M20 | M20.2,M20.6 | | standard | SGS-273,SGS-274 | | sgs-278-set-browser | 8ecb0aa7e6f7569dc5b2d4d1d98170fe8659ee15 | integrated | 1 | 286 | tickets/SGS-278-set-browser.md |
 | SGS-275 | Hole uses and combination count | M20 | M20.3,M20.6 | | standard | | | sgs-275-hole-uses-combinations | 40ea45bc02c16aa61ddae85420c03be85dc362d4 | integrated | | 283 | tickets/SGS-275-hole-uses-combinations.md |
 | SGS-279 | Line marks after Apply and Add to set | M20 | M20.5,M20.6 | | standard | SGS-275 | | sgs-279-search-line-marks | 1dd037607bef94e1574309c4873efadbf190d27f | integrated | 1 | 287 | tickets/SGS-279-search-line-marks.md |
+| SGS-276 | Best score per hole value | M20 | M20.4,M20.6 | | standard | | | sgs-276-hole-best-scores | 887ba3fbcf88d61d83d59569dd5226e81e5e481b | integrated | | 284 | tickets/SGS-276-hole-best-scores.md |
+| SGS-277 | Search template survives a reload | M20 | M20.5,M20.6 | | standard | | | sgs-277-search-template-storage | 0bad9f9cab0193428a0ffb6f8b2334bc894c16b4 | integrated | | 285 | tickets/SGS-277-search-template-storage.md |

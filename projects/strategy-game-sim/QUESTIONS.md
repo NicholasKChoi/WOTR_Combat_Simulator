@@ -26,17 +26,12 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q197
+next: Q198
 
-## Q196: Rebase PRs #284 and #285 by hand (or approve setting rows to in_review)?
+## Q197: M20.7: check the set browser and Search readability changes (PRs #284, #285 and the rest of M20) on production?
 kind: handoff
-blocks: SGS-276 (Best score per hole value), SGS-277 (Search template survives a reload)
-options: A) Done: rebased and merged by hand | B) Approve: set both rows to in_review so the next pass rebases them | C) Not now
-followup: Q195
-thread: 1585363666520375576
-
-Your question on Q195 was a fair bug: filed as code-factory#398. rebases.py/rebase.sh refuse awaiting_merge rows so the human is not force-pushed under, but here Auto-merge itself un-drafted them, so nothing can ever rebase them.
-- #284 and #285 are still DIRTY against main (search-panel.tsx, aoe4-page-search.spec.ts, search-panel.module.css).
-- No pass will rebase them until #398 is fixed or you do it by hand.
+blocks: M20 (AoE4 set browser and Search readability)
+options: A) Checked, all good | B) Found a problem (reply with details) | C) Not now
+thread: 1585428620787195956
 
 ### Answer
