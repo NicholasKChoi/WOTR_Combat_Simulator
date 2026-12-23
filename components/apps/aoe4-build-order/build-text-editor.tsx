@@ -29,20 +29,20 @@ interface AnnotationLineProps {
     mark: SearchLineMark | null
     stale: boolean
     active: boolean
-    caretOnLine: boolean
+    markPopover: boolean
     textarea: RefObject<HTMLTextAreaElement | null>
     onActiveStepChange: (runStep: number | null) => void
+    onPopoverLineChange: (line: number | null) => void
 }
 
 const markDetailText = (mark: SearchLineMark) => mark.uses.map(({ name, value, values }) => `${name}=${value} (${values})`).join('\n')
 
-function AnnotationLine({ line, annotation, mark, stale, active, caretOnLine, textarea, onActiveStepChange }: AnnotationLineProps) {
+function AnnotationLine({ line, annotation, mark, stale, active, markPopover, textarea, onActiveStepChange, onPopoverLineChange }: AnnotationLineProps) {
     const run = annotation?.run ?? null
     const lineRef = useRef<HTMLLIElement>(null)
-    const [hovered, setHovered] = useState(false)
     const popoverText = [
         annotation !== null && run !== null && active && hasPopover(run) ? gutterDetailText(annotation) : null,
-        mark !== null && (hovered || caretOnLine) ? markDetailText(mark) : null,
+        mark !== null && markPopover ? markDetailText(mark) : null,
     ]
         .filter((part) => part !== null)
         .join('\n')
@@ -59,20 +59,16 @@ function AnnotationLine({ line, annotation, mark, stale, active, caretOnLine, te
             data-gutter-active={active ? 'true' : undefined}
             className={cn(annotation !== null && [annotationStyles.kindBorder, KIND_CLASS[annotation.kind], annotationToneClass(run ?? undefined, stale)])}
             onPointerEnter={() => {
-                setHovered(true)
+                onPopoverLineChange(line)
                 onActiveStepChange(run?.runStep ?? null)
             }}
             onPointerLeave={() => {
-                setHovered(false)
+                onPopoverLineChange(null)
                 onActiveStepChange(null)
             }}
         >
             {run === null ? null : <StepTimes run={run} labelled={false} />}
-            {mark === null ? null : (
-                <span data-testid="build-order-line-mark" data-line={line} className={styles.lineMark}>
-                    ◆
-                </span>
-            )}
+            {mark === null ? null : <span data-testid="build-order-line-mark" data-line={line} className={styles.lineMark} />}
             {popoverText === '' ? null : <AnnotationPopover anchor={lineRef} textarea={textarea} text={popoverText} />}
         </li>
     )
@@ -81,7 +77,8 @@ function AnnotationLine({ line, annotation, mark, stale, active, caretOnLine, te
 export function BuildTextEditor({ text, onChange, errorLines, annotations, searchMarks, lines, activeStep, onActiveStepChange, disabled = false, labelledBy }: BuildTextEditorProps) {
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const typedText = useRef<string | null>(null)
-    const [caretLine, setCaretLine] = useState<number | null>(null)
+    // The hovered cell or the caret line, whichever input came last.
+    const [popoverLine, setPopoverLine] = useState<number | null>(null)
     useEffect(() => {
         if (typedText.current !== text && textareaRef.current !== null) textareaRef.current.scrollLeft = 0
     }, [text])
@@ -89,7 +86,7 @@ export function BuildTextEditor({ text, onChange, errorLines, annotations, searc
     const byLine = annotations === null ? null : annotationsByLine(annotations, lines.steps, rowCount)
     const onCaret = (e: SyntheticEvent<HTMLTextAreaElement>) => {
         const caret = lineCount(e.currentTarget.value.slice(0, e.currentTarget.selectionStart))
-        setCaretLine(caret)
+        setPopoverLine(caret)
         onActiveStepChange(byLine?.[caret - 1]?.run?.runStep ?? null)
     }
     return (
@@ -120,9 +117,10 @@ export function BuildTextEditor({ text, onChange, errorLines, annotations, searc
                                     mark={searchMarks?.[i] ?? null}
                                     stale={annotations?.stale ?? false}
                                     active={activeStep !== null && runStep === activeStep}
-                                    caretOnLine={caretLine === i + 1}
+                                    markPopover={popoverLine === i + 1}
                                     textarea={textareaRef}
                                     onActiveStepChange={onActiveStepChange}
+                                    onPopoverLineChange={setPopoverLine}
                                 />
                             )
                         })}
@@ -148,7 +146,7 @@ export function BuildTextEditor({ text, onChange, errorLines, annotations, searc
                     onKeyUp={onCaret}
                     onClick={onCaret}
                     onBlur={() => {
-                        setCaretLine(null)
+                        setPopoverLine(null)
                         onActiveStepChange(null)
                     }}
                 />

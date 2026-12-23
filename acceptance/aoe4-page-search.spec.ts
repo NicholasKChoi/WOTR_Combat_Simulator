@@ -818,8 +818,8 @@ const MARK_HOLES = [
   { name: 'R', values: '1..3' },
 ]
 
-async function fillMarkTemplate(page: Page, blank: boolean) {
-  for (const [i, { name, values }] of MARK_HOLES.entries()) {
+async function fillMarkTemplate(page: Page, blank: boolean, holes: readonly { name: string; values: string }[]) {
+  for (const [i, { name, values }] of holes.entries()) {
     await byId(page, 'search-add-hole').click()
     await byId(page, 'search-hole-name').nth(i).fill(name)
     await byId(page, 'search-hole-values').nth(i).fill(values)
@@ -829,14 +829,14 @@ async function fillMarkTemplate(page: Page, blank: boolean) {
   await byId(page, 'search-body').fill(markBody(blank))
 }
 
-async function markedSearch(page: Page, blank = false) {
+async function markedSearch(page: Page, blank = false, holes = MARK_HOLES) {
   await openSearch(page)
-  await fillMarkTemplate(page, blank)
+  await fillMarkTemplate(page, blank, holes)
   await runToEnd(page)
 }
 
 // The first row's hole values by name, the text its build expands to, and the 1-based lines a mark is expected on.
-async function bestOfMarkSearch(page: Page, blank = false) {
+async function bestOfMarkSearch(page: Page, blank = false, holes = MARK_HOLES) {
   const values = await byId(page, 'search-table').evaluate((table) => {
     const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent ?? '')
     const row = table.querySelector('tbody tr')!
@@ -850,7 +850,7 @@ async function bestOfMarkSearch(page: Page, blank = false) {
   const lines = text.split('\n')
   const vLine = lines.findIndex((line) => line.includes(`at ${values.V} vils build abbey`)) + 1
   const repeatLines = Array.from({ length: values.R }, (_, i) => lines.length - values.R + i + 1)
-  const markText = new Map([[vLine, `V=${values.V} (6..25)`], ...repeatLines.map((line): [number, string] => [line, `R=${values.R} (1..3)`])])
+  const markText = new Map([[vLine, `V=${values.V} (${holes[0].values})`], ...repeatLines.map((line): [number, string] => [line, `R=${values.R} (${holes[1].values})`])])
   return { values, text, markText }
 }
 
@@ -992,5 +992,67 @@ test.describe('search marks after Add to set', () => {
     await expect(addMessage(page)).toHaveText(NOT_SAVED)
     await showView(page, 'text')
     await expect(lineMarks(page)).toHaveCount(markText.size)
+  })
+})
+
+// R from 2, so the applied build has at least two adjacent marked lines.
+const REPEAT_HOLES = [MARK_HOLES[0], { name: 'R', values: '2..3' }]
+
+test.describe('search marks on adjacent lines', () => {
+  async function appliedRepeat(page: Page) {
+    await openPage(page)
+    await markedSearch(page, false, REPEAT_HOLES)
+    const best = await bestOfMarkSearch(page, false, REPEAT_HOLES)
+    // While the simulate request is held a popover holds the mark alone, short enough to sit level with its line.
+    const release = await holdNextSimulate(page)
+    await byId(page, 'search-apply').click()
+    await expect(textarea(page)).toHaveValue(best.text)
+    await expect(lineMarks(page)).toHaveCount(best.markText.size)
+    return { ...best, release }
+  }
+
+  test('with the caret on one marked line, hovering another shows one popover, the hovered line\'s, and leaving the cell shows none', async ({ page }) => {
+    const { values, markText } = await appliedRepeat(page)
+    expect(values.R).toBeGreaterThanOrEqual(2)
+    const [, caretLine, hoveredLine] = [...markText.keys()]
+    await caretOnLine(page, caretLine)
+    await expect(popover(page)).toHaveCount(1)
+    await hoverLine(page, hoveredLine)
+    await expect(popover(page)).toHaveCount(1)
+    await expect(popover(page)).toContainText(markText.get(hoveredLine)!)
+    const nearer = () =>
+      page.evaluate(
+        ([caret, hovered]) => {
+          const top = (line: number) => document.querySelector(`[data-testid="build-order-line-annotation"][data-line="${line}"]`)!.getBoundingClientRect().top
+          const at = document.querySelector('[data-testid="build-order-annotation-popover"]')!.getBoundingClientRect().top
+          return Math.abs(at - top(hovered)) < Math.abs(at - top(caret))
+        },
+        [caretLine, hoveredLine],
+      )
+    await expect.poll(nearer).toBe(true)
+    await page.mouse.move(0, 0)
+    await expect(popover(page)).toHaveCount(0)
+  })
+
+  test('the mark covers none of the started time on a line with a step annotation', async ({ page }) => {
+    const { markText, release } = await appliedRepeat(page)
+    release()
+    await expect(byId(page, 'auto-run-status')).toHaveAttribute('data-status', 'current')
+    const lines = [...markText.keys()]
+    const cell = (line: number) => page.locator(`[data-testid="build-order-line-annotation"][data-line="${line}"]`)
+    for (const line of lines) await expect(cell(line).getByTestId('step-started')).toHaveText(/\d+:\d\d/)
+    const overlaps = () =>
+      page.evaluate((marked) =>
+        marked.map((line) => {
+          const cellEl = document.querySelector(`[data-testid="build-order-line-annotation"][data-line="${line}"]`)!
+          const range = document.createRange()
+          range.selectNodeContents(cellEl.querySelector('[data-testid="step-started"]')!)
+          const text = range.getBoundingClientRect()
+          const mark = cellEl.querySelector('[data-testid="build-order-line-mark"]')!.getBoundingClientRect()
+          return text.left < mark.right && mark.left < text.right && text.top < mark.bottom && mark.top < text.bottom
+        }),
+      lines,
+      )
+    await expect.poll(overlaps).toEqual(lines.map(() => false))
   })
 })
