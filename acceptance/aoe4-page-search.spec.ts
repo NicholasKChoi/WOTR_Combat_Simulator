@@ -279,10 +279,19 @@ test.describe('the Search view', () => {
             text: item.textContent ?? '',
             top: item.getAttribute('data-top') === 'true',
             weight: Number(getComputedStyle(item).fontWeight),
+            value: item.getAttribute('data-value') ?? '',
           }))
           return { items }
         }),
       )
+    const readTable = () =>
+      byId(page, 'search-table').evaluate((table) => {
+        const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent ?? '')
+        return [...table.querySelectorAll('tbody tr')].map((tr) => {
+          const cell = (header: string) => tr.children[headers.indexOf(header)].textContent ?? ''
+          return { V: cell('V'), W: cell('W'), score: cell('Score') }
+        })
+      })
     const rows = await readScores()
     expect(rows).toHaveLength(2)
     for (const [i, { items }] of rows.entries()) {
@@ -297,6 +306,19 @@ test.describe('the Search view', () => {
       expect(Math.min(...top.map(({ weight }) => weight))).toBeGreaterThan(Math.max(...plain.map(({ weight }) => weight)))
     }
     expect(rows.some(({ items }) => items.some(({ text }) => text.endsWith('—')))).toBe(true)
+
+    const table = await readTable()
+    expect(new Set(table.map(({ V }) => V)).size).toBeGreaterThan(1)
+    const itemFor = (hole: number, value: string) => rows[hole].items.find((item) => item.value === value)!
+    for (const row of table) {
+      for (const [hole, value] of [[0, row.V], [1, row.W]] as const) {
+        expect(itemFor(hole, value).text, `table row V=${row.V} W=${row.W}`).toMatch(/^\d+: -?\d+(\.\d+)?$/)
+      }
+    }
+    for (const [hole, value] of [[0, table[0].V], [1, table[0].W]] as const) {
+      const item = itemFor(hole, value)
+      expect({ top: item.top, text: item.text }).toEqual({ top: true, text: `${value}: ${table[0].score}` })
+    }
 
     await byId(page, 'search-run').click()
     await expect(byId(page, 'search-hole-score')).toHaveCount(0)

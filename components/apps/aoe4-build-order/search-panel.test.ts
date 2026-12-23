@@ -280,10 +280,10 @@ describe('SearchPanelView hole scores', () => {
         ])
     })
 
-    it('matches each row to its entry by name, and shows nothing for a renamed row or one with an empty name', () => {
-        const markup = view({ form: form('G', 'F', 'Renamed', ''), run: done(SCORED, form('G', 'F')) })
-        expect(testIdsOf(markup).filter((id) => id === 'search-hole-scores')).toHaveLength(2)
-        expect(scoreRows(markup).map(([value]) => value)).toStrictEqual(['1', '2', '6', '7', '8', '9'])
+    it('matches each row to its entry by the name the template uses, and shows nothing for a renamed row or one with an empty name', () => {
+        const markup = view({ form: form('G', 'F', 'Renamed', '', ' F '), run: done(SCORED, form('G', 'F')) })
+        expect(testIdsOf(markup).filter((id) => id === 'search-hole-scores')).toHaveLength(3)
+        expect(scoreRows(markup).map(([value]) => value)).toStrictEqual(['1', '2', '6', '7', '8', '9', '6', '7', '8', '9'])
     })
 
     it.each<[string, SearchRunState]>([

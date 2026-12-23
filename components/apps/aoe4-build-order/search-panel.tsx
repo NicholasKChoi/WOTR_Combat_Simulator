@@ -10,6 +10,7 @@ import {
     DEFAULT_SEARCH_FORM,
     bodyIssueMessage,
     importSearchDirectives,
+    tidy,
     locateTemplateIssue,
     type SearchForm,
     type TemplateIssueLocation,
@@ -329,7 +330,7 @@ function HoleRows({ form, run, onFormChange, onFocusedHoleChange, marks, uses }:
                                 Remove
                             </button>
                         </div>
-                        <HoleValueScores scores={holeScores.find(({ name }) => name === hole.name)} />
+                        <HoleValueScores scores={holeScores.find(({ name }) => name === tidy(hole.name))} />
                     </Fragment>
                 ))}
             </div>
