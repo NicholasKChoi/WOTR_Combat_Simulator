@@ -54,7 +54,7 @@ describe('BuildInput civ select', () => {
         view: 'text',
         onViewChange: () => {},
         runBarRef: { current: null },
-        sets: { open: null, canEdit: false, canForget: false, onForget: () => {}, message: null, unstored: false, options: [], prefill: { name: '', picks: [] }, onOpen: () => {}, onSubmit: () => {}, onCancel: () => {} },
+        sets: { open: null, canEdit: false, canForget: false, onForget: () => {}, message: null, unstored: false, options: [], prefill: { name: '', picks: [] }, onOpen: () => {}, onSubmit: () => {}, onCancel: () => {}, mySetIds: new Set(), onBrowseOpen: () => Promise.resolve('opened') },
         ...over,
     })
     const render = (over: Partial<ComponentProps<typeof BuildInput>>) => renderToStaticMarkup(createElement(BuildInput, props(over)))
@@ -96,6 +96,32 @@ describe('BuildInput civ select', () => {
             const sets = setsWith({ canForget: true })
             expect(forgetTag(render({ sets, busy: true }))).toContain(' disabled=""')
             expect(forgetTag(render({ sets, busy: false }))).not.toContain('disabled')
+        })
+    })
+
+    describe('Browse sets', () => {
+        const browseTag = (markup: string) => markup.match(/<button[^>]*data-testid="browse-sets"[^>]*>/)?.[0] ?? ''
+        const sets = { ...props({}).sets, canEdit: true, canForget: true }
+
+        it('shows a type=button dialog opener after Forget, even with no set open', () => {
+            const markup = render({ sets })
+            expect(browseTag(markup)).toContain('type="button"')
+            expect(browseTag(markup)).toContain('aria-haspopup="dialog"')
+            expect(markup.indexOf('data-testid="browse-sets"')).toBeGreaterThan(markup.indexOf('data-testid="forget-set"'))
+            expect(browseTag(render({}))).not.toBe('')
+        })
+
+        it('is disabled while busy and enabled otherwise', () => {
+            expect(browseTag(render({ busy: true }))).toContain(' disabled=""')
+            expect(browseTag(render({ busy: false }))).not.toContain('disabled')
+        })
+
+        it('renders the dialog closed, with only buttons that are type=button and no nested form', () => {
+            const dialog = /<dialog[^>]*data-testid="set-browser"[\s\S]*<\/dialog>/.exec(render({}))?.[0] ?? ''
+            expect(dialog).not.toBe('')
+            expect(dialog.match(/<button(?![^>]*type="button")/g)).toBeNull()
+            expect(dialog).not.toContain('<form')
+            expect(dialog.match(/<dialog[^>]*>/)?.[0]).not.toMatch(/\sopen[\s=>]/)
         })
     })
 

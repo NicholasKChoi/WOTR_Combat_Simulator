@@ -7,8 +7,10 @@ import {
     type CreateBuildSetResponse,
     type UpdateBuildSetResponse,
 } from '../../../lib/aoe4-build-order/build-sets'
+import type { BuildSetListResponse } from '../../../lib/aoe4-build-order/build-set-list'
+import { CIV_IDS, type CivId } from '../../../lib/aoe4-build-order/model'
 import { revisionEtag } from '../../../lib/aoe4-build-order/named-builds'
-import { fetchJson, sendJson, type JsonReply } from './build-fetch'
+import { fetchJson, getJson, sendJson, type JsonReply } from './build-fetch'
 import { isCreateResponse, isUpdateResponse } from './named-build-client'
 import { firstIssueMessage, saveFailureMessage } from './save-build-client'
 
@@ -69,4 +71,47 @@ export async function loadBuildSet(id: string, signal?: AbortSignal): Promise<{ 
     if (!BUILD_SET_ID_PATTERN.test(id)) return { ok: false, status: 404 }
     const result = await fetchJson(`${BUILD_SETS_PATH}/${id}`, buildSetBodySchema, signal)
     return result.ok ? { ok: true, set: result.value } : result
+}
+
+const civSchema = z.enum(CIV_IDS)
+
+// Typed against the server's interface, so a field that drifts between the two is a type error here.
+const listResponseSchema: z.ZodType<BuildSetListResponse> = z.object({
+    sets: z.array(
+        z.object({
+            id: z.string(),
+            name: z.string(),
+            members: z.array(z.object({ id: z.string(), name: z.string().nullable(), civ: civSchema.nullable() })),
+            civs: z.array(civSchema),
+            updatedAt: z.string(),
+        }),
+    ),
+    nextCursor: z.string().nullable(),
+    truncated: z.boolean(),
+})
+
+export interface BuildSetListQuery {
+    q?: string
+    civ?: CivId
+    cursor?: string
+}
+
+export type BuildSetListResult = { ok: true; response: BuildSetListResponse } | { ok: false; status: number | 'network'; message: string | null }
+
+function errorText(body: unknown): string | null {
+    if (typeof body !== 'object' || body === null || !('error' in body) || typeof body.error !== 'string') return null
+    return body.error
+}
+
+export async function listBuildSets(query: BuildSetListQuery, signal: AbortSignal): Promise<BuildSetListResult> {
+    const params = new URLSearchParams()
+    if (query.q !== undefined && query.q !== '') params.set('q', query.q)
+    if (query.civ !== undefined) params.set('civ', query.civ)
+    if (query.cursor !== undefined) params.set('cursor', query.cursor)
+    const queryString = params.toString()
+    const reply = await getJson(queryString === '' ? BUILD_SETS_PATH : `${BUILD_SETS_PATH}?${queryString}`, signal)
+    if (reply.status === null) return { ok: false, status: 'network', message: null }
+    const parsed = reply.status === 200 ? listResponseSchema.safeParse(reply.body) : null
+    if (parsed?.success) return { ok: true, response: parsed.data }
+    return { ok: false, status: reply.status, message: errorText(reply.body) }
 }

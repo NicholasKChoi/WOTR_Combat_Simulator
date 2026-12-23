@@ -10,6 +10,8 @@ import { autoRunStatusMessage } from './auto-run-status'
 import { LIBRARY_GROUPS, entryLabel, groupEntries, type LibraryEntry } from './build-library'
 import { CivSelect } from './civ-select'
 import { SaveBuild } from './save-build'
+import { SetBrowser } from './set-browser'
+import type { BrowseOpenOutcome } from './set-browser-model'
 import { SetForm, type MemberOption, type SetFormKind } from './set-form'
 import styles from './workbench.module.css'
 
@@ -29,6 +31,8 @@ export interface SetControls {
     onOpen: (kind: SetFormKind) => void
     onSubmit: (request: BuildSetRequest) => void
     onCancel: () => void
+    mySetIds: ReadonlySet<string>
+    onBrowseOpen: (id: string) => Promise<BrowseOpenOutcome>
 }
 
 interface BuildInputProps {
@@ -180,6 +184,7 @@ export function BuildInput({ entries, selected, edited, onBuildSelect, duration,
                             Forget
                         </button>
                     ) : null}
+                    <SetBrowser mySetIds={sets.mySetIds} busy={busy} onOpenSet={sets.onBrowseOpen} />
                 </div>
                 {sets.open !== null ? (
                     <SetForm

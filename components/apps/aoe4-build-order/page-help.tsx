@@ -1,23 +1,12 @@
-import { useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useRef, type MouseEvent, type ReactNode } from 'react'
 import cn from 'classnames'
 
+import { wrapTab } from './dialog-tab-wrap'
 import annotationStyles from './step-annotation.module.css'
 import { StepKindLegend } from './step-annotation'
 import styles from './page-help.module.css'
 
 const TITLE = 'How this page works'
-const FOCUSABLE = 'button, [tabindex]:not([tabindex="-1"])'
-
-// Chromium's native modal Tab order passes through the browser UI (document.body) between the last and first
-// stop, so the wrap is made here to keep focus on the dialog's own elements.
-function wrapTab(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key !== 'Tab') return
-    const stops = event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)
-    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1]
-    if (document.activeElement !== edge) return
-    event.preventDefault()
-    ;(event.shiftKey ? stops[stops.length - 1] : stops[0]).focus()
-}
 
 function HelpSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
     return (

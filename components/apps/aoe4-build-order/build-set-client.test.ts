@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BuildSet } from '../../../lib/aoe4-build-order/build-sets'
-import { createBuildSet, loadBuildSet, updateBuildSet } from './build-set-client'
+import { createBuildSet, listBuildSets, loadBuildSet, updateBuildSet } from './build-set-client'
 import { lastCall, reply, stubFetch } from './fetch-test-helpers'
 import { saveFailureMessage } from './save-build-client'
 
@@ -151,5 +151,77 @@ describe('loadBuildSet', () => {
     it('fails with network when fetch throws', async () => {
         stubFetch(() => Promise.reject(new TypeError('offline')))
         expect(await loadBuildSet(ID)).toStrictEqual({ ok: false, status: 'network' })
+    })
+})
+
+describe('listBuildSets', () => {
+    const LIST_PATH = '/api/aoe4-build-order/build-sets'
+    const summary = {
+        id: ID,
+        name: 'Fast castle vs rush',
+        members: [
+            { id: MEMBERS[0], name: 'Alpha', civ: 'abbasid' },
+            { id: MEMBERS[1], name: null, civ: null },
+        ],
+        civs: ['abbasid'],
+        updatedAt: '2026-11-10T19:00:00.000Z',
+    }
+    const page = { sets: [summary], nextCursor: '20', truncated: false }
+    const signal = () => new AbortController().signal
+
+    it.each<[string, { q?: string; civ?: 'english' | 'abbasid'; cursor?: string }, string]>([
+        ['an empty query sends no query string', {}, LIST_PATH],
+        ['an empty name alone sends no query string', { q: '' }, LIST_PATH],
+        ['a name is URL-encoded', { q: 'fast & loose/castle' }, `${LIST_PATH}?q=fast+%26+loose%2Fcastle`],
+        ['a civ alone', { civ: 'abbasid' }, `${LIST_PATH}?civ=abbasid`],
+        ['a cursor alone', { cursor: '40' }, `${LIST_PATH}?cursor=40`],
+        ['all three', { q: 'a', civ: 'english', cursor: '20' }, `${LIST_PATH}?q=a&civ=english&cursor=20`],
+    ])('%s', async (_label, query, url) => {
+        const fetch = stubFetch(reply(page))
+        await listBuildSets(query, signal())
+        expect(lastCall(fetch)[0]).toBe(url)
+    })
+
+    it('returns the parsed response of a 200 and sends the abort signal', async () => {
+        const fetch = stubFetch(reply(page))
+        const own = signal()
+        expect(await listBuildSets({}, own)).toStrictEqual({ ok: true, response: page })
+        expect(lastCall(fetch)[1].signal).toBe(own)
+    })
+
+    it.each<[string, unknown]>([
+        ['a member without civ', { ...page, sets: [{ ...summary, members: [{ id: MEMBERS[0], name: 'Alpha' }] }] }],
+        ['an unknown civ', { ...page, sets: [{ ...summary, civs: ['mongol'] }] }],
+        ['no truncated flag', { sets: [summary], nextCursor: null }],
+        ['a numeric cursor', { ...page, nextCursor: 20 }],
+    ])('fails a 200 with %s', async (_label, body) => {
+        stubFetch(reply(body))
+        expect(await listBuildSets({}, signal())).toStrictEqual({ ok: false, status: 200, message: null })
+    })
+
+    it('fails a 200 whose body is not JSON', async () => {
+        stubFetch(() => Promise.resolve(new Response('<html>', { status: 200 })))
+        expect(await listBuildSets({}, signal())).toStrictEqual({ ok: false, status: 200, message: null })
+    })
+
+    it.each<[string, number, unknown, string | null]>([
+        ['a 429 with the server message', 429, { error: 'too many set lists' }, 'too many set lists'],
+        ['a 503 without a message', 503, {}, null],
+        ['a 500 with a non-string error', 500, { error: 7 }, null],
+    ])('%s', async (_label, status, body, message) => {
+        stubFetch(reply(body, status))
+        expect(await listBuildSets({}, signal())).toStrictEqual({ ok: false, status, message })
+    })
+
+    it('reports a rejected fetch as network', async () => {
+        stubFetch(() => Promise.reject(new TypeError('offline')))
+        expect(await listBuildSets({}, signal())).toStrictEqual({ ok: false, status: 'network', message: null })
+    })
+
+    it('reports a request aborted through its signal as network', async () => {
+        stubFetch(reply(page))
+        const controller = new AbortController()
+        controller.abort()
+        expect(await listBuildSets({}, controller.signal)).toStrictEqual({ ok: false, status: 'network', message: null })
     })
 })
