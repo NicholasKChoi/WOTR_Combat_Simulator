@@ -419,7 +419,8 @@ The files under `pages/api/aoe4-build-order/build-sets/` only adapt the request 
 optional, answers 200 with `Cache-Control: no-store` and `{ sets, nextCursor, truncated }`:
 
 - Each entry of `sets` is `{ id, name, members, civs, updatedAt }`. `members` keeps the set's member order, each
-  `{ id, name, civ }` from the member's stored named build: its `buildOrder.name` and `buildOrder.civ`. A member
+  `{ id, name, civ }` from the member's stored named build: its `buildOrder.name` and `buildOrder.civ`, or
+  `english` (`DEFAULT_CIV`) for a stored build with no `civ`. A member
   the store no longer holds, whose stored text is not JSON, or that fails its schema is listed with `name: null`
   and `civ: null`, and the set stays. `civs` holds the distinct non-null member civs in `CIV_IDS` order. An entry
   never has the secret hash, the edit secret, the revision or `dataPatch`.
