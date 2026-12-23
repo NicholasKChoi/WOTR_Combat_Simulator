@@ -668,3 +668,142 @@ test.describe('layout', () => {
     })
   }
 })
+
+// V is used on two body lines (a step and an #if that reads it twice), W on one; the last line is a step the build text rejects, which Run reports as the one issue.
+const USE_BODY = [TEMPLATE_BODY, '#if V + V', '#end', 'bogus step'].join('\n')
+const bodyLinesWith = (body: string, pattern: RegExp) => body.split('\n').flatMap((line, i) => (pattern.test(line) ? [i + 1] : []))
+const V_LINES = bodyLinesWith(USE_BODY, /\{V\}|#if V \+ V/)
+const W_LINES = bodyLinesWith(USE_BODY, /\{W\}/)
+const ISSUE_LINE = USE_BODY.split('\n').length
+
+const gutter = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid="search-body-gutter"] > span')].map((span) => ({
+      use: span.getAttribute('data-hole-use') === 'true',
+      issue: span.getAttribute('data-issue') === 'true',
+      background: getComputedStyle(span).backgroundColor,
+    })),
+  )
+
+const useLines = async (page: Page) => (await gutter(page)).flatMap((line, i) => (line.use ? [i + 1] : []))
+
+async function focusInstantly(page: Page, id: string, nth = 0) {
+  const target = byId(page, id).nth(nth)
+  await target.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }))
+  await target.focus()
+}
+
+async function addHoleRows(page: Page, rows: [string, string][]) {
+  for (const [i, [name, values]] of rows.entries()) {
+    await byId(page, 'search-add-hole').click()
+    await byId(page, 'search-hole-name').nth(i).fill(name)
+    await byId(page, 'search-hole-values').nth(i).fill(values)
+  }
+}
+
+test.describe('hole uses', () => {
+  test('focusing a hole row marks the body lines that use it, in a colour of its own, and leaving the row or editing the body updates them', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    await byId(page, 'search-body').fill(USE_BODY)
+    await addHoleRows(page, [['V', HOLE_VALUES[0]], ['W', HOLE_VALUES[1]]])
+    await byId(page, 'search-run').click()
+    await expect(byId(page, 'search-issue')).toHaveCount(1)
+    await expect.poll(async () => (await gutter(page)).flatMap((line, i) => (line.issue ? [i + 1] : []))).toEqual([ISSUE_LINE])
+    expect(V_LINES).toHaveLength(2)
+    expect(W_LINES).toHaveLength(1)
+
+    await expect.poll(() => useLines(page)).toEqual([])
+    await focusInstantly(page, 'search-hole-values', 0)
+    await expect.poll(() => useLines(page)).toEqual(V_LINES)
+    const lines = await gutter(page)
+    const backgrounds = [lines[V_LINES[0] - 1], lines[0], lines[ISSUE_LINE - 1]].map((line) => line.background)
+    expect(new Set(backgrounds).size).toBe(3)
+
+    await focusInstantly(page, 'search-hole-name', 0)
+    await expect.poll(() => useLines(page)).toEqual(V_LINES)
+    await focusInstantly(page, 'search-hole-start', 0)
+    await expect.poll(() => useLines(page)).toEqual(V_LINES)
+    await focusInstantly(page, 'search-hole-values', 1)
+    await expect.poll(() => useLines(page)).toEqual(W_LINES)
+
+    await byId(page, 'search-body').focus()
+    await expect.poll(() => useLines(page)).toEqual([])
+
+    await focusInstantly(page, 'search-hole-values', 1)
+    await byId(page, 'search-body').evaluate((el: HTMLTextAreaElement) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, `pad\n${el.value}`)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await expect.poll(() => useLines(page)).toEqual(W_LINES.map((line) => line + 1))
+  })
+
+  test('pressing Remove on the focused row clears the marks, so the row that moves up into its index is not marked', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    await addHoleRows(page, [['V', HOLE_VALUES[0]], ['W', HOLE_VALUES[1]]])
+    await byId(page, 'search-body').fill(USE_BODY)
+    await focusInstantly(page, 'search-hole-values', 0)
+    await expect.poll(() => useLines(page)).toEqual(V_LINES)
+    await byId(page, 'search-hole-remove').nth(0).click()
+    await expect(byId(page, 'search-hole')).toHaveCount(1)
+    await expect(byId(page, 'search-hole-name')).toHaveValue('W')
+    await expect.poll(() => useLines(page)).toEqual([])
+  })
+
+  test('each row shows its name use count, the same for a repeated name and 0 for a name the body never uses, which highlights nothing', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    await addHoleRows(page, [['V', HOLE_VALUES[0]], ['V', HOLE_VALUES[1]], ['W', '1..2']])
+    await byId(page, 'search-body').fill(USE_BODY)
+    const counts = byId(page, 'search-hole-uses')
+    await expect(counts).toHaveText(['3 uses', '3 uses', '1 use'])
+    await byId(page, 'search-hole-name').nth(2).fill('Unused')
+    await expect(counts.nth(2)).toHaveText('0 uses')
+    await focusInstantly(page, 'search-hole-values', 2)
+    await expect.poll(() => useLines(page)).toEqual([])
+    await byId(page, 'search-hole-name').nth(2).fill('')
+    await expect(counts.nth(2)).toHaveText('')
+  })
+})
+
+test.describe('combination count', () => {
+  test('follows the rows values, says every combination fits only while the integer budget is at or above it, and reads — for a row with no values', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    await addHoleRows(page, [['V', '6..25'], ['W', '1..5']])
+    const combinations = byId(page, 'search-combinations')
+    await byId(page, 'search-budget').fill('1500')
+    await expect(combinations).toContainText('100')
+    await expect(combinations).toHaveAttribute('data-fits', 'true')
+    await expect(combinations).toContainText('1500')
+
+    await byId(page, 'search-budget').fill('50')
+    await expect(combinations).not.toHaveAttribute('data-fits', /.*/)
+    await expect(combinations).toHaveText('100')
+    await byId(page, 'search-budget').fill('100')
+    await expect(combinations).toHaveAttribute('data-fits', 'true')
+
+    await byId(page, 'search-hole-values').nth(1).fill('1..4')
+    await expect(combinations).toContainText('80')
+    await byId(page, 'search-hole-values').nth(0).fill('')
+    await expect(combinations).toHaveText('—')
+    await expect(combinations).not.toHaveAttribute('data-fits', /.*/)
+  })
+
+  test('at the narrowest supported viewport the hole rows with counts do not make the panel scroll sideways', async ({ page }) => {
+    await page.setViewportSize(MIN_SUPPORTED_VIEWPORT)
+    await openPage(page)
+    await openSearch(page)
+    await addHoleRows(page, [[WIDE_HOLE_NAMES[0], '6..25'], [WIDE_HOLE_NAMES[1], '1..5']])
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const panel = document.querySelector('[data-testid="panel-build"]')!
+          const column = document.querySelector('[data-testid="build-column"]')!
+          return { panelScrolls: panel.scrollWidth > panel.clientWidth, columnScrolls: column.scrollWidth > column.clientWidth }
+        }),
+      )
+      .toEqual({ panelScrolls: false, columnScrolls: false })
+  })
+})

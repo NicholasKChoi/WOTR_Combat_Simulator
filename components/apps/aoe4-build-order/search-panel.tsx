@@ -1,8 +1,8 @@
 import cn from 'classnames'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { formatMinSec } from '../../../lib/aoe4-build-order/format-time'
-import { SPEND_CATEGORIES, readSearchDirectives } from '../../../lib/aoe4-build-order/search/template'
+import { SPEND_CATEGORIES, combinationCount, holeUses, readSearchDirectives } from '../../../lib/aoe4-build-order/search/template'
 import type { TemplateIssue } from '../../../lib/aoe4-build-order/search/template'
 import {
     DEFAULT_SEARCH_FORM,
@@ -82,6 +82,24 @@ function marksOf(issues: readonly ListedIssue[]): Marks {
     return marks
 }
 
+export interface CombinationSummary {
+    text: string
+    fits: boolean
+}
+
+const EXPONENT_FORM_ABOVE = 1e15
+
+/** The combination count as text (thousands separators, `e` form above 1e15, `—` for null) and whether it fits an integer budget text. */
+export function combinationSummary(count: number | null, budgetText: string): CombinationSummary {
+    if (count === null) return { text: '—', fits: false }
+    const countText = count > EXPONENT_FORM_ABOVE ? count.toExponential(2) : count.toLocaleString('en-US')
+    const budget = budgetText.trim()
+    if (!/^\d+$/.test(budget) || count > Number(budget)) return { text: countText, fits: false }
+    return { text: `${countText}, every combination fits in the budget of ${budget.replace(/^0+(?=\d)/, '')}`, fits: true }
+}
+
+const useCountText = (count: number) => `${count} ${count === 1 ? 'use' : 'uses'}`
+
 const invalid = (flag: boolean) => (flag ? ('true' as const) : undefined)
 const shown = (value: number) => String(Math.round(value * 100) / 100)
 
@@ -104,13 +122,17 @@ function statusText(run: SearchRunState): string | null {
     return run.message === COULD_NOT_START_MESSAGE ? run.message : `The search failed: ${run.message}`
 }
 
+type HoleUseMap = ReturnType<typeof holeUses>
+
 export interface SearchPanelViewProps {
     form: SearchForm
     body: string
     run: SearchRunState
     moveIssues: readonly TemplateIssue[]
+    focusedHole: number | null
     addToSet: { adding: boolean; message: string | null }
     onFormChange: (form: SearchForm) => void
+    onFocusedHoleChange: (index: number | null) => void
     onBodyChange: (body: string) => void
     onMoveLines: () => void
     onCopyBuild: () => void
@@ -124,8 +146,9 @@ export function SearchPanelView(props: SearchPanelViewProps) {
     const { form, run, moveIssues, addToSet, onFormChange } = props
     const issues = listIssues(run, moveIssues)
     const marks = marksOf(issues)
+    const uses = holeUses(props.body)
     const set = (patch: Partial<SearchForm>) => onFormChange({ ...form, ...patch })
-    const textField = (field: TextField) => (
+    const textField = (field: TextField, note?: ReactNode) => (
         <div key={field} data-testid={field === 'durationText' ? 'search-duration' : undefined}>
             <label htmlFor={`search-${field}`} className="form-label mb-1">
                 {TEXT_FIELD_LABELS[field]}
@@ -138,6 +161,7 @@ export function SearchPanelView(props: SearchPanelViewProps) {
                 aria-invalid={invalid(marks.fields.has(field))}
                 onChange={(event) => set({ [field]: event.target.value })}
             />
+            {note}
         </div>
     )
     return (
@@ -163,7 +187,7 @@ export function SearchPanelView(props: SearchPanelViewProps) {
                         ))}
                     </select>
                 </div>
-                {(['scoreTimes', 'floatWeight', 'floatFrom', 'floatTo'] as const).map(textField)}
+                {(['scoreTimes', 'floatWeight', 'floatFrom', 'floatTo'] as const).map((field) => textField(field))}
                 {AGES.map((age) => (
                     <div key={age}>
                         <label htmlFor={`search-age-${age}`} className="form-label mb-1">
@@ -179,10 +203,10 @@ export function SearchPanelView(props: SearchPanelViewProps) {
                         />
                     </div>
                 ))}
-                {(['stallSeconds', 'budget', 'seed', 'name'] as const).map(textField)}
+                {(['stallSeconds', 'budget', 'seed', 'name'] as const).map((field) => textField(field, field === 'budget' ? <Combinations form={form} /> : undefined))}
             </div>
-            <HoleRows {...props} marks={marks} />
-            <TemplateBody {...props} marks={marks} />
+            <HoleRows {...props} marks={marks} uses={uses} />
+            <TemplateBody {...props} marks={marks} uses={uses} />
             <RunControls {...props} />
             {issues.length > 0 ? (
                 <ul data-testid="search-issues" role="alert" className="alert alert-danger mt-2 mb-0">
@@ -205,7 +229,16 @@ export function SearchPanelView(props: SearchPanelViewProps) {
     )
 }
 
-function HoleRows({ form, onFormChange, marks }: SearchPanelViewProps & { marks: Marks }) {
+function Combinations({ form }: { form: SearchForm }) {
+    const { text, fits } = combinationSummary(combinationCount(form.holes.map((hole) => hole.values)), form.budget)
+    return (
+        <div className="form-text mt-1">
+            Combinations: <span data-testid="search-combinations" data-fits={fits ? 'true' : undefined}>{text}</span>
+        </div>
+    )
+}
+
+function HoleRows({ form, onFormChange, onFocusedHoleChange, marks, uses }: SearchPanelViewProps & { marks: Marks; uses: HoleUseMap }) {
     const setRow = (index: number, key: 'name' | 'values' | 'start', value: string) =>
         onFormChange({ ...form, holes: form.holes.map((hole, i) => (i === index ? { ...hole, [key]: value } : hole)) })
     return (
@@ -227,10 +260,17 @@ function HoleRows({ form, onFormChange, marks }: SearchPanelViewProps & { marks:
                         </span>
                         <span>Start</span>
                         <span />
+                        <span />
                     </div>
                 )}
                 {form.holes.map((hole, i) => (
-                    <div key={i} data-testid="search-hole" className={styles.holeRow}>
+                    <div
+                        key={i}
+                        data-testid="search-hole"
+                        className={styles.holeRow}
+                        onFocus={() => onFocusedHoleChange(i)}
+                        onBlur={() => onFocusedHoleChange(null)}
+                    >
                         {(['name', 'values', 'start'] as const).map((key) => (
                             <input
                                 key={key}
@@ -242,7 +282,19 @@ function HoleRows({ form, onFormChange, marks }: SearchPanelViewProps & { marks:
                                 onChange={(event) => setRow(i, key, event.target.value)}
                             />
                         ))}
-                        <button type="button" data-testid="search-hole-remove" className="btn btn-outline-secondary btn-sm" aria-label={`Remove hole ${i + 1}`} onClick={() => onFormChange(removeHole(form, i))}>
+                        <span data-testid="search-hole-uses" className={styles.uses}>
+                            {hole.name.trim() === '' ? null : useCountText(uses.get(hole.name.trim())?.count ?? 0)}
+                        </span>
+                        <button
+                            type="button"
+                            data-testid="search-hole-remove"
+                            className="btn btn-outline-secondary btn-sm"
+                            aria-label={`Remove hole ${i + 1}`}
+                            onClick={() => {
+                                onFocusedHoleChange(null)
+                                onFormChange(removeHole(form, i))
+                            }}
+                        >
                             Remove
                         </button>
                     </div>
@@ -255,8 +307,10 @@ function HoleRows({ form, onFormChange, marks }: SearchPanelViewProps & { marks:
     )
 }
 
-function TemplateBody({ body, onBodyChange, onMoveLines, onCopyBuild, marks }: SearchPanelViewProps & { marks: Marks }) {
+function TemplateBody({ body, form, focusedHole, onBodyChange, onMoveLines, onCopyBuild, marks, uses }: SearchPanelViewProps & { marks: Marks; uses: HoleUseMap }) {
     const lineCount = body.split('\n').length
+    const focusedName = focusedHole === null ? '' : (form.holes[focusedHole]?.name.trim() ?? '')
+    const useLines = new Set(uses.get(focusedName)?.lines)
     return (
         <div className="mt-3">
             <button type="button" data-testid="search-move-lines" className="btn btn-outline-secondary btn-sm mb-2" disabled={readSearchDirectives(body).directives.length === 0} onClick={onMoveLines}>
@@ -268,7 +322,12 @@ function TemplateBody({ body, onBodyChange, onMoveLines, onCopyBuild, marks }: S
             <div className={styles.bodyBox}>
                 <div data-testid="search-body-gutter" data-invalid={invalid(marks.bodyLines.size > 0)} className={styles.gutter} aria-hidden="true">
                     {Array.from({ length: lineCount }, (_, i) => (
-                        <span key={i} data-issue={invalid(marks.bodyLines.has(i + 1))} className={cn(styles.gutterLine, marks.bodyLines.has(i + 1) && styles.gutterIssue)}>
+                        <span
+                            key={i}
+                            data-issue={invalid(marks.bodyLines.has(i + 1))}
+                            data-hole-use={invalid(useLines.has(i + 1))}
+                            className={cn(styles.gutterLine, useLines.has(i + 1) && styles.gutterHoleUse, marks.bodyLines.has(i + 1) && styles.gutterIssue)}
+                        >
                             {i + 1}
                         </span>
                     ))}
@@ -419,6 +478,7 @@ export function SearchPanel({ text, durationSeconds, createWorker, onApply, onAd
     const [body, setBody] = useState(text)
     const [run, setRun] = useState<SearchRunState>(initialSearchRunState)
     const [moveIssues, setMoveIssues] = useState<TemplateIssue[]>([])
+    const [focusedHole, setFocusedHole] = useState<number | null>(null)
     const controller = useRef<SearchRunController | null>(null)
     const createWorkerRef = useRef(createWorker)
     createWorkerRef.current = createWorker
@@ -453,8 +513,10 @@ export function SearchPanel({ text, durationSeconds, createWorker, onApply, onAd
             body={body}
             run={run}
             moveIssues={moveIssues}
+            focusedHole={focusedHole}
             addToSet={addToSet}
             onFormChange={setForm}
+            onFocusedHoleChange={setFocusedHole}
             onBodyChange={setBody}
             onMoveLines={moveLines}
             onCopyBuild={copyBuild}

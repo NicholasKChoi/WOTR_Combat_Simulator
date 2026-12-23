@@ -280,12 +280,14 @@ interface ParseState {
   template: Omit<SearchTemplate, 'lines' | 'holes'>;
 }
 
-function useNames(state: ParseState, expr: ExprItem[], line: number): ExprItem[] {
+type LineState = Pick<ParseState, 'root' | 'open' | 'uses'>;
+
+function useNames(state: LineState, expr: ExprItem[], line: number): ExprItem[] {
   for (const item of expr) if ('name' in item) state.uses.push({ name: item.name, line });
   return expr;
 }
 
-function textParts(state: ParseState, raw: string, line: number): TextPart[] {
+function textParts(state: LineState, raw: string, line: number): TextPart[] {
   const parts: TextPart[] = [];
   let at = 0;
   for (let open = raw.indexOf('{'); open >= 0; open = raw.indexOf('{', at)) {
@@ -408,7 +410,7 @@ function readDirective(state: ParseState, { word, args: text }: SearchDirective,
   if (single) state.explicit.add(word);
 }
 
-function readBlockLine(state: ParseState, tokens: readonly string[], raw: string, line: number): void {
+function readBlockLine(state: LineState, tokens: readonly string[], raw: string, line: number): void {
   const body = state.open.length > 0 ? state.open[state.open.length - 1].body : state.root;
   if (tokens[0] === '#end') {
     if (state.open.pop() === undefined) throw new LineIssue('block', `'#end' with no open block`);
@@ -422,7 +424,7 @@ function readBlockLine(state: ParseState, tokens: readonly string[], raw: string
   if (state.open.length > LIMITS.depth) throw new LineIssue('block', `blocks nest more than ${LIMITS.depth} deep`);
 }
 
-function readLine(state: ParseState, raw: string, line: number): void {
+function readLine(state: LineState, raw: string, line: number): void {
   const tokens = raw.trim().split(/\s+/);
   const head = tokens[0];
   if (head === '#if' || head === '#repeat' || head === '#end') readBlockLine(state, tokens, raw, line);
@@ -430,6 +432,49 @@ function readLine(state: ParseState, raw: string, line: number): void {
     const body = state.open.length > 0 ? state.open[state.open.length - 1].body : state.root;
     body.push({ kind: 'text', line, parts: head.startsWith('#') ? [raw] : textParts(state, raw, line) });
   }
+}
+
+/** For each name used in a body line's `{...}`, `@{...}`, `#if` or `#repeat` expression, its distinct 1-based lines (ascending) and its number of references; a line the grammar rejects on its own counts nothing (each line is read apart from the others, so a block nested too deep still counts). */
+export function holeUses(body: string): Map<string, { lines: number[]; count: number }> {
+  const found = new Map<string, { lines: number[]; count: number }>();
+  body.split('\n').forEach((raw, index) => {
+    const line = index + 1;
+    const state: LineState = { root: [], open: [], uses: [] };
+    try {
+      readLine(state, raw, line);
+    } catch (error) {
+      if (error instanceof LineIssue) return;
+      throw error;
+    }
+    for (const { name } of state.uses) {
+      const entry = found.get(name) ?? { lines: [], count: 0 };
+      if (entry.lines[entry.lines.length - 1] !== line) entry.lines.push(line);
+      entry.count += 1;
+      found.set(name, entry);
+    }
+  });
+  return found;
+}
+
+/** How many values a hole's values text gives (the text a `#search hole` line carries after the name), or null when the parser rejects it or it is blank. */
+export function holeValueCount(valuesText: string): number | null {
+  try {
+    return holeValues(valuesText.trim().split(/\s+/)).length;
+  } catch (error) {
+    if (error instanceof LineIssue && error.code === 'directive') return null;
+    throw error;
+  }
+}
+
+/** The number of points the hole rows' values texts make together: null when any text does not parse, 1 for no rows. */
+export function combinationCount(valuesTexts: readonly string[]): number | null {
+  let product = 1;
+  for (const text of valuesTexts) {
+    const count = holeValueCount(text);
+    if (count === null) return null;
+    product *= count;
+  }
+  return product;
 }
 
 // A default that no longer fits is reported on the `duration` line; a written score or float line on its own line.

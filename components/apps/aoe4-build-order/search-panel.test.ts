@@ -6,7 +6,7 @@ import { composeSearchTemplate, DEFAULT_SEARCH_FORM } from '../../../lib/aoe4-bu
 import type { SearchForm, SearchFormHole } from '../../../lib/aoe4-build-order/search/template-form'
 import type { SearchProgress } from '../../../lib/aoe4-build-order/search/worker-protocol'
 import type { SearchRunState } from './search-run'
-import { addHole, removeHole, SearchPanelView } from './search-panel'
+import { addHole, combinationSummary, removeHole, SearchPanelView } from './search-panel'
 import type { SearchPanelViewProps } from './search-panel'
 import { acceptedEntry } from './search-test-helpers'
 
@@ -24,8 +24,10 @@ function view(patch: Partial<SearchPanelViewProps> = {}): string {
         body: 'start -> sheep',
         run: { status: 'idle' },
         moveIssues: [],
+        focusedHole: null,
         addToSet: { adding: false, message: null },
         onFormChange: noop,
+        onFocusedHoleChange: noop,
         onBodyChange: noop,
         onMoveLines: noop,
         onCopyBuild: noop,
@@ -224,6 +226,136 @@ describe('SearchPanelView tab order', () => {
             'search-table',
         ]
         expect(order.filter((id) => focusOrder.includes(id))).toEqual(focusOrder)
+    })
+})
+
+const named = (...names: string[]): SearchForm => ({ ...DEFAULT_SEARCH_FORM, holes: names.map((name) => hole(name)) })
+const gutterSpans = (markup: string): string[] => [...markup.matchAll(/<span[^>]*>(?=\d+<)/g)].map((match) => match[0])
+const holeUseLines = (markup: string): number[] => [...markup.matchAll(/<span[^>]*data-hole-use="true"[^>]*>(\d+)</g)].map((match) => Number(match[1]))
+const usesTexts = (markup: string): string[] => [...markup.matchAll(/data-testid="search-hole-uses"[^>]*>([^<]*)</g)].map((match) => match[1])
+const BODY = '{A} {A}\nplain\n{B}\n{A}\n#if B\n#end'
+
+describe('SearchPanelView hole uses', () => {
+    it.each<[string, number | null, number[]]>([
+        ['the first row', 0, [1, 4]],
+        ['the second row', 1, [3, 5]],
+        ['a row with a name no line uses', 2, []],
+        ['a row with an empty name', 3, []],
+        ['an index with no row', 9, []],
+        ['no focus', null, []],
+    ])('marks the lines of %s', (_name, focusedHole, lines) => {
+        const markup = view({ form: named('A', ' B ', 'C', ''), body: BODY, focusedHole })
+        expect(holeUseLines(markup)).toEqual(lines)
+        expect(markup).not.toContain('data-issue="true"')
+        expect(invalidTags(markup)).toEqual([])
+        expect(tag(markup, 'search-body-gutter')).not.toContain('data-invalid')
+    })
+
+    it('marks a line that has an issue and a hole use with both attributes, and only the hole-use lines with the use mark', () => {
+        const form = named('A')
+        const formLines = composeSearchTemplate(form, BODY).formLines
+        const markup = view({ ...issuesState(form, BODY, [{ code: 'directive', message: 'bad', line: formLines + 4 }]), focusedHole: 0 })
+        const spans = gutterSpans(markup)
+        expect(spans).toHaveLength(6)
+        expect(spans.map((t) => [t.includes('data-issue="true"'), t.includes('data-hole-use="true"')])).toEqual([
+            [false, true], [false, false], [false, false], [true, true], [false, false], [false, false],
+        ])
+    })
+
+    it('follows the body text it is given', () => {
+        expect(holeUseLines(view({ form: named('A'), body: 'x\n{A}', focusedHole: 0 }))).toEqual([2])
+        expect(holeUseLines(view({ form: named('A'), body: '{A}\nx\n{A}', focusedHole: 0 }))).toEqual([1, 3])
+    })
+
+    it('shows each row its name use count, 0 uses included, the same count for a repeated name and none for an empty name', () => {
+        const markup = view({ form: named('A', 'B', 'Z', 'A', '  '), body: BODY })
+        expect(usesTexts(markup)).toEqual(['3 uses', '2 uses', '0 uses', '3 uses', ''])
+        expect(usesTexts(view({ form: named('A'), body: '{A}' }))).toEqual(['1 use'])
+        expect(tag(markup, 'search-hole-uses')).not.toContain('tabindex')
+    })
+
+    it('adds an empty cell for the count column to the labels row without adding label text', () => {
+        const markup = view({ form: named('A') })
+        const from = markup.indexOf('data-testid="search-holes-labels"')
+        const row = markup.slice(markup.indexOf('>', from) + 1, markup.lastIndexOf('<div', markup.indexOf('data-testid="search-hole"')))
+        expect(row.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).toBe('Name Values (e.g. 6..25) Start')
+        expect(row.match(/<span><\/span>/g)).toHaveLength(2)
+    })
+})
+
+describe('SearchPanelView text fields', () => {
+    it.each(['scoreTimes', 'floatWeight', 'floatFrom', 'floatTo'])('%s block holds only its label and input', (field) => {
+        const markup = view()
+        const start = markup.indexOf(`data-testid="search-${field}"`)
+        expect(start).toBeGreaterThan(-1)
+        const afterInput = markup.slice(markup.indexOf('>', start) + 1)
+        expect(afterInput.slice(0, afterInput.indexOf('</div>'))).toBe('')
+    })
+})
+
+describe('SearchPanelView combinations', () => {
+    const combinations = (form: SearchForm) => textOf(view({ form: { ...form, budget: '' } }), 'search-combinations')
+
+    it('shows 1 for no rows, the row count for one and the product for several', () => {
+        expect(combinations(withHoles(0))).toBe('1')
+        expect(combinations({ ...DEFAULT_SEARCH_FORM, holes: [{ name: 'A', values: '6..25', start: '' }] })).toBe('20')
+        expect(combinations({ ...DEFAULT_SEARCH_FORM, holes: [{ name: 'A', values: '6..25', start: '' }, { name: '', values: '0,1,2', start: '' }] })).toBe('60')
+    })
+
+    it('shows — for a row with empty values and sits in the budget field block', () => {
+        const markup = view({ form: { ...DEFAULT_SEARCH_FORM, holes: [{ name: 'A', values: '', start: '' }] } })
+        expect(textOf(markup, 'search-combinations')).toBe('—')
+        const field = markup.slice(markup.indexOf('data-testid="search-budget"'))
+        expect(field.indexOf('search-combinations')).toBeLessThan(field.indexOf('data-testid="search-seed"'))
+    })
+
+    it('sets data-fits from the budget field text', () => {
+        const form = { ...DEFAULT_SEARCH_FORM, budget: '20', holes: [{ name: 'A', values: '6..25', start: '' }] }
+        expect(tag(view({ form }), 'search-combinations')).toContain('data-fits="true"')
+        expect(tag(view({ form: { ...form, budget: '19' } }), 'search-combinations')).not.toContain('data-fits')
+    })
+})
+
+describe('combinationSummary', () => {
+    it.each<[number, string]>([
+        [1, '1'],
+        [1234567, '1,234,567'],
+        [1e15, '1,000,000,000,000,000'],
+    ])('writes %d with thousands separators at or below 1e15', (count, text) => {
+        expect(combinationSummary(count, '').text).toBe(text)
+    })
+
+    it.each([1e15 + 2, 1.23456e16, 9.996e20, 1e32])('writes %d in exponent form within 0.5%% of the count', (count) => {
+        const { text } = combinationSummary(count, '')
+        expect(text).toMatch(/^[1-9](\.\d+)?e\+?\d+$/)
+        expect(text.split('e')[0].replace('.', '').length).toBeGreaterThanOrEqual(3)
+        expect(Math.abs(Number(text) - count) / count).toBeLessThanOrEqual(0.005)
+    })
+
+    it('writes — for null', () => {
+        expect(combinationSummary(null, '1500')).toEqual({ text: '—', fits: false })
+    })
+
+    it.each([
+        [20, '1500', true],
+        [1500, '1500', true],
+        [1500, '  1500  ', true],
+        [1500, '01500', true],
+        [1501, '1500', false],
+        [1, '0', false],
+        [1, '', false],
+        [1, '1.5', false],
+        [1, '1e3', false],
+        [1, 'many', false],
+    ])('count %d against budget %j fits is %s, and the text names the budget only when it fits', (count, budget, fits) => {
+        const summary = combinationSummary(count, budget)
+        expect(summary.fits).toBe(fits)
+        const named = budget.trim().replace(/^0+(?=\d)/, '')
+        expect(summary.text.includes(`budget of ${named}`)).toBe(fits)
+    })
+
+    it('does not fit a null count', () => {
+        expect(combinationSummary(null, '99999').fits).toBe(false)
     })
 })
 

@@ -124,7 +124,7 @@ Rules: [Route](../../docs/aoe4-build-order-format.md#route), with
 
 Rules: [the build search doc](../../docs/aoe4-build-order-search.md). Every module here is browser-safe: none imports `node:*`, `fs`, `process` or React.
 
-- `search/template.ts`: `parseSearchTemplate` and `expandSearchTemplate`, the template grammar (holes, `#if`, `#repeat`, `#search` directives), with `readSearchDirectives` (the `#search` lines of a text) and `parseTemplateSeconds` (the template's m:ss time grammar).
+- `search/template.ts`: `parseSearchTemplate` and `expandSearchTemplate`, the template grammar (holes, `#if`, `#repeat`, `#search` directives), with `readSearchDirectives` (the `#search` lines of a text), `parseTemplateSeconds` (the template's m:ss time grammar), `holeUses` (where a body uses each name, read with the parser's own line grammar), `holeValueCount` (how many values a values text gives, through the parser's `holeValues`) and `combinationCount` (the product of those counts over the form's rows).
 - `search/template-form.ts`: the page's search form (`SearchForm`), written as `#search` lines and composed with the template body (`composeSearchTemplate`), `#search` lines moved from a body into the form (`importSearchDirectives`), and template issues mapped back to a form field or body line (`locateTemplateIssue`).
 - `search/worker-protocol.ts`: the message shapes between the page and the search worker (`SearchWorkerRequest`, `SearchWorkerMessage`, `SearchProgress`).
 - `search/score.ts`: `scoreSearchResult`, the score and constraints of one simulation.
