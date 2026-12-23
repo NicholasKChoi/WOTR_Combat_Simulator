@@ -269,9 +269,7 @@ function HoleRows({ form, onFormChange, onFocusedHoleChange, marks, uses }: Sear
                         data-testid="search-hole"
                         className={styles.holeRow}
                         onFocus={() => onFocusedHoleChange(i)}
-                        onBlur={(event) => {
-                            if (!event.currentTarget.contains(event.relatedTarget)) onFocusedHoleChange(null)
-                        }}
+                        onBlur={() => onFocusedHoleChange(null)}
                     >
                         {(['name', 'values', 'start'] as const).map((key) => (
                             <input
@@ -312,7 +310,7 @@ function HoleRows({ form, onFormChange, onFocusedHoleChange, marks, uses }: Sear
 function TemplateBody({ body, form, focusedHole, onBodyChange, onMoveLines, onCopyBuild, marks, uses }: SearchPanelViewProps & { marks: Marks; uses: HoleUseMap }) {
     const lineCount = body.split('\n').length
     const focusedName = focusedHole === null ? '' : (form.holes[focusedHole]?.name.trim() ?? '')
-    const useLines = new Set(focusedName === '' ? [] : uses.get(focusedName)?.lines)
+    const useLines = new Set(uses.get(focusedName)?.lines)
     return (
         <div className="mt-3">
             <button type="button" data-testid="search-move-lines" className="btn btn-outline-secondary btn-sm mb-2" disabled={readSearchDirectives(body).directives.length === 0} onClick={onMoveLines}>

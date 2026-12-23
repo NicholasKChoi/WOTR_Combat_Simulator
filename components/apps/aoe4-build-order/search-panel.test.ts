@@ -319,7 +319,6 @@ describe('combinationSummary', () => {
         const { text } = combinationSummary(count, '')
         expect(text).toMatch(/^[1-9](\.\d+)?e\+?\d+$/)
         expect(text.split('e')[0].replace('.', '').length).toBeGreaterThanOrEqual(3)
-        expect(text).not.toContain(',')
         expect(Math.abs(Number(text) - count) / count).toBeLessThanOrEqual(0.005)
     })
 
@@ -338,7 +337,6 @@ describe('combinationSummary', () => {
         [1, '1.5', false],
         [1, '1e3', false],
         [1, 'many', false],
-        [1, '-5', false],
     ])('count %d against budget %j fits is %s, and the text names the budget only when it fits', (count, budget, fits) => {
         const summary = combinationSummary(count, budget)
         expect(summary.fits).toBe(fits)

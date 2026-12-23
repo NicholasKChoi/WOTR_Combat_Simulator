@@ -669,10 +669,10 @@ test.describe('layout', () => {
   }
 })
 
-// V is used on two body lines (a step and an #if), W on one; the last line is a step the build text rejects, which Run reports as the one issue.
-const USE_BODY = [TEMPLATE_BODY, '#if V', '#end', 'bogus step'].join('\n')
+// V is used on two body lines (a step and an #if that reads it twice), W on one; the last line is a step the build text rejects, which Run reports as the one issue.
+const USE_BODY = [TEMPLATE_BODY, '#if V + V', '#end', 'bogus step'].join('\n')
 const bodyLinesWith = (body: string, pattern: RegExp) => body.split('\n').flatMap((line, i) => (pattern.test(line) ? [i + 1] : []))
-const V_LINES = bodyLinesWith(USE_BODY, /\{V\}|#if V/)
+const V_LINES = bodyLinesWith(USE_BODY, /\{V\}|#if V \+ V/)
 const W_LINES = bodyLinesWith(USE_BODY, /\{W\}/)
 const ISSUE_LINE = USE_BODY.split('\n').length
 
@@ -702,7 +702,7 @@ async function addHoleRows(page: Page, rows: [string, string][]) {
 }
 
 test.describe('hole uses', () => {
-  test('focusing a hole row marks the body lines that use it, in a colour of its own, and leaving the row, removing it or editing the body updates them', async ({ page }) => {
+  test('focusing a hole row marks the body lines that use it, in a colour of its own, and leaving the row or editing the body updates them', async ({ page }) => {
     await openPage(page)
     await openSearch(page)
     await addHoleRows(page, [['V', HOLE_VALUES[0]], ['W', HOLE_VALUES[1]]])
@@ -731,16 +731,20 @@ test.describe('hole uses', () => {
     await expect.poll(() => useLines(page)).toEqual([])
 
     await focusInstantly(page, 'search-hole-values', 1)
-    await expect.poll(() => useLines(page)).toEqual(W_LINES)
     await byId(page, 'search-body').evaluate((el: HTMLTextAreaElement) => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, `pad\n${el.value}`)
       el.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await expect.poll(() => useLines(page)).toEqual(W_LINES.map((line) => line + 1))
+  })
 
-    // The first row goes while the first row has focus, so the second row moves up into its index.
+  test('pressing Remove on the focused row clears the marks, so the row that moves up into its index is not marked', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    await addHoleRows(page, [['V', HOLE_VALUES[0]], ['W', HOLE_VALUES[1]]])
+    await byId(page, 'search-body').fill(USE_BODY)
     await focusInstantly(page, 'search-hole-values', 0)
-    await expect.poll(() => useLines(page)).toEqual(V_LINES.map((line) => line + 1))
+    await expect.poll(() => useLines(page)).toEqual(V_LINES)
     await byId(page, 'search-hole-remove').nth(0).click()
     await expect(byId(page, 'search-hole')).toHaveCount(1)
     await expect(byId(page, 'search-hole-name')).toHaveValue('W')
@@ -753,7 +757,7 @@ test.describe('hole uses', () => {
     await addHoleRows(page, [['V', HOLE_VALUES[0]], ['V', HOLE_VALUES[1]], ['W', '1..2']])
     await byId(page, 'search-body').fill(USE_BODY)
     const counts = byId(page, 'search-hole-uses')
-    await expect(counts).toHaveText(['2 uses', '2 uses', '1 use'])
+    await expect(counts).toHaveText(['3 uses', '3 uses', '1 use'])
     await byId(page, 'search-hole-name').nth(2).fill('Unused')
     await expect(counts.nth(2)).toHaveText('0 uses')
     await focusInstantly(page, 'search-hole-values', 2)

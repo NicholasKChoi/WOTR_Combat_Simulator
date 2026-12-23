@@ -458,10 +458,8 @@ export function holeUses(body: string): Map<string, { lines: number[]; count: nu
 
 /** How many values a hole's values text gives (the text a `#search hole` line carries after the name), or null when the parser rejects it or it is blank. */
 export function holeValueCount(valuesText: string): number | null {
-  const spec = valuesText.trim().split(/\s+/);
-  if (spec[0] === '') return null;
   try {
-    return holeValues(spec).length;
+    return holeValues(valuesText.trim().split(/\s+/)).length;
   } catch (error) {
     if (error instanceof LineIssue && error.code === 'directive') return null;
     throw error;

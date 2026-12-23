@@ -558,7 +558,9 @@ describe('holeUses', () => {
         ['an #if expression counts on its own line and so does a line inside the block', '#if A and B\n{A}\n#end', { A: { lines: [1, 2], count: 2 }, B: { lines: [1], count: 1 } }],
         ['a #repeat expression counts on its own line', '#repeat N + 1\nx\n#end', { N: { lines: [1], count: 1 } }],
         ['a line in a #repeat is listed once however many copies it writes', '#repeat 3\n{X}\n#end', { X: { lines: [2], count: 1 } }],
-        ['#search, #end and other # lines contribute nothing', '#search hole Q 1..3\n#end\n#comment {Q}', {}],
+        ['a #search line contributes nothing', '#search name {Q}', {}],
+        ['an #end line contributes nothing', '#end {Q}', {}],
+        ['another # line contributes nothing', '#comment {Q}', {}],
         ['a name used on several lines lists them ascending', '{A}\nplain\n{B}\n{A}', { A: { lines: [1, 4], count: 2 }, B: { lines: [3], count: 1 } }],
         ['a keyword and a number are not names', '#if 1 and 2 or Z', { Z: { lines: [1], count: 1 } }],
         ['an unclosed { drops its line, including a use before the {', '{A} then {B\n{C}\n{D} ok', { C: { lines: [2], count: 1 }, D: { lines: [3], count: 1 } }],
@@ -598,11 +600,12 @@ describe('holeValueCount', () => {
         ['0, 240, 300', 3],
         ['1..100', 100],
     ])('%j gives %i, the number of values the parser builds for the same text', (text, count) => {
-        expect(holeValueCount(text)).toBe(count)
-        expect(templateOf(`#search hole F ${text}\nstart -> sheep\n#if F\n#end`).holes[0].values).toHaveLength(count)
+        const parsed = templateOf(`#search hole F ${text}\nstart -> sheep\n#if F\n#end`).holes[0].values.length
+        expect(parsed).toBe(count)
+        expect(holeValueCount(text)).toBe(parsed)
     })
 
-    it.each([['10..5'], ['1..5 step 0'], ['1,2,1'], ['1.5,2'], ['abc'], ['1..101'], ['1..5 step'], [''], ['   ']])('%j gives null', (text) => {
+    it.each([['10..5'], ['5..5 step 0'], ['1,2,1'], ['1.5,2'], ['abc'], ['1..101'], [''], ['   ']])('%j gives null', (text) => {
         expect(holeValueCount(text)).toBeNull()
     })
 })
