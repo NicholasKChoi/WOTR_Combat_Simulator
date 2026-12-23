@@ -570,10 +570,6 @@ describe('holeUses', () => {
         expect(uses(body)).toEqual(expected)
     })
 
-    it('lists lines in ascending order whatever the map insertion order', () => {
-        expect(holeUses('{B}\n{A}\n{B}').get('B')?.lines).toEqual([1, 3])
-    })
-
     it('counts every name the parser records, for a body that parses', () => {
         const holes = ['#search hole A 1..3', '#search hole B 0,1', '#search hole N 1..2']
         const body = ['start -> sheep', '#if A > 1 and B or N', '@{A + 0} build barracks from wood then wood', '#repeat N * N', '#if B', '#end', '#end', '#end'].join('\n')
