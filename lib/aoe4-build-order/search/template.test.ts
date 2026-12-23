@@ -596,7 +596,8 @@ describe('holeValueCount', () => {
         ['0, 240, 300', 3],
         ['1..100', 100],
     ])('%j gives %i, the number of values the parser builds for the same text', (text, count) => {
-        const parsed = templateOf(`#search hole F ${text}\nstart -> sheep\n#if F\n#end`).holes[0].values.length
+        const result = parseSearchTemplate(`#search hole F ${text}\nstart -> sheep\n#if F\n#end`, ENGLISH)
+        const parsed = result.ok ? result.template.holes[0].values.length : null
         expect(parsed).toBe(count)
         expect(holeValueCount(text)).toBe(parsed)
     })
