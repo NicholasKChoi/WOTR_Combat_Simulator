@@ -9,6 +9,7 @@ import type { TemplateIssue } from '../../../lib/aoe4-build-order/search/templat
 import {
     DEFAULT_SEARCH_FORM,
     bodyIssueMessage,
+    composeSearchTemplate,
     importSearchDirectives,
     locateTemplateIssue,
     type SearchForm,
@@ -18,9 +19,20 @@ import type { SearchProgress } from '../../../lib/aoe4-build-order/search/worker
 import { COULD_NOT_START_MESSAGE, createSearchRun, initialSearchRunState, type SearchRunController, type SearchRunState, type SearchRunTemplate } from './search-run'
 import styles from './search-panel.module.css'
 import { searchTableModel, type SearchStop } from './search-table-model'
+import { readSearchTemplate, writeSearchTemplate } from './search-template-storage'
+import { browserStorage } from './browser-storage'
 
 export const MAX_HOLES = 16
 const DEFAULT_DURATION_TEXT = DEFAULT_SEARCH_FORM.durationText
+const TEMPLATE_WRITE_DELAY_MS = 500
+
+export function initialTemplate(stored: string | null, text: string, durationSeconds: number | null): { form: SearchForm; body: string } {
+    if (stored !== null) {
+        const { form, body } = importSearchDirectives(DEFAULT_SEARCH_FORM, stored)
+        return { form, body }
+    }
+    return { form: { ...DEFAULT_SEARCH_FORM, durationText: durationSeconds === null ? DEFAULT_DURATION_TEXT : formatMinSec(durationSeconds) }, body: text }
+}
 
 export function addHole(form: SearchForm): SearchForm {
     return { ...form, holes: [...form.holes, { name: '', values: '', start: '' }] }
@@ -492,8 +504,10 @@ export interface SearchPanelProps {
 }
 
 export function SearchPanel({ text, durationSeconds, createWorker, onApply, onAddToSet, addToSet, onRunningChange }: SearchPanelProps) {
-    const [form, setForm] = useState<SearchForm>(() => ({ ...DEFAULT_SEARCH_FORM, durationText: durationSeconds === null ? DEFAULT_DURATION_TEXT : formatMinSec(durationSeconds) }))
-    const [body, setBody] = useState(text)
+    const [initial] = useState(() => initialTemplate(readSearchTemplate(browserStorage()), text, durationSeconds))
+    const [form, setForm] = useState<SearchForm>(initial.form)
+    const [body, setBody] = useState(initial.body)
+    const seen = useRef({ form, body })
     const [run, setRun] = useState<SearchRunState>(initialSearchRunState)
     const [moveIssues, setMoveIssues] = useState<TemplateIssue[]>([])
     const [focusedHole, setFocusedHole] = useState<number | null>(null)
@@ -508,6 +522,13 @@ export function SearchPanel({ text, durationSeconds, createWorker, onApply, onAd
         controller.current = created
         return () => created.dispose()
     }, [])
+
+    useEffect(() => {
+        if (seen.current.form === form && seen.current.body === body) return
+        seen.current = { form, body }
+        const timer = setTimeout(() => writeSearchTemplate(browserStorage(), composeSearchTemplate(form, body).text, new Date().toISOString()), TEMPLATE_WRITE_DELAY_MS)
+        return () => clearTimeout(timer)
+    }, [form, body])
 
     useEffect(() => {
         if (wasRunning.current === running) return

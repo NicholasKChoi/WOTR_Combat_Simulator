@@ -8,7 +8,7 @@ import { composeSearchTemplate, DEFAULT_SEARCH_FORM } from '../../../lib/aoe4-bu
 import type { SearchForm, SearchFormHole } from '../../../lib/aoe4-build-order/search/template-form'
 import type { SearchProgress } from '../../../lib/aoe4-build-order/search/worker-protocol'
 import type { SearchRunState } from './search-run'
-import { addHole, combinationSummary, removeHole, SearchPanelView } from './search-panel'
+import { addHole, combinationSummary, initialTemplate, removeHole, SearchPanelView } from './search-panel'
 import type { SearchPanelViewProps } from './search-panel'
 import { acceptedEntry } from './search-test-helpers'
 
@@ -414,5 +414,52 @@ describe('addHole and removeHole', () => {
         expect(removeHole(form, 1).holes.map(({ name }) => name)).toEqual(['H0', 'H2'])
         expect(removeHole(form, 0).holes.map(({ name }) => name)).toEqual(['H1', 'H2'])
         expect(form).toEqual(before)
+    })
+})
+
+describe('initialTemplate', () => {
+    it('seeds the body from the editor and the duration from the page when nothing is stored', () => {
+        expect(initialTemplate(null, 'start -> sheep', 930)).toEqual({ form: { ...DEFAULT_SEARCH_FORM, durationText: '15:30' }, body: 'start -> sheep' })
+        expect(initialTemplate(null, 'start -> sheep', null).form.durationText).toBe(DEFAULT_SEARCH_FORM.durationText)
+    })
+
+    it('restores the stored template over the editor text and the page duration', () => {
+        const form: SearchForm = { ...withHoles(2), budget: '77', durationText: '25:00' }
+        const stored = composeSearchTemplate(form, 'build {H0}\nbuild {H1}').text
+        expect(initialTemplate(stored, 'editor text', 930)).toEqual({ form, body: 'build {H0}\nbuild {H1}' })
+    })
+
+    it('leaves a #search line the form cannot read in the body', () => {
+        const restored = initialTemplate('#search hole H\n#search budget\nstart -> sheep', 'editor text', 930)
+        expect(restored.form.holes).toEqual([])
+        expect(restored.form.budget).toBe(DEFAULT_SEARCH_FORM.budget)
+        expect(restored.body).toBe('#search hole H\n#search budget\nstart -> sheep')
+    })
+
+    const roundTrip = (holes: SearchFormHole[], budget = DEFAULT_SEARCH_FORM.budget) => {
+        const stored = composeSearchTemplate({ ...DEFAULT_SEARCH_FORM, holes, budget }, 'body').text
+        return initialTemplate(stored, 'editor text', 930)
+    }
+    const row = (name: string, values: string, start = ''): SearchFormHole => ({ name, values, start })
+
+    it.each([
+        ['two rows with one name become one row with the later values', [row('V', '1..3'), row('V', '4..6', '5')], [row('V', '4..6', '5')], 'body'],
+        ['a row with neither name nor values is not kept', [row('', ''), row('V', '1..3')], [row('V', '1..3')], 'body'],
+        ['a name with no values comes back as a body line', [row('V', '')], [], '#search hole V\nbody'],
+        ['values with one word and no name come back as a body line', [row('', '5..10')], [], '#search hole 5..10\nbody'],
+        ['values with several words and no name come back named by the first word', [row('', '4..24 step 2')], [row('4..24', 'step 2')], 'body'],
+        ['a name holding a space is split into name and values', [row('A B', '1..3')], [row('A', 'B 1..3')], 'body'],
+    ])('restores holes: %s', (_name, holes, expectedHoles, expectedBody) => {
+        const restored = roundTrip(holes)
+        expect(restored.form.holes).toEqual(expectedHoles)
+        expect(restored.body).toBe(expectedBody)
+    })
+
+    it('restores cleared scalar fields as their defaults with the bare lines in the body', () => {
+        const stored = composeSearchTemplate({ ...DEFAULT_SEARCH_FORM, budget: '', durationText: '' }, 'body').text
+        const restored = initialTemplate(stored, 'editor text', 930)
+        expect(restored.form.budget).toBe(DEFAULT_SEARCH_FORM.budget)
+        expect(restored.form.durationText).toBe(DEFAULT_SEARCH_FORM.durationText)
+        expect(restored.body).toBe('#search duration\n#search budget\nbody')
     })
 })

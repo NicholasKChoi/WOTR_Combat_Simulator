@@ -3,6 +3,7 @@ import { listBuilds } from '../lib/aoe4-build-order/builds'
 import { formatBuildOrderText } from '../lib/aoe4-build-order/parse-text'
 import { MY_BUILDS_STORAGE_KEY } from '../components/apps/aoe4-build-order/my-builds-storage'
 import { MY_SETS_STORAGE_KEY } from '../components/apps/aoe4-build-order/my-sets-storage'
+import { SEARCH_TEMPLATE_STORAGE_KEY } from '../components/apps/aoe4-build-order/search-template-storage'
 import {
   AOE4_PAGE,
   BUILD_SETS_PATH,
@@ -1054,5 +1055,178 @@ test.describe('search marks on adjacent lines', () => {
       lines,
       )
     await expect.poll(overlaps).toEqual(lines.map(() => false))
+  })
+})
+
+test.describe('the saved template', () => {
+  const OTHER_BUILD = listBuilds()[1]
+  const STORED_PAST = 500
+  const storedText = async (page: Page): Promise<string | null> => (await storedEntries(page, SEARCH_TEMPLATE_STORAGE_KEY))?.text ?? null
+  const holeRows = (page: Page) =>
+    page.getByTestId('search-hole').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll('input')].map((input) => input.value)))
+
+  // Installs a paused clock after the page loaded, so a write's wait is driven by `runFor`.
+  async function openPausedSearch(page: Page) {
+    await page.clock.install()
+    await openPage(page)
+    await page.clock.pauseAt(Date.now() + 60_000)
+    await openSearch(page)
+  }
+
+  async function addRow(page: Page, index: number, [name, values, start]: string[]) {
+    await byId(page, 'search-add-hole').click()
+    await byId(page, 'search-hole-name').nth(index).fill(name)
+    await byId(page, 'search-hole-values').nth(index).fill(values)
+    await byId(page, 'search-hole-start').nth(index).fill(start)
+  }
+
+  async function storeRows(page: Page, rows: string[][], body: string) {
+    await openPage(page)
+    await openSearch(page)
+    for (const [index, row] of rows.entries()) await addRow(page, index, row)
+    await byId(page, 'search-body').fill(body)
+    await expect.poll(async () => (await storedText(page))?.endsWith(body)).toBe(true)
+  }
+
+  // Selects another build and returns its editor text once the editor shows it.
+  async function selectOtherBuild(page: Page): Promise<string> {
+    await select(page).selectOption({ label: OTHER_BUILD.name })
+    await page.waitForFunction((previous) => (document.querySelector('[data-testid="build-order-text"]') as HTMLTextAreaElement).value !== previous, DEFAULT_TEXT)
+    return textarea(page).inputValue()
+  }
+
+  async function reloadToSearch(page: Page) {
+    await page.reload()
+    await openPage(page)
+    await openSearch(page)
+  }
+
+  test('two hole rows with a start, the template body and a changed budget come back after a reload', async ({ page }) => {
+    await openPage(page)
+    await openSearch(page)
+    await fillTemplate(page, '77')
+    await byId(page, 'search-hole-start').nth(0).fill('8')
+    await byId(page, 'search-hole-start').nth(1).fill('2')
+    await expect.poll(async () => (await storedText(page))?.endsWith(TEMPLATE_BODY)).toBe(true)
+
+    await page.reload()
+    await openPage(page)
+    await openSearch(page)
+    expect(await holeRows(page)).toEqual([
+      ['V', HOLE_VALUES[0], '8'],
+      ['W', HOLE_VALUES[1], '2'],
+    ])
+    await expect(byId(page, 'search-body')).toHaveValue(TEMPLATE_BODY)
+    await expect(byId(page, 'search-budget')).toHaveValue('77')
+    await expect(byId(page, 'search-duration').locator('input')).toHaveValue(TEMPLATE_DURATION.text)
+  })
+
+  test('a second change inside the wait restarts it, and the stored text holds the last body', async ({ page }) => {
+    await openPausedSearch(page)
+    await byId(page, 'search-body').fill('first body')
+    await page.clock.runFor(STORED_PAST - 200)
+    await byId(page, 'search-body').fill('second body')
+    await page.clock.runFor(STORED_PAST - 200)
+    expect(await storedText(page)).toBeNull()
+    await page.clock.runFor(250)
+    const text = await storedText(page)
+    expect(text?.endsWith('second body')).toBe(true)
+    expect(text).not.toContain('first body')
+    const record = await storedEntries(page, SEARCH_TEMPLATE_STORAGE_KEY)
+    expect(record.version).toBe(1)
+    expect(new Date(record.savedAt).toISOString()).toBe(record.savedAt)
+  })
+
+  test('opening Search and changing nothing stores nothing', async ({ page }) => {
+    await openPausedSearch(page)
+    await expect(byId(page, 'search-body')).toHaveValue(DEFAULT_TEXT)
+    await expect(byId(page, 'search-duration').locator('input')).not.toHaveValue('')
+    await page.clock.runFor(STORED_PAST * 4)
+    expect(await storedEntries(page, SEARCH_TEMPLATE_STORAGE_KEY)).toBeNull()
+  })
+
+  test('after opening Search with no edits, a reload with another build selected seeds the body from that build', async ({ page }) => {
+    await openPausedSearch(page)
+    await page.clock.runFor(STORED_PAST * 4)
+    await page.clock.resume()
+    await page.reload()
+    await openPage(page)
+    const otherText = await selectOtherBuild(page)
+    await openSearch(page)
+    await expect(byId(page, 'search-body')).toHaveValue(otherText)
+  })
+
+  test('a stored value that is not a template record leaves the panel seeded from the editor with no error', async ({ page }) => {
+    await page.addInitScript((key) => window.localStorage.setItem(key, '{nope'), SEARCH_TEMPLATE_STORAGE_KEY)
+    await openPage(page)
+    await openSearch(page)
+    await expect(byId(page, 'search-body')).toHaveValue(DEFAULT_TEXT)
+    await expect(byId(page, 'search-issues')).toHaveCount(0)
+  })
+
+  test('a half-filled row and a cleared budget come back as #search lines in the body, a duplicate name as one row, an empty row not at all', async ({ page }) => {
+    await storeRows(page, [['V', '', ''], ['A', '1..3', ''], ['A', '4..6', '5'], ['', '', '']], 'start')
+    await byId(page, 'search-budget').fill('')
+    await expect.poll(async () => (await storedText(page))?.includes('#search budget\n')).toBe(true)
+
+    await reloadToSearch(page)
+    expect(await holeRows(page)).toEqual([['A', '4..6', '5']])
+    await expect(byId(page, 'search-body')).toHaveValue('#search hole V\n#search budget\nstart')
+    await expect(byId(page, 'search-budget')).toHaveValue('1500')
+    await expect(byId(page, 'search-issues')).toHaveCount(0)
+
+    await byId(page, 'search-run').click()
+    await expect(byId(page, 'search-issue').filter({ hasText: /^line 1:/ })).toHaveCount(1)
+    await expect(byId(page, 'search-issue').filter({ hasText: /^line 2:/ })).toHaveCount(1)
+  })
+
+  test('a row with values but no name, and a name holding a space, come back split at the first word, and one value word comes back as a body line', async ({ page }) => {
+    await storeRows(page, [['', '4..24 step 2', ''], ['', '5..10', ''], ['B C', '1..3', '']], 'start')
+
+    await reloadToSearch(page)
+    expect(await holeRows(page)).toEqual([
+      ['4..24', 'step 2', ''],
+      ['B', 'C 1..3', ''],
+    ])
+    await expect(byId(page, 'search-body')).toHaveValue('#search hole 5..10\nstart')
+    await expect(byId(page, 'search-issues')).toHaveCount(0)
+  })
+
+  test('Copy build into the template is stored and comes back after a reload', async ({ page }) => {
+    answerDialogs(page, true)
+    await openPage(page)
+    await openSearch(page)
+    await byId(page, 'search-body').fill('custom body')
+    await expect.poll(async () => (await storedText(page))?.endsWith('custom body')).toBe(true)
+    await byId(page, 'search-copy-build').click()
+    await expect(byId(page, 'search-body')).toHaveValue(DEFAULT_TEXT)
+    await expect.poll(async () => (await storedText(page))?.endsWith(DEFAULT_TEXT)).toBe(true)
+
+    await page.reload()
+    await openPage(page)
+    await selectOtherBuild(page)
+    await openSearch(page)
+    await expect(byId(page, 'search-body')).toHaveValue(DEFAULT_TEXT)
+  })
+
+  test('a browser whose localStorage throws still opens Search seeded from the editor, and typing raises no error', async ({ page }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new Error('blocked')
+        },
+      }),
+    )
+    await page.clock.install()
+    await openPage(page)
+    await page.clock.pauseAt(Date.now() + 60_000)
+    await openSearch(page)
+    await expect(byId(page, 'search-body')).toHaveValue(DEFAULT_TEXT)
+    await byId(page, 'search-body').fill('typed body')
+    // An exception thrown by the page's timer callback is rethrown by runFor.
+    const timerError = await page.clock.runFor(STORED_PAST + 100).then(() => null, (error: Error) => error.message)
+    await expect(byId(page, 'search-body')).toHaveValue('typed body')
+    await expect(byId(page, 'search-issues')).toHaveCount(0)
+    expect(timerError).toBeNull()
   })
 })
