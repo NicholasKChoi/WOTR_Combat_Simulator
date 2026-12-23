@@ -434,7 +434,7 @@ function readLine(state: LineState, raw: string, line: number): void {
   }
 }
 
-/** For each name used in a body line's `{...}`, `@{...}`, `#if` or `#repeat` expression, its distinct 1-based lines (ascending) and its number of references; a line the grammar rejects counts nothing. */
+/** For each name used in a body line's `{...}`, `@{...}`, `#if` or `#repeat` expression, its distinct 1-based lines (ascending) and its number of references; a line the grammar rejects on its own counts nothing (each line is read apart from the others, so a block nested too deep still counts). */
 export function holeUses(body: string): Map<string, { lines: number[]; count: number }> {
   const found = new Map<string, { lines: number[]; count: number }>();
   body.split('\n').forEach((raw, index) => {

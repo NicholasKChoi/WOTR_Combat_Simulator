@@ -283,6 +283,16 @@ describe('SearchPanelView hole uses', () => {
     })
 })
 
+describe('SearchPanelView text fields', () => {
+    it.each(['scoreTimes', 'floatWeight', 'floatFrom', 'floatTo'])('%s block holds only its label and input', (field) => {
+        const markup = view()
+        const start = markup.indexOf(`data-testid="search-${field}"`)
+        expect(start).toBeGreaterThan(-1)
+        const afterInput = markup.slice(markup.indexOf('>', start) + 1)
+        expect(afterInput.slice(0, afterInput.indexOf('</div>'))).toBe('')
+    })
+})
+
 describe('SearchPanelView combinations', () => {
     const combinations = (form: SearchForm) => textOf(view({ form: { ...form, budget: '' } }), 'search-combinations')
 

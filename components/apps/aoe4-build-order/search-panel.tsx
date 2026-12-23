@@ -187,7 +187,7 @@ export function SearchPanelView(props: SearchPanelViewProps) {
                         ))}
                     </select>
                 </div>
-                {(['scoreTimes', 'floatWeight', 'floatFrom', 'floatTo'] as const).map(textField)}
+                {(['scoreTimes', 'floatWeight', 'floatFrom', 'floatTo'] as const).map((field) => textField(field))}
                 {AGES.map((age) => (
                     <div key={age}>
                         <label htmlFor={`search-age-${age}`} className="form-label mb-1">
