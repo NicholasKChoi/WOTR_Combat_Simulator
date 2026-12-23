@@ -320,3 +320,14 @@ describe('listBuildSets cache', () => {
         expect(counts()).toStrictEqual([1, 1, 1])
     })
 })
+
+describe('listBuildSets member civ', () => {
+    it('lists a member whose stored build has no civ as english', async () => {
+        const { store } = backedStore()
+        const { civ: _civ, ...noCiv } = ENGLISH_ORDER
+        await addMember(store, memberId(1), 'Old build', noCiv)
+        await addSet(store, setId(1), 'Old', [memberId(1)])
+        const [set] = (await list(store)).sets
+        expect(set.members).toStrictEqual([{ id: memberId(1), name: 'Old build', civ: 'english' }])
+    })
+})

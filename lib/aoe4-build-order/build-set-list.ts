@@ -71,11 +71,19 @@ async function readParsable(read: Promise<StoredWithEtag | null>, what: string):
   }
 }
 
+// The stored-build schema requires a civ, so a build stored with none would fail it; such a build is English.
+function withDefaultCiv(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  const { buildOrder } = value as { buildOrder?: unknown };
+  if (typeof buildOrder !== 'object' || buildOrder === null || 'civ' in buildOrder) return value;
+  return { ...value, buildOrder: { ...buildOrder, civ: DEFAULT_CIV } };
+}
+
 async function memberSummary(store: BuildStore, id: string): Promise<BuildSetSummary['members'][number]> {
   const found = await readParsable(store.getNamed(id), `named build ${id}`);
-  const parsed = found === null ? null : storedNamedBuildSchema.safeParse(found.value);
+  const parsed = found === null ? null : storedNamedBuildSchema.safeParse(withDefaultCiv(found.value));
   if (!parsed?.success) return { id, name: null, civ: null };
-  return { id, name: parsed.data.buildOrder.name, civ: parsed.data.buildOrder.civ ?? DEFAULT_CIV };
+  return { id, name: parsed.data.buildOrder.name, civ: parsed.data.buildOrder.civ };
 }
 
 async function setSummary(store: BuildStore, id: string): Promise<BuildSetSummary | null> {
