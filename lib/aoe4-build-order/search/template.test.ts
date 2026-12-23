@@ -5,7 +5,7 @@ import { formatBuildOrderText, parseBuildOrderText } from '../parse-text'
 import { SIM_INPUT_BOUNDS, buildOrderCatalog } from '../schema'
 import { ABBASID, ENGLISH } from '../test-helpers'
 import { textToBuildOrder } from '../text-to-build'
-import { expandSearchTemplate, parseSearchTemplate, parseTemplateSeconds, readSearchDirectives } from './template'
+import { combinationCount, expandSearchTemplate, holeUses, holeValueCount, parseSearchTemplate, parseTemplateSeconds, readSearchDirectives } from './template'
 import type { SearchPoint, SearchTemplate } from './template'
 import { templateIssues, templateOf } from './test-helpers'
 
@@ -544,5 +544,79 @@ describe('parseTemplateSeconds', () => {
     it.each([['10:60'], ['abc'], ['']])('gives null for %j, a time the parser rejects with a time issue', (time) => {
         expect(parseTemplateSeconds(time)).toBeNull()
         expect(templateIssues(withDuration(time)).map(({ code, line }) => [code, line])).toEqual([['directive', 4]])
+    })
+})
+
+describe('holeUses', () => {
+    const uses = (body: string) => Object.fromEntries(holeUses(body))
+
+    it.each<[string, string, Record<string, { lines: number[]; count: number }>]>([
+        ['an empty body', '', {}],
+        ['two uses on one line count 2 and list the line once', 'a {N} b {N}', { N: { lines: [1], count: 2 } }],
+        ['{N*N} counts 2', 'x {N*N}', { N: { lines: [1], count: 2 } }],
+        ['@{T} is a use of T', 'at @{T} vils', { T: { lines: [1], count: 1 } }],
+        ['an #if expression counts on its own line and so does a line inside the block', '#if A and B\n{A}\n#end', { A: { lines: [1, 2], count: 2 }, B: { lines: [1], count: 1 } }],
+        ['a #repeat expression counts on its own line', '#repeat N + 1\nx\n#end', { N: { lines: [1], count: 1 } }],
+        ['a line in a #repeat is listed once however many copies it writes', '#repeat 3\n{X}\n#end', { X: { lines: [2], count: 1 } }],
+        ['#search, #end and other # lines contribute nothing', '#search hole Q 1..3\n#end\n#comment {Q}', {}],
+        ['a name used on several lines lists them ascending', '{A}\nplain\n{B}\n{A}', { A: { lines: [1, 4], count: 2 }, B: { lines: [3], count: 1 } }],
+        ['a keyword and a number are not names', '#if 1 and 2 or Z', { Z: { lines: [1], count: 1 } }],
+        ['an unclosed { drops its line, including a use before the {', '{A} then {B\n{C}\n{D} ok', { C: { lines: [2], count: 1 }, D: { lines: [3], count: 1 } }],
+        ['a line with a bad expression drops its earlier uses', '{A} {B +}\n{A}', { A: { lines: [2], count: 1 } }],
+        ['an #if with no expression drops only itself', '#if\n{A}\n#end', { A: { lines: [2], count: 1 } }],
+    ])('%s', (_name, body, expected) => {
+        expect(uses(body)).toEqual(expected)
+    })
+
+    it('lists lines in ascending order whatever the map insertion order', () => {
+        expect(holeUses('{B}\n{A}\n{B}').get('B')?.lines).toEqual([1, 3])
+    })
+
+    it('counts every name the parser records, for a body that parses', () => {
+        const holes = ['#search hole A 1..3', '#search hole B 0,1', '#search hole N 1..2']
+        const body = ['start -> sheep', '#if A > 1 and B or N', '@{A + 0} build barracks from wood then wood', '#repeat N * N', '#if B', '#end', '#end', '#end'].join('\n')
+        const template = templateOf([...holes, body].join('\n'))
+        const parsed = new Map<string, number>()
+        const walk = (nodes: SearchTemplate['lines']) => {
+            for (const node of nodes) {
+                const exprs = node.kind === 'text' ? node.parts.flatMap((part) => (typeof part === 'string' ? [] : [part.expr])) : [node.expr]
+                for (const item of exprs.flat()) if ('name' in item) parsed.set(item.name, (parsed.get(item.name) ?? 0) + 1)
+                if (node.kind !== 'text') walk(node.body)
+            }
+        }
+        walk(template.lines)
+        expect(parsed.size).toBe(3)
+        expect(Object.fromEntries([...holeUses(body)].map(([name, { count }]) => [name, count]))).toEqual(Object.fromEntries(parsed))
+    })
+})
+
+describe('holeValueCount', () => {
+    it.each<[string, number]>([
+        ['6..25', 20],
+        ['0..300 step 60', 6],
+        ['0,240,300', 3],
+        ['0, 240, 300', 3],
+        ['1..100', 100],
+    ])('%j gives %i, the number of values the parser builds for the same text', (text, count) => {
+        expect(holeValueCount(text)).toBe(count)
+        expect(templateOf(`#search hole F ${text}\nstart -> sheep\n#if F\n#end`).holes[0].values).toHaveLength(count)
+    })
+
+    it.each([['10..5'], ['1..5 step 0'], ['1,2,1'], ['1.5,2'], ['abc'], ['1..101'], ['1..5 step'], [''], ['   ']])('%j gives null', (text) => {
+        expect(holeValueCount(text)).toBeNull()
+    })
+})
+
+describe('combinationCount', () => {
+    it.each<[string, string[], number | null]>([
+        ['no rows', [], 1],
+        ['one row', ['6..25'], 20],
+        ['several rows', ['6..25', '0,240,300', '1..2'], 120],
+        ['a null row first', ['', '1..2'], null],
+        ['a null row in the middle', ['1..2', '1..5 step 0', '1..2'], null],
+        ['a null row last', ['1..2', '1..2', 'abc'], null],
+        ['a product above 1e15', Array(8).fill('1..100'), 1e16],
+    ])('%s gives %s', (_name, texts, expected) => {
+        expect(combinationCount(texts)).toBe(expected)
     })
 })
