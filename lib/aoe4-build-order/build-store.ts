@@ -1,10 +1,10 @@
-// Where saved builds, named builds, build sets and save-rate counters live. Callers pass bare ids and client keys;
-// each store prefixes them with its own env through savedBuildKey, namedBuildKey, buildSetKey and rateCounterKey.
+// Where saved builds, named builds, build sets and the save and list rate counters live. Callers pass bare ids and
+// counter keys; each store prefixes them with its own env through savedBuildKey, namedBuildKey, buildSetKey and rateCounterKey.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { buildSetKey } from './build-sets';
+import { buildSetKey, buildSetPrefix, setIdsNewestFirst } from './build-sets';
 import { editableStoreMethods, type EditableMethods } from './editable-store';
 import { namedBuildKey } from './named-builds';
 import { deploymentEnv, rateCounterKey, savedBuildKey } from './saved-builds';
@@ -21,7 +21,7 @@ export interface StoredWithEtag {
   etag: string;
 }
 
-/** A rate-limit counter: the window it counts in and the saves counted so far. */
+/** A rate-limit counter: the window it counts in and the saves or set lists counted so far. */
 export interface CounterUpdate {
   windowStart: number;
   count: number;
@@ -30,7 +30,7 @@ export interface CounterUpdate {
 /** The outcome of bumping a counter: the new count, 'contended' when retries ran out, or 'refused' at the limit. */
 export type CounterResult = CounterUpdate | 'contended' | 'refused';
 
-/** Storage for saved builds, named builds, build sets and save-rate counters (Builds routes, Named builds routes, Build sets routes). */
+/** Storage for saved builds, named builds, build sets and the save and list rate counters (Builds routes, Named builds routes, Build sets routes). */
 export interface BuildStore {
   putBuild(id: string, json: string): Promise<PutResult>;
   getBuild(id: string): Promise<unknown | null>;
@@ -47,6 +47,8 @@ export interface BuildStore {
   getSet(id: string): Promise<StoredWithEtag | null>;
   replaceSet(id: string, json: string, etag: string): Promise<ReplaceResult>;
   deleteSet(id: string): Promise<void>;
+  // The ids of this env's build sets, newest write first; a key that is not `<well-formed id>.json` is skipped.
+  listSetIds(): Promise<string[]>;
 }
 
 /** The directory the file store uses when BUILDS_LOCAL_DIR is unset. */
@@ -94,7 +96,7 @@ function editableMethods(keyOf: (id: string) => string, text: TextByKey): Editab
   };
 }
 
-function buildMethods(env: string, text: TextByKey): Omit<BuildStore, 'bumpCounter'> {
+function buildMethods(env: string, text: TextByKey): Omit<BuildStore, 'bumpCounter' | 'listSetIds'> {
   return {
     async putBuild(id, json) {
       return text.create(savedBuildKey(env, id), json);
@@ -133,7 +135,9 @@ export function createMemoryBuildStore(env = 'development', { builds, counters }
       },
       read: async (key) => readNow(key),
       readNow,
+      // Deleting first moves the key to the end of the map, so map order stays write order for listSetIds.
       writeNow(key, json) {
+        builds.delete(key);
         builds.set(key, json);
       },
       async remove(key) {
@@ -145,6 +149,9 @@ export function createMemoryBuildStore(env = 'development', { builds, counters }
       const update = nextCounter(counters.get(key), windowStart, limit);
       if (update !== 'refused') counters.set(key, update);
       return update;
+    },
+    async listSetIds() {
+      return setIdsNewestFirst(env, [...builds.keys()].map((key, index) => ({ key, time: index })));
     },
   };
 }
@@ -211,6 +218,27 @@ export function createFileBuildStore(dir: string, env: string): BuildStore {
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, JSON.stringify(update));
       return update;
+    },
+    async listSetIds() {
+      const prefix = buildSetPrefix(env);
+      const dir = fileFor(prefix.slice(0, -1));
+      let names: string[];
+      try {
+        names = (await readdir(dir, { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name);
+      } catch (error) {
+        if (hasCode(error, 'ENOENT')) return [];
+        throw error;
+      }
+      const entries = await Promise.all(names.map(async (name) => {
+        try {
+          return { key: `${prefix}${name}`, time: (await stat(path.join(dir, name))).mtimeMs };
+        } catch (error) {
+          // Deleted between the listing and the stat.
+          if (hasCode(error, 'ENOENT')) return null;
+          throw error;
+        }
+      }));
+      return setIdsNewestFirst(env, entries.filter((entry) => entry !== null));
     },
   };
 }

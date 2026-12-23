@@ -66,8 +66,27 @@ export type UpdateBuildSetResponse = UpdateNamedBuildResponse;
 
 /** A new random build-set id (Build sets routes). */
 export const newBuildSetId = (random?: RandomBytes): string => newNamedBuildId(random);
+/** The key prefix every build set of a deployment env is stored under. */
+export const buildSetPrefix = (env: string): string => `${env}/build-sets/`;
 /** The storage key of a build set in a deployment env. */
-export const buildSetKey = (env: string, id: string): string => `${env}/build-sets/${id}.json`;
+export const buildSetKey = (env: string, id: string): string => `${buildSetPrefix(env)}${id}.json`;
+
+/** The set id a storage key names, or null for a key that is not `<env>/build-sets/<well-formed id>.json`. */
+export function buildSetIdOfKey(env: string, key: string): string | null {
+  const prefix = buildSetPrefix(env);
+  if (!key.startsWith(prefix) || !key.endsWith('.json')) return null;
+  const id = key.slice(prefix.length, -'.json'.length);
+  return BUILD_SET_ID_PATTERN.test(id) ? id : null;
+}
+
+/** The ids of the build-set keys among `entries`, latest `time` first; any other key is skipped (Build sets routes). */
+export function setIdsNewestFirst(env: string, entries: readonly { key: string; time: number }[]): string[] {
+  return entries
+    .map(({ key, time }) => ({ id: buildSetIdOfKey(env, key), time }))
+    .filter((entry): entry is { id: string; time: number } => entry.id !== null)
+    .sort((a, b) => b.time - a.time)
+    .map(({ id }) => id);
+}
 /** The page path that opens a build set. */
 export const buildSetPath = (id: string): string => `/apps/aoe4-build-order?s=${id}`;
 
@@ -85,6 +104,13 @@ function requestIssue(found: z.core.$ZodIssue): BuildOrderIssue {
   return { code, message: `${where}: ${found.message}` };
 }
 
+/** The 400 body for a failed set request or set list query parse, one issue per field (Build sets routes). */
+export function requestIssuesError(error: z.ZodError): SimulateError {
+  // zod still runs the length checks of a field that has the wrong type, so only a field's first issue is kept.
+  const firsts = error.issues.filter((found, index, all) => all.findIndex((other) => other.path.join('.') === found.path.join('.')) === index);
+  return issuesError(firsts.map(requestIssue));
+}
+
 /**
  * Checks a set body into its record, or a 400 with issues or a 413 over BUILD_SET_MAX_BYTES (Build sets
  * routes). A body that is not an object is a 400 first; then the size is checked before the schema, so a body over the
@@ -95,10 +121,6 @@ export function checkBuildSetRequest(body: unknown): BuildSetCheck {
   const bytes = new TextEncoder().encode(JSON.stringify(body)).length;
   if (bytes > BUILD_SET_MAX_BYTES) return { ok: false, status: 413, error: { error: `build set: ${bytes} bytes, more than ${BUILD_SET_MAX_BYTES}` } };
   const parsed = buildSetRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    // zod still runs the length checks of a field that has the wrong type, so only a field's first issue is kept.
-    const firsts = parsed.error.issues.filter((found, index, all) => all.findIndex((other) => other.path.join('.') === found.path.join('.')) === index);
-    return { ok: false, status: 400, error: issuesError(firsts.map(requestIssue)) };
-  }
+  if (!parsed.success) return { ok: false, status: 400, error: requestIssuesError(parsed.error) };
   return { ok: true, record: parsed.data };
 }

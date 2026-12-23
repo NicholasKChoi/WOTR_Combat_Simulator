@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -253,6 +253,62 @@ const SET_ROWS: [string, (store: BuildStore) => Promise<unknown[]>, unknown[]][]
 describe.each(factories)('%s build sets', (_label, makeStore) => {
     it.each(SET_ROWS)('%s', async (_row, act, expected) => {
         expect(await act(makeStore('development'))).toStrictEqual(expected)
+    })
+})
+
+const LISTED = ['Aa3_k9-QaB0Nm3_k9-QaB0', 'Bb3_k9-QaB0Nm3_k9-QaB0', 'Cc3_k9-QaB0Nm3_k9-QaB0']
+
+describe.each(factories)('%s listSetIds', (label, makeStore) => {
+    // Writes at increasing times: the memory store orders by write, the file store by mtime, which a fast run can tie.
+    let clock = 0
+    async function written(store: BuildStore, write: () => Promise<unknown>, id: string) {
+        await write()
+        clock += 1
+        if (label === 'file') utimesSync(path.join(dir, 'development', 'build-sets', `${id}.json`), clock, clock)
+        return store
+    }
+
+    it('lists the ids of this env only, newest write first, a replace counting as a write', async () => {
+        const store = makeStore('development')
+        await makeStore('preview').createSet(LISTED[1], '{}')
+        await store.createNamed(LISTED[0], '{}')
+        await store.putBuild(ID, '{}')
+        for (const id of LISTED) await written(store, () => store.createSet(id, '{"revision":1}'), id)
+        expect(await store.listSetIds()).toStrictEqual([LISTED[2], LISTED[1], LISTED[0]])
+        const { etag } = (await store.getSet(LISTED[0]))!
+        await written(store, () => store.replaceSet(LISTED[0], '{"revision":2}', etag), LISTED[0])
+        expect(await store.listSetIds()).toStrictEqual([LISTED[0], LISTED[2], LISTED[1]])
+    })
+
+    it('lists nothing for a store with no sets', async () => {
+        expect(await makeStore('development').listSetIds()).toStrictEqual([])
+    })
+})
+
+describe('listSetIds over keys that are not a set', () => {
+    it.each([
+        ['an id one character short', 'development/build-sets/Aa3_k9-QaB0Nm3_k9-QaB.json'],
+        ['an id with a character outside base64url', 'development/build-sets/Aa3_k9-QaB0Nm3_k9-Qa+0.json'],
+        ['a well-formed id without .json', 'development/build-sets/Aa3_k9-QaB0Nm3_k9-QaB1.txt'],
+        ['a well-formed id in a subfolder', 'development/build-sets/x/Aa3_k9-QaB0Nm3_k9-QaB1.json'],
+    ])('skips %s on the memory store', async (_label, key) => {
+        backing.builds.set(key, '{}')
+        const store = createMemoryBuildStore('development', backing)
+        await store.createSet(LISTED[0], '{}')
+        expect(await store.listSetIds()).toStrictEqual([LISTED[0]])
+    })
+
+    it.each([
+        ['an id one character short', 'Aa3_k9-QaB0Nm3_k9-QaB.json'],
+        ['a well-formed id without .json', 'Aa3_k9-QaB0Nm3_k9-QaB1.txt'],
+        ['a folder with a well-formed set name', 'Aa3_k9-QaB0Nm3_k9-QaB1.json/'],
+    ])('skips %s in the file store directory', async (_label, name) => {
+        const store = createFileBuildStore(dir, 'development')
+        await store.createSet(LISTED[0], '{}')
+        const file = path.join(dir, 'development', 'build-sets', name)
+        if (name.endsWith('/')) mkdirSync(file)
+        else writeFileSync(file, '{}')
+        expect(await store.listSetIds()).toStrictEqual([LISTED[0]])
     })
 })
 

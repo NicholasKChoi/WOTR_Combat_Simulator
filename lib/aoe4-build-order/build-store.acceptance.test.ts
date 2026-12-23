@@ -27,7 +27,7 @@ describe('public surface', () => {
   });
 
   it('save-rate-limit exports exactly the documented names', () => {
-    expect(Object.keys(saveRateLimitModule).sort()).toEqual(['SAVE_RATE_LIMIT', 'clientKey', 'takeSaveSlot']);
+    expect(Object.keys(saveRateLimitModule).sort()).toEqual(['LIST_RATE_LIMIT', 'SAVE_RATE_LIMIT', 'clientKey', 'takeListSlot', 'takeSaveSlot']);
   });
 });
 

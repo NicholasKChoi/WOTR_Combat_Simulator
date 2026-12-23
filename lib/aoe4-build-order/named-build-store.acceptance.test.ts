@@ -9,7 +9,7 @@ import { buildStoreFromEnv, type BuildStore } from './build-store';
 vi.mock('@vercel/blob', async (importOriginal) => {
   const original = await importOriginal<typeof import('@vercel/blob')>();
   const { installBlobFake } = await import('./blob-fake-test-helpers');
-  const mocks = { put: vi.fn(), get: vi.fn(), head: vi.fn(), del: vi.fn() };
+  const mocks = { put: vi.fn(), get: vi.fn(), head: vi.fn(), del: vi.fn(), list: vi.fn() };
   installBlobFake(mocks, original, { cdn: true });
   return { ...original, ...mocks };
 });

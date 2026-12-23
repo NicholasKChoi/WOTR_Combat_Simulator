@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Strategy Game Simulator API",
-    "version": "2.13.0",
+    "version": "2.14.0",
     "description": "HTTP API of the strategy game simulator site."
   },
   "paths": {
@@ -6194,10 +6194,229 @@
       }
     },
     "/api/aoe4-build-order/build-sets": {
+      "get": {
+        "operationId": "listBuildSets",
+        "summary": "List the stored build sets, filtered by name and civ, one page at a time.",
+        "description": "Returns one page of summaries of the stored build sets: each set's id, name, updatedAt, its members with their names and civs, and the distinct civs of its members. A summary never has the edit secret, its hash, the revision or the game patch. Sets are ordered by updatedAt, newest first, then by id. q keeps the sets whose name, or the name of any member, contains it, ignoring case; it is trimmed, and an empty q filters nothing. civ keeps the sets with a member of that civ; a set with no readable member never matches a civ. cursor is the decimal offset into the filtered order; send the nextCursor of one page to get the next. Unknown query parameters are ignored. The server summarizes at most the 500 sets written most recently and sets truncated when the store holds more. A member the store no longer holds or cannot read is listed with a null name and civ; a set that cannot be read is left out. Each server instance keeps the full summary list for 60 seconds and answers every query from it; a set create or update clears the list of the instance that served it, so another instance can show a new or renamed set up to 60 seconds late, and a deleted set can show for up to 60 seconds. A cursor is read against the current list, so a set can repeat or be skipped across pages when the list is refilled between them. A list costs one slot of a per-client list limit, 120 per hour, kept apart from the write budget the set and build writes share; a query refused with 400 costs no slot.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Text the set name or a member name must contain, ignoring case. Trimmed; at most 100 characters after trimming.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "civ",
+            "in": "query",
+            "required": false,
+            "description": "A civ id; only sets with a member of that civ are listed.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "english",
+                "abbasid"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The decimal offset of the page into the filtered order: the nextCursor of the previous page. Absent for the first page.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the sets that match the query.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The list changes as sets are written, so it is never cached.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildSetListResponse"
+                },
+                "examples": {
+                  "onePage": {
+                    "summary": "a set with one readable and one missing member, on a page with more sets after it",
+                    "value": {
+                      "sets": [
+                        {
+                          "id": "Fs4wP9kLm2Qx7Rt0Vb5NcA",
+                          "name": "Abbasid openers",
+                          "members": [
+                            {
+                              "id": "Q2v8sYk1Xc0mLr7TzN4bWd",
+                              "name": "Eco Wing 2TC",
+                              "civ": "abbasid"
+                            },
+                            {
+                              "id": "Hn6Jq3Wd8Zp1Ks5Bv0Lm7X",
+                              "name": null,
+                              "civ": null
+                            }
+                          ],
+                          "civs": [
+                            "abbasid"
+                          ],
+                          "updatedAt": "2026-12-22T21:00:00.000Z"
+                        }
+                      ],
+                      "nextCursor": "20",
+                      "truncated": false
+                    }
+                  },
+                  "empty": {
+                    "summary": "no stored set matches",
+                    "value": {
+                      "sets": [],
+                      "nextCursor": null,
+                      "truncated": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The query was rejected; the store was not read and no list slot was spent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulateError"
+                },
+                "examples": {
+                  "unknownCiv": {
+                    "summary": "a civ that is not a civ id",
+                    "value": {
+                      "error": "civ: must be one of english, abbasid",
+                      "issues": [
+                        {
+                          "code": "syntax",
+                          "message": "civ: must be one of english, abbasid"
+                        }
+                      ]
+                    }
+                  },
+                  "cursorNotDigits": {
+                    "summary": "a cursor that is not decimal digits",
+                    "value": {
+                      "error": "cursor: must be decimal digits",
+                      "issues": [
+                        {
+                          "code": "syntax",
+                          "message": "cursor: must be decimal digits"
+                        }
+                      ]
+                    }
+                  },
+                  "qTooLong": {
+                    "summary": "a q of 101 characters",
+                    "value": {
+                      "error": "q: 101 characters, more than 100",
+                      "issues": [
+                        {
+                          "code": "out-of-range",
+                          "message": "q: 101 characters, more than 100"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method is not GET or POST (createBuildSet documents the same reply).",
+            "headers": {
+              "Allow": {
+                "description": "The allowed methods.",
+                "schema": {
+                  "type": "string",
+                  "const": "GET, POST"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildsError"
+                },
+                "examples": {
+                  "deleteOnCollection": {
+                    "summary": "DELETE on the collection route",
+                    "value": {
+                      "error": "method DELETE is not allowed; use GET or POST"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "This client listed sets too often in the current window: 120 lists per client per hour, counted apart from the write budget. Retry-After says when to try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client may list again, 1..3600.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildsError"
+                },
+                "examples": {
+                  "tooManyLists": {
+                    "summary": "the 121st list of one client in one window",
+                    "value": {
+                      "error": "too many set lists from this client; try again later"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The storage is unavailable: listing the set keys, or reading a set or a member, failed. A record whose stored text is not JSON or fails its schema is not a storage failure: the set is left out, or the member listed with a null name and civ. Nothing is cached, so the next list reads the store again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildsError"
+                },
+                "examples": {
+                  "storageUnavailable": {
+                    "summary": "the storage did not answer",
+                    "value": {
+                      "error": "storage is unavailable; try again later"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "createBuildSet",
         "summary": "Create a build set and get its edit secret.",
-        "description": "Stores a name and 1 to 3 named-build ids under a new random id as revision 1. The members are not read: an id that names no stored named build is accepted, and a member is resolved when the set is opened. Every create makes a new id and a new edit secret, even for a body posted before. The edit secret is in this response only: the server keeps only its hash. Send it as Authorization: Bearer <editSecret> to update the set. A create costs one slot of the per-client rate limit that saveBuild, createNamedBuild, updateNamedBuild, renameNamedBuild and updateBuildSet share; an invalid body is rejected before it costs a slot. A body that is not a JSON object is a 400; any other body is checked for size before its fields: one whose JSON is over 4096 UTF-8 bytes is a 413, even when a field is also invalid. The name is trimmed and must be 1 to 100 characters after trimming; members are distinct named-build ids; no other field is allowed. A body that is not valid JSON is a 400 with the plain-text body Invalid JSON, and a body over the 16 kb body limit is a 413 with a plain-text body; both come from the framework before the handler runs.",
+        "description": "Stores a name and 1 to 3 named-build ids under a new random id as revision 1. The members are not read: an id that names no stored named build is accepted, and a member is resolved when the set is opened. Every create makes a new id and a new edit secret, even for a body posted before. The edit secret is in this response only: the server keeps only its hash. Send it as Authorization: Bearer <editSecret> to update the set. A successful create clears the set list of the server instance that served it (listBuildSets). A create costs one slot of the per-client rate limit that saveBuild, createNamedBuild, updateNamedBuild, renameNamedBuild and updateBuildSet share; an invalid body is rejected before it costs a slot. A body that is not a JSON object is a 400; any other body is checked for size before its fields: one whose JSON is over 4096 UTF-8 bytes is a 413, even when a field is also invalid. The name is trimmed and must be 1 to 100 characters after trimming; members are distinct named-build ids; no other field is allowed. A body that is not valid JSON is a 400 with the plain-text body Invalid JSON, and a body over the 16 kb body limit is a 413 with a plain-text body; both come from the framework before the handler runs.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6325,13 +6544,13 @@
             }
           },
           "405": {
-            "description": "The method is not POST.",
+            "description": "The method is not GET or POST (listBuildSets documents the same reply).",
             "headers": {
               "Allow": {
-                "description": "The only allowed method.",
+                "description": "The allowed methods.",
                 "schema": {
                   "type": "string",
-                  "const": "POST"
+                  "const": "GET, POST"
                 }
               }
             },
@@ -6341,10 +6560,10 @@
                   "$ref": "#/components/schemas/BuildsError"
                 },
                 "examples": {
-                  "getOnCreate": {
-                    "summary": "GET on the create route",
+                  "deleteOnCollection": {
+                    "summary": "DELETE on the collection route",
                     "value": {
-                      "error": "method GET is not allowed; use POST"
+                      "error": "method DELETE is not allowed; use GET or POST"
                     }
                   }
                 }
@@ -6585,7 +6804,7 @@
       "put": {
         "operationId": "updateBuildSet",
         "summary": "Replace the name and members of a build set with a new revision.",
-        "description": "Replaces the whole name and member list; a rename and a member change are both this one request. Needs the edit secret as Authorization: Bearer <editSecret> and the current revision as If-Match: \"<revision>\". The checks run in this order and the first that fails answers: a malformed id is 404; a missing or malformed secret is 401; a missing or malformed If-Match is 428; a body that is not a JSON object is 400, any other body over 4096 bytes is 413, and any other invalid body 400; then one rate-limit slot is taken (429 when none is left), before the secret is compared, so guessing secrets is rate-limited; then an id with no set is 404, a secret that does not match is 403, and an If-Match that is not the stored revision is 412. A write that lands between the read and this write is also 412, and the other write is kept. The 404, 403 and 412 after the slot still cost that slot; the 401, 428, 400 and 413 do not. The budget is the one saveBuild, createNamedBuild, updateNamedBuild, renameNamedBuild and createBuildSet use. A success stores the next revision, keeps createdAt, the id and the secret hash, and sets updatedAt; the same name and members as stored still make a new revision. The members are not read. A body that is not valid JSON is a 400 with the plain-text body Invalid JSON, and a body over the 16 kb body limit is a 413 with a plain-text body; both come from the framework before the handler runs.",
+        "description": "Replaces the whole name and member list; a rename and a member change are both this one request. Needs the edit secret as Authorization: Bearer <editSecret> and the current revision as If-Match: \"<revision>\". The checks run in this order and the first that fails answers: a malformed id is 404; a missing or malformed secret is 401; a missing or malformed If-Match is 428; a body that is not a JSON object is 400, any other body over 4096 bytes is 413, and any other invalid body 400; then one rate-limit slot is taken (429 when none is left), before the secret is compared, so guessing secrets is rate-limited; then an id with no set is 404, a secret that does not match is 403, and an If-Match that is not the stored revision is 412. A write that lands between the read and this write is also 412, and the other write is kept. The 404, 403 and 412 after the slot still cost that slot; the 401, 428, 400 and 413 do not. The budget is the one saveBuild, createNamedBuild, updateNamedBuild, renameNamedBuild and createBuildSet use. A success stores the next revision, keeps createdAt, the id and the secret hash, and sets updatedAt; the same name and members as stored still make a new revision. A success clears the set list of the server instance that served it (listBuildSets). The members are not read. A body that is not valid JSON is a 400 with the plain-text body Invalid JSON, and a body over the 16 kb body limit is a 413 with a plain-text body; both come from the framework before the handler runs.",
         "security": [
           {
             "editSecret": []
@@ -9751,6 +9970,119 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
             "description": "When this revision was stored, as an ISO 8601 UTC time."
+          }
+        }
+      },
+      "BuildSetSummary": {
+        "type": "object",
+        "description": "One listed build set. It never has the edit secret, its hash, the revision or the game patch.",
+        "required": [
+          "id",
+          "name",
+          "members",
+          "civs",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$",
+            "description": "The random id of the build set, 22 URL-safe characters."
+          },
+          "name": {
+            "type": "string",
+            "description": "The set name, as stored after trimming."
+          },
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "description": "The members in the order the set shows them.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "civ"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{22}$",
+                  "description": "The named-build id."
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The build name, or null when the store no longer holds the build or cannot read it."
+                },
+                "civ": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "english",
+                    "abbasid",
+                    null
+                  ],
+                  "description": "The build civ, or null when the store no longer holds the build or cannot read it."
+                }
+              }
+            }
+          },
+          "civs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "english",
+                "abbasid"
+              ]
+            },
+            "description": "The distinct civs of the readable members, in the order english, abbasid; empty when no member is readable."
+          },
+          "updatedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "description": "When the set's current revision was stored, as an ISO 8601 UTC time."
+          }
+        }
+      },
+      "BuildSetListResponse": {
+        "type": "object",
+        "description": "One page of a set list.",
+        "required": [
+          "sets",
+          "nextCursor",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sets": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/BuildSetSummary"
+            },
+            "description": "Up to 20 sets, updatedAt newest first, then by id."
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]+$",
+            "description": "The cursor of the next page, or null on the last page."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when the store holds more than the 500 sets the server summarizes, so older sets are not searched."
           }
         }
       }

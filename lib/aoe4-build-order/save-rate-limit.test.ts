@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryBuildStore, type BuildStore } from './build-store'
-import { SAVE_RATE_LIMIT, clientKey, takeSaveSlot } from './save-rate-limit'
+import { LIST_RATE_LIMIT, SAVE_RATE_LIMIT, clientKey, takeListSlot, takeSaveSlot } from './save-rate-limit'
 
 const HOUR = 3_600_000
 const W = 1_000 * HOUR
@@ -76,6 +76,45 @@ describe('takeSaveSlot', () => {
         vi.stubEnv('SAVE_RATE_LIMIT', '1000')
         const results = await takeSlots(createMemoryBuildStore(), 'c', 31)
         expect(results.map((result) => result.ok).lastIndexOf(true)).toBe(29)
+    })
+})
+
+describe('takeListSlot', () => {
+    async function lists(store: BuildStore, key: string, count: number, nowMs = W) {
+        const results: Awaited<ReturnType<typeof takeListSlot>>[] = []
+        for (let index = 0; index < count; index += 1) results.push(await takeListSlot(store, key, nowMs))
+        return results
+    }
+
+    it('allows 120 lists in a window and refuses the 121st with the seconds left in the window', async () => {
+        const store = createMemoryBuildStore()
+        expect(LIST_RATE_LIMIT).toStrictEqual({ maxLists: 120, windowSeconds: 3600 })
+        expect((await lists(store, 'c', 120)).every((result) => result.ok)).toBe(true)
+        expect(await takeListSlot(store, 'c', W + 1_800_000)).toStrictEqual({ ok: false, retryAfterSeconds: 1800 })
+        expect(await takeListSlot(store, 'c', W + HOUR)).toStrictEqual({ ok: true })
+    })
+
+    it('counts on list:<clientKey> with the list limit and the window start', async () => {
+        const bumpCounter = vi.fn(async (_key: string, windowStart: number, _limit: number) => ({ windowStart, count: 1 }))
+        await takeListSlot(storeWith(bumpCounter), 'c', W + 1_234_567)
+        expect(bumpCounter).toHaveBeenCalledExactlyOnceWith('list:c', W, LIST_RATE_LIMIT.maxLists)
+    })
+
+    it('leaves the save budget untouched', async () => {
+        const store = createMemoryBuildStore()
+        await lists(store, 'c', 121)
+        expect((await takeSlots(store, 'c', 30)).every((result) => result.ok)).toBe(true)
+        expect((await takeSaveSlot(store, 'c', W)).ok).toBe(false)
+    })
+
+    it('stays open for a client that spent its save budget', async () => {
+        const store = createMemoryBuildStore()
+        await takeSlots(store, 'c', 31)
+        expect(await takeListSlot(store, 'c', W)).toStrictEqual({ ok: true })
+    })
+
+    it('refuses for one second when the counter is contended', async () => {
+        expect(await takeListSlot(storeWith(async () => 'contended'), 'c', W)).toStrictEqual({ ok: false, retryAfterSeconds: 1 })
     })
 })
 

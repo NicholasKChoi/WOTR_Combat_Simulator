@@ -19,6 +19,7 @@ export interface BlobMocks {
     get: BlobMock
     head: BlobMock
     del: BlobMock
+    list: BlobMock
 }
 
 export interface BlobFakeOptions {
@@ -29,7 +30,10 @@ export interface BlobFakeOptions {
 interface Stored {
     body: string
     etag: string
+    uploadedAt: Date
 }
+
+const DEFAULT_LIST_PAGE_SIZE = 1000
 
 export interface BlobFake {
     // Gets return the etag prefixed `W/`, as a compressed response carries it.
@@ -41,6 +45,8 @@ export interface BlobFake {
     // Replaces the plain write of every put; call write() for the real write rules.
     aroundPut: ((key: string, body: string, options: BlobPutOptions, write: () => void) => void) | undefined
     lastPutError: unknown
+    // The most blobs one list call returns; a longer listing pages through `cursor` and `hasMore`.
+    listPageSize: number
     body: (key: string) => string | undefined
     etag: (key: string) => string | undefined
     has: (key: string) => boolean
@@ -50,6 +56,8 @@ export interface BlobFake {
     store: (key: string, body: string) => void
     // Writes a key unconditionally under an etag the caller picks.
     seed: (key: string, body: string, etag: string) => void
+    // Every write stamps a later uploadedAt; this sets one directly. List pages keep write order, not uploadedAt order.
+    setUploadedAt: (key: string, at: Date) => void
     remove: (key: string) => void
     // Empties the store and clears everything but aroundPut.
     reset: () => void
@@ -66,6 +74,7 @@ export function installBlobFake(mocks: BlobMocks, errors: BlobFakeErrors, { cdn 
     const blobs = new Map<string, Stored>()
     const cdnCopies = new Map<string, Stored>()
     let writes = 0
+    let stamps = 0
 
     const fake: BlobFake = {
         weakReads: false,
@@ -73,11 +82,19 @@ export function installBlobFake(mocks: BlobMocks, errors: BlobFakeErrors, { cdn 
         beforeRead: undefined,
         aroundPut: undefined,
         lastPutError: undefined,
+        listPageSize: DEFAULT_LIST_PAGE_SIZE,
         body: (key) => blobs.get(key)?.body,
         etag: (key) => blobs.get(key)?.etag,
         has: (key) => blobs.has(key),
         seed: (key, body, etag) => {
-            blobs.set(key, { body, etag })
+            stamps += 1
+            blobs.delete(key)
+            blobs.set(key, { body, etag, uploadedAt: new Date(stamps * 1000) })
+        },
+        setUploadedAt: (key, at) => {
+            const stored = blobs.get(key)
+            if (stored === undefined) throw new Error(`no blob at ${key}`)
+            stored.uploadedAt = at
         },
         store: (key, body) => {
             writes += 1
@@ -101,7 +118,8 @@ export function installBlobFake(mocks: BlobMocks, errors: BlobFakeErrors, { cdn 
             blobs.clear()
             cdnCopies.clear()
             writes = 0
-            Object.assign(fake, { weakReads: false, headFailure: undefined, beforeRead: undefined, lastPutError: undefined })
+            stamps = 0
+            Object.assign(fake, { weakReads: false, headFailure: undefined, beforeRead: undefined, lastPutError: undefined, listPageSize: DEFAULT_LIST_PAGE_SIZE })
         },
     }
 
@@ -133,6 +151,15 @@ export function installBlobFake(mocks: BlobMocks, errors: BlobFakeErrors, { cdn 
     }) as never)
     mocks.del.mockImplementation((async (key: string) => {
         if (!blobs.delete(key)) throw new errors.BlobNotFoundError()
+    }) as never)
+    // The cursor is the decimal offset of the next page into the keys under the prefix.
+    mocks.list.mockImplementation((async ({ prefix = '', cursor }: { prefix?: string; cursor?: string } = {}) => {
+        const matching = [...blobs].filter(([key]) => key.startsWith(prefix))
+        const start = cursor === undefined ? 0 : Number(cursor)
+        const end = start + fake.listPageSize
+        const hasMore = end < matching.length
+        const page = matching.slice(start, end).map(([pathname, stored]) => ({ pathname, uploadedAt: stored.uploadedAt }))
+        return { blobs: page, hasMore, ...(hasMore ? { cursor: String(end) } : {}) }
     }) as never)
 
     installed = fake
