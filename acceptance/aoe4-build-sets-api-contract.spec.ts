@@ -192,8 +192,8 @@ test.describe('real responses against the spec', () => {
     expect(response.headers()['cache-control']).toBe('no-store')
     const body = JSON.parse(text)
     expect(body.sets.length).toBeGreaterThan(0)
-    expectValid('BuildSetListResponse', body)
     for (const field of SECRET_FIELDS) expect(text).not.toContain(field)
+    expectValid('BuildSetListResponse', body)
   })
 
   test('every list 400 example has a query that reproduces it', async ({ request }) => {

@@ -100,14 +100,17 @@ describe('takeListSlot', () => {
         expect(bumpCounter).toHaveBeenCalledExactlyOnceWith('list:c', W, LIST_RATE_LIMIT.maxLists)
     })
 
-    it('leaves the save budget untouched, and a spent save budget leaves listing open', async () => {
+    it('leaves the save budget untouched', async () => {
         const store = createMemoryBuildStore()
         await lists(store, 'c', 121)
         expect((await takeSlots(store, 'c', 30)).every((result) => result.ok)).toBe(true)
         expect((await takeSaveSlot(store, 'c', W)).ok).toBe(false)
-        const spentSaves = createMemoryBuildStore()
-        await takeSlots(spentSaves, 'c', 31)
-        expect(await takeListSlot(spentSaves, 'c', W)).toStrictEqual({ ok: true })
+    })
+
+    it('stays open for a client that spent its save budget', async () => {
+        const store = createMemoryBuildStore()
+        await takeSlots(store, 'c', 31)
+        expect(await takeListSlot(store, 'c', W)).toStrictEqual({ ok: true })
     })
 
     it('refuses for one second when the counter is contended', async () => {

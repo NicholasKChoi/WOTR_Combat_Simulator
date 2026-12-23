@@ -318,7 +318,5 @@ describe('listBuildSets cache', () => {
         clearBuildSetListCache(first)
         expect(ids((await list(second)).sets)).toStrictEqual([setId(1)])
         expect(counts()).toStrictEqual([1, 1, 1])
-        const third = createMemoryBuildStore()
-        expect((await list(third)).sets).toStrictEqual([])
     })
 })

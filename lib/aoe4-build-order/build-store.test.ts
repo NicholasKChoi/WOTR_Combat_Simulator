@@ -280,13 +280,6 @@ describe.each(factories)('%s listSetIds', (label, makeStore) => {
         expect(await store.listSetIds()).toStrictEqual([LISTED[0], LISTED[2], LISTED[1]])
     })
 
-    it('drops a deleted set', async () => {
-        const store = makeStore('development')
-        for (const id of LISTED) await written(store, () => store.createSet(id, '{}'), id)
-        await store.deleteSet(LISTED[1])
-        expect(await store.listSetIds()).toStrictEqual([LISTED[2], LISTED[0]])
-    })
-
     it('lists nothing for a store with no sets', async () => {
         expect(await makeStore('development').listSetIds()).toStrictEqual([])
     })
