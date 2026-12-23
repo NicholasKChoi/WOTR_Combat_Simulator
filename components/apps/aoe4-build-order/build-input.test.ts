@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { textToBuildOrder } from '../../../lib/aoe4-build-order/text-to-build'
 import { civCatalog } from '../../../lib/aoe4-build-order/civ-catalog'
 import { BuildInput, setFormKey, viewLabel } from './build-input'
-import { templateEntries } from './build-library'
+import { setEntry, templateEntries } from './build-library'
 
 describe('viewLabel', () => {
     it.each<[Parameters<typeof viewLabel>[0], boolean, string]>([
@@ -54,7 +54,7 @@ describe('BuildInput civ select', () => {
         view: 'text',
         onViewChange: () => {},
         runBarRef: { current: null },
-        sets: { open: null, canEdit: false, message: null, unstored: false, options: [], prefill: { name: '', picks: [] }, onOpen: () => {}, onSubmit: () => {}, onCancel: () => {} },
+        sets: { open: null, canEdit: false, canForget: false, onForget: () => {}, message: null, unstored: false, options: [], prefill: { name: '', picks: [] }, onOpen: () => {}, onSubmit: () => {}, onCancel: () => {} },
         ...over,
     })
     const render = (over: Partial<ComponentProps<typeof BuildInput>>) => renderToStaticMarkup(createElement(BuildInput, props(over)))
@@ -78,5 +78,31 @@ describe('BuildInput civ select', () => {
         expect(tag(markup, 'build-order-select')).not.toContain('disabled')
         expect(tag(markup, 'duration-seconds')).not.toContain('disabled')
         expect(tag(render({ civDisabled: false, busy: false }), 'civ-select')).not.toContain('disabled')
+    })
+
+    describe('Forget', () => {
+        const setsWith = (over: Partial<ComponentProps<typeof BuildInput>['sets']>): ComponentProps<typeof BuildInput>['sets'] => ({ ...props({}).sets, ...over })
+        const forgetTag = (markup: string) => markup.match(/<button[^>]*data-testid="forget-set"[^>]*>/)?.[0] ?? ''
+
+        it('shows a type=button Forget after Edit set only when canForget is set', () => {
+            expect(forgetTag(render({ sets: setsWith({ canEdit: true }) }))).toBe('')
+            const markup = render({ sets: setsWith({ canEdit: true, canForget: true }) })
+            expect(forgetTag(markup)).toContain('type="button"')
+            expect(markup.indexOf('data-testid="forget-set"')).toBeGreaterThan(markup.indexOf('data-testid="edit-set"'))
+            expect(markup).toMatch(/data-testid="forget-set"[^>]*>Forget</)
+        })
+
+        it('is disabled while busy and enabled otherwise', () => {
+            const sets = setsWith({ canForget: true })
+            expect(forgetTag(render({ sets, busy: true }))).toContain(' disabled=""')
+            expect(forgetTag(render({ sets, busy: false }))).not.toContain('disabled')
+        })
+    })
+
+    it('lists My sets before an opened set in the Build sets group', () => {
+        const entries = [setEntry({ id: 'c'.repeat(22), name: 'Opened' }, false), setEntry({ id: 'a'.repeat(22), name: 'Mine' }, true)]
+        const markup = render({ entries, selected: entries[0].key })
+        expect(markup.indexOf('>Mine<')).toBeGreaterThan(-1)
+        expect(markup.indexOf('>Opened (shared)<')).toBeGreaterThan(markup.indexOf('>Mine<'))
     })
 })

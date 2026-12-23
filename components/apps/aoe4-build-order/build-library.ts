@@ -3,6 +3,7 @@ import { formatBuildOrderText } from '../../../lib/aoe4-build-order/parse-text'
 import { SAVED_NAME_MAX_CHARS, type SavedBuild } from '../../../lib/aoe4-build-order/saved-builds'
 import { MY_BUILDS_MAX, type MyBuildEntry } from './my-builds-storage'
 import type { MySetEntry } from './my-sets-storage'
+import type { OpenedSetEntry } from './opened-sets-storage'
 
 export type LibraryEntryKind = 'template' | 'mine' | 'shared' | 'link' | 'set'
 
@@ -88,6 +89,17 @@ export function mySetEntries(stored: readonly MySetEntry[]): LibraryEntry[] {
     return stored.map((entry) => setEntry(entry, true))
 }
 
+export function openedSetEntries(opened: readonly OpenedSetEntry[], mySets: readonly { id: string }[]): LibraryEntry[] {
+    const mineIds = new Set(mySets.map((set) => set.id))
+    return opened.filter((set) => !mineIds.has(set.id)).map((set) => setEntry(set, false))
+}
+
+// Whether an opened set is worth remembering: shared with this browser, and not one of its My sets
+// (a set whose edit key was refused is still in My sets and reads as shared).
+export function shouldRememberOpenedSet(entry: LibraryEntry, mySets: readonly { id: string }[]): boolean {
+    return entry.kind === 'set' && entry.shared === true && entry.id !== null && !mySets.some((set) => set.id === entry.id)
+}
+
 export function savedMineEntry(id: string, name: string, input: { text: string; duration: string }, revision: number, dataPatch?: string): LibraryEntry {
     return { key: entryKey.named(id), kind: 'mine', name, id, loaded: { text: input.text, duration: input.duration, revision, ...patchOf({ dataPatch }) } }
 }
@@ -104,6 +116,23 @@ export function withMySets(list: readonly LibraryEntry[], mine: readonly Library
     const mineKeys = new Set(mine.map((entry) => entry.key))
     const kept = list.filter((entry) => entry.kind !== 'set' || (!mineKeys.has(entry.key) && (entry.shared === true || entry.key === keepKey)))
     return [...kept, ...mine]
+}
+
+// The re-read opened sets replace the remembered shared sets in the list. The open set (`keepKey`) and
+// every stored My set stay listed, and an opened set the list already holds keeps its entry.
+export function withOpenedSets(list: readonly LibraryEntry[], opened: readonly LibraryEntry[], keepKey: string | null, mySets: readonly { id: string }[]): LibraryEntry[] {
+    const mineIds = new Set(mySets.map((set) => set.id))
+    const kept = list.filter((entry) => entry.kind !== 'set' || entry.shared !== true || entry.key === keepKey || (entry.id !== null && mineIds.has(entry.id)))
+    const keptKeys = new Set(kept.map((entry) => entry.key))
+    return [...kept, ...opened.filter((entry) => !keptKeys.has(entry.key))]
+}
+
+// The entries one select group lists. In Build sets My sets come before the remembered and opened sets,
+// whichever order the merges ran in.
+export function groupEntries(entries: readonly LibraryEntry[], kinds: readonly LibraryEntryKind[]): LibraryEntry[] {
+    const members = entries.filter((entry) => kinds.includes(entry.kind))
+    const isShared = (entry: LibraryEntry): boolean => entry.kind === 'set' && entry.shared === true
+    return [...members.filter((entry) => !isShared(entry)), ...members.filter(isShared)]
 }
 
 export function withCreatedEntry(list: readonly LibraryEntry[], entry: LibraryEntry, selectedKey: string): LibraryEntry[] {
