@@ -60,3 +60,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/SGS-274-review-4.md; passed tips: none; bounced tip: d6ff98ed7d5df4ecb3a6df37d90adad427613ea0
+
+### Required fixes
+- [x] docs/aoe4-build-order-ui.md:23 - (text) Replace `then the sets this browser opened from a link or the select and remembers, newest first, read `<name> (shared)`; see Build sets)` with `then the sets this browser opened from a link or the select and remembers, read `<name> (shared)`, in the order the page read them on load (newest first), with a set first listed later in the visit added after them, and opening a listed set does not move it; see Build sets)`. Keep the surrounding words of the paragraph as they are (the line wrap may change).
