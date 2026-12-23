@@ -2,7 +2,7 @@ export const SEARCH_TEMPLATE_STORAGE_KEY = 'aoe4-build-order.search-template'
 
 export function readSearchTemplate(storage: Storage | null): string | null {
     try {
-        // A missing entry or storage parses as undefined, which throws and reads as null below.
+        // A missing storage makes the parse throw, and a missing entry parses as null, whose destructuring throws; both read as null below.
         const raw = storage?.getItem(SEARCH_TEMPLATE_STORAGE_KEY)
         const { version, text, savedAt } = JSON.parse(raw as string) as Record<string, unknown>
         return version === 1 && typeof text === 'string' && typeof savedAt === 'string' ? text : null
