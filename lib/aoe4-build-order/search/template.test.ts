@@ -583,7 +583,7 @@ describe('holeUses', () => {
             }
         }
         walk(template.lines)
-        expect(parsed.size).toBe(3)
+        expect(Object.fromEntries(parsed)).toEqual({ A: 2, B: 2, N: 3 })
         expect(Object.fromEntries([...holeUses(body)].map(([name, { count }]) => [name, count]))).toEqual(Object.fromEntries(parsed))
     })
 })
