@@ -3,6 +3,7 @@ import type { GameData } from '../../../lib/aoe4-build-order/data';
 import type { CivId } from '../../../lib/aoe4-build-order/model';
 import { textCiv } from '../../../lib/aoe4-build-order/parse-text';
 import { rejectionTally } from '../../../lib/aoe4-build-order/search/cli-format';
+import { holeScores } from '../../../lib/aoe4-build-order/search/hole-scores';
 import { searchBuilds } from '../../../lib/aoe4-build-order/search/optimize';
 import type { SearchCandidate } from '../../../lib/aoe4-build-order/search/optimize';
 import { expandSearchTemplate, parseSearchTemplate } from '../../../lib/aoe4-build-order/search/template';
@@ -35,7 +36,7 @@ function run(request: SearchWorkerRequest, post: (message: SearchWorkerMessage) 
   const { template } = parsed;
   const candidates: SearchCandidate[] = [];
   const best: BestRow[] = [];
-  const snapshot = (): SearchProgress => ({ evaluated: candidates.length, budget: template.budget, best: best.map((row) => ({ ...row })), rejected: rejectionTally(candidates) });
+  const snapshot = (): SearchProgress => ({ evaluated: candidates.length, budget: template.budget, best: best.map((row) => ({ ...row })), rejected: rejectionTally(candidates), holeScores: holeScores(template, candidates) });
   let lastPostAt = now();
   const outcome = searchBuilds(template, data, {
     onCandidate: (candidate) => {

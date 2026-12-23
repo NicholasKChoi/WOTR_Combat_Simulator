@@ -128,6 +128,7 @@ Rules: [the build search doc](../../docs/aoe4-build-order-search.md). Every modu
 - `search/template-form.ts`: the page's search form (`SearchForm`), written as `#search` lines and composed with the template body (`composeSearchTemplate`), `#search` lines moved from a body into the form (`importSearchDirectives`), and template issues mapped back to a form field or body line (`locateTemplateIssue`).
 - `search/search-marks.ts`: `searchLineMarks`, the holes behind each output line of a searched build (the holes its body line uses plus those of its enclosing `#if` and `#repeat` blocks, read through `holeUses`), which the page shows as marks after Apply or Add to set.
 - `search/worker-protocol.ts`: the message shapes between the page and the search worker (`SearchWorkerRequest`, `SearchWorkerMessage`, `SearchProgress`).
+- `search/hole-scores.ts`: `holeScores`, the best accepted score per hole value over a search's candidates.
 - `search/score.ts`: `scoreSearchResult`, the score and constraints of one simulation.
 - `search/optimize.ts`: `searchBuilds`, the seeded sweep, neighbour and pair moves, and restarts.
 - `search/random.ts`: `seededRandom`, the seeded random stream.

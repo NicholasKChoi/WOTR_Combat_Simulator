@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { holeScores } from '../../../lib/aoe4-build-order/search/hole-scores'
 import { searchBuilds } from '../../../lib/aoe4-build-order/search/optimize'
 import type { SearchCandidate } from '../../../lib/aoe4-build-order/search/optimize'
 import { expandSearchTemplate, parseSearchTemplate } from '../../../lib/aoe4-build-order/search/template'
@@ -223,6 +224,25 @@ describe('handleSearchStart rejected', () => {
             { kind: 'age', count: counts('age') },
             { kind: 'stall', count: counts('stall') },
         ])
+    })
+})
+
+describe('handleSearchStart holeScores', () => {
+    it('posts holeScores on every progress and on done, and at done they equal holeScores over the run candidates for a two-hole template', () => {
+        const text = withBudget(FEUDAL, 100)
+        const template = templateOf(text)
+        const expected = holeScores(template, searchBuilds(template, ENGLISH).candidates)
+        const bests = expected.flatMap((hole) => hole.values.map(({ best }) => best))
+        expect(expected.map(({ name }) => name)).toStrictEqual(['A', 'T'])
+        expect(bests).toContain(null)
+        expect(bests.some((best) => best !== null)).toBe(true)
+
+        const { messages } = run(text)
+        const finish = done(messages)
+        expect(finish.progress.holeScores).toStrictEqual(expected)
+        const progresses = messages.flatMap((message) => (message.type === 'progress' ? [message.progress] : []))
+        expect(progresses.length).toBeGreaterThan(1)
+        expect(progresses.every((progress) => Array.isArray(progress.holeScores) && progress.holeScores.length === 2)).toBe(true)
     })
 })
 

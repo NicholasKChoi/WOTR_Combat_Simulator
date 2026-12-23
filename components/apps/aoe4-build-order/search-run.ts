@@ -32,7 +32,7 @@ export const initialSearchRunState: SearchRunState = { status: 'idle' }
 export const DIRECTIVE_IN_BODY_MESSAGE = 'Move this line into the search form (use "Move #search lines to the form").'
 export const COULD_NOT_START_MESSAGE = 'The search could not start in this browser.'
 
-const EMPTY_PROGRESS: SearchProgress = { evaluated: 0, budget: 0, best: [], rejected: [] }
+const EMPTY_PROGRESS: SearchProgress = { evaluated: 0, budget: 0, best: [], rejected: [], holeScores: [] }
 
 interface Run {
     id: number
