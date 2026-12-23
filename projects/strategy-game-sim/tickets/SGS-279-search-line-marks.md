@@ -64,6 +64,8 @@ flowchart LR
 - [ ] (respec 1) Playwright: with a template whose best round-trips (the test first asserts the reopened member's editor text equals the added best's text), Add to set on the append path (an owned open set) shows the marks on the reopened new member without further action, and selecting another member and back does not show them again; a failed save shows no marks.
 - [ ] With no marks and no annotations the editor renders no annotation column, and with annotations only it renders as before (the step annotation specs keep passing).
 - [ ] `docs/aoe4-build-order-ui.md` states the marks as listed in Scope, and no sentence in that doc says the annotation column appears only after a result or that Apply or Add to set changes nothing but the text and duration (review reads the text against the code); the library README's Build search list names the new marks module.
+- [ ] With the caret on one marked line and the pointer then on another marked line's cell, exactly one annotation popover shows, reading the hovered line's mark; moving the pointer off the cell shows none until the next caret move (Playwright, on a #repeat of at least two copies). (rework 1)
+- [ ] On a line that has both a step annotation and a search mark, the marker covers none of the step's started-time text (Playwright, the text's range rect and the marker's rect read in one evaluate do not intersect). (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -75,3 +77,12 @@ none
 - Underspecified: Add to set marks assumed the saved build reloads with the added text, but every later load formats the stored order with `formatBuildOrderText`; and the clear rule's text half fired on edits made before the marks had ever shown.
 - Changed: Scope 5 sets Add to set marks only when the best round-trips through `formatBuildOrderText` (no re-keying to the loaded text, per the design's show rule and its given-up line tracking), and arms both clear conditions only after the show rule has held once; criteria 6, 7 (new) and 9 and the UI doc bullet follow.
 - Branch work: none exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-12-23 (review)
+Source: reports/SGS-279-review-6.md; passed tips: none; bounced tip: a01591d64bf9a1b75895142056f7c3ef66f820dc
+
+### Required fixes
+- [x] components/apps/aoe4-build-order/build-text-editor.tsx:45 - Show at most one mark popover, using the step annotations' last-input rule. Hold one popover line in `BuildTextEditor`: pointer enter sets the hovered line, pointer leave sets null, a caret move sets the caret line, blur sets null. Show the mark part only on that line, so that caret on one marked line plus hover on another gives exactly one popover, and leaving the cell gives none until the next caret move. Add the Playwright case: assert R >= 2 first; caret on the first repeat line gives 1 popover; hover the second gives 1 popover with its mark (2 before the fix); pointer to (0, 0) gives 0 (1 before the fix).
+  criterion: new: With the caret on one marked line and the pointer then on another marked line's cell, exactly one annotation popover shows, reading the hovered line's mark; moving the pointer off the cell shows none until the next caret move (Playwright, on a #repeat of at least two copies).
+- [x] components/apps/aoe4-build-order/workbench.module.css:98 - Draw the mark so it covers none of the step's started-time text in the 4.7ch column, for example a bottom bar or underline on the cell instead of an absolute glyph over the right edge. Add the Playwright check: after the result is current, assert the times span text is non-empty, then read the times text range rect and the marker rect in one evaluate under `expect.poll` and assert they do not intersect (today they intersect by about 4 px on `3:40` and 11 px on `11:21`).
+  criterion: new: On a line that has both a step annotation and a search mark, the marker covers none of the step's started-time text (Playwright, the text's range rect and the marker's rect read in one evaluate do not intersect).

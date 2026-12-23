@@ -30,6 +30,7 @@ this list only names the surfaces.
 - AoE4 build sets (SGS-225, beside design/M14.md): `createSetFixture(request, builds, client?)` in `acceptance/helpers.ts` (the set fixture the M14 chart and compare specs use); set library surfaces `setEntry`, `mySetEntries`, `BUILD_SET_QUERY_KEY` in `components/apps/aoe4-build-order/`.
 - AoE4 compare table (SGS-227, beside design/M14.md): `compareTable`, `CompareRun` (with its `durationSeconds`) and the page's compare-run builder in `components/apps/aoe4-build-order/compare.ts`.
 - AoE4 search hole readability (SGS-275, beside design/M20.md): `holeUses`, `holeValueCount` and the combination-count helper in `lib/aoe4-build-order/search/template.ts`.
+- AoE4 search line marks (SGS-279, beside design/M20.md): `SearchLineMark` and `searchLineMarks` in `lib/aoe4-build-order/search/search-marks.ts`.
 - AoE4 page search (SGS-256, beside design/M17.md): `SearchPanel` and `createSearchRun` in `components/apps/aoe4-build-order/`; `composeSearchTemplate` in `lib/aoe4-build-order/search/template-form.ts`; `bestBuildName` and `addToSetPlan` in `components/apps/aoe4-build-order/search-add-to-set.ts`.
 
 ## Design docs

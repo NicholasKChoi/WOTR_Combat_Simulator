@@ -267,3 +267,5 @@ Retired task-graph rows. The ready-set scan ignores this file.
 | SGS-273 | Set listing API | M20 | M20.1,M20.6 | | high | | | sgs-273-set-listing-api | 4b9bb90ae70f9f665f31ea8916a55fc1068d5756 | integrated | | 281 | tickets/SGS-273-set-listing-api.md |
 | SGS-274 | Remember opened sets, with Forget | M20 | M20.2,M20.6 | | standard | | | sgs-274-opened-sets | 92f677d5697dae0975baae80ba34dd34e91e2df6 | integrated | | 282 | tickets/SGS-274-opened-sets.md |
 | SGS-278 | Browse sets dialog | M20 | M20.2,M20.6 | | standard | SGS-273,SGS-274 | | sgs-278-set-browser | 8ecb0aa7e6f7569dc5b2d4d1d98170fe8659ee15 | integrated | 1 | 286 | tickets/SGS-278-set-browser.md |
+| SGS-275 | Hole uses and combination count | M20 | M20.3,M20.6 | | standard | | | sgs-275-hole-uses-combinations | 40ea45bc02c16aa61ddae85420c03be85dc362d4 | integrated | | 283 | tickets/SGS-275-hole-uses-combinations.md |
+| SGS-279 | Line marks after Apply and Add to set | M20 | M20.5,M20.6 | | standard | SGS-275 | | sgs-279-search-line-marks | 1dd037607bef94e1574309c4873efadbf190d27f | integrated | 1 | 287 | tickets/SGS-279-search-line-marks.md |
