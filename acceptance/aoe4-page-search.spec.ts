@@ -705,8 +705,8 @@ test.describe('hole uses', () => {
   test('focusing a hole row marks the body lines that use it, in a colour of its own, and leaving the row or editing the body updates them', async ({ page }) => {
     await openPage(page)
     await openSearch(page)
-    await addHoleRows(page, [['V', HOLE_VALUES[0]], ['W', HOLE_VALUES[1]]])
     await byId(page, 'search-body').fill(USE_BODY)
+    await addHoleRows(page, [['V', HOLE_VALUES[0]], ['W', HOLE_VALUES[1]]])
     await byId(page, 'search-run').click()
     await expect(byId(page, 'search-issue')).toHaveCount(1)
     await expect.poll(async () => (await gutter(page)).flatMap((line, i) => (line.issue ? [i + 1] : []))).toEqual([ISSUE_LINE])
