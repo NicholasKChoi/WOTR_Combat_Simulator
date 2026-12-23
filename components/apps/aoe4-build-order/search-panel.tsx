@@ -2,6 +2,8 @@ import cn from 'classnames'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { formatMinSec } from '../../../lib/aoe4-build-order/format-time'
+import { searchLineMarks } from '../../../lib/aoe4-build-order/search/search-marks'
+import type { SearchLineMark } from '../../../lib/aoe4-build-order/search/search-marks'
 import { SPEND_CATEGORIES, combinationCount, holeUses, readSearchDirectives } from '../../../lib/aoe4-build-order/search/template'
 import type { TemplateIssue } from '../../../lib/aoe4-build-order/search/template'
 import {
@@ -113,6 +115,16 @@ function keptRun(run: SearchRunState): KeptRun | null {
     return run.status === 'failed' && run.progress !== null && run.template !== null ? { progress: run.progress, template: run.template } : null
 }
 
+/** What Apply and Add to set send: the best row's text and the marks for it, read from the run's own template and not from the form as edited since. */
+export function bestApplication(run: SearchRunState) {
+    const kept = keptRun(run)
+    const best = kept?.progress.best[0]
+    if (kept === null || best === undefined) return null
+    const { template } = kept
+    const marks = searchLineMarks({ body: template.body, formLines: template.formLines, lineMap: best.lineMap, point: best.candidate.point, holes: template.form.holes })
+    return { text: best.text, durationSeconds: template.durationSeconds, name: template.name, marks }
+}
+
 function stoppedByOf(run: SearchRunState): SearchStop | undefined {
     return run.status === 'done' || run.status === 'stopped' ? run.stoppedBy : undefined
 }
@@ -138,8 +150,8 @@ export interface SearchPanelViewProps {
     onCopyBuild: () => void
     onRun: () => void
     onStop: () => void
-    onApply: (text: string, durationSeconds: number) => void
-    onAddToSet: (text: string, durationSeconds: number, name: string) => void
+    onApply: (text: string, durationSeconds: number, marks: (SearchLineMark | null)[]) => void
+    onAddToSet: (text: string, durationSeconds: number, name: string, marks: (SearchLineMark | null)[]) => void
 }
 
 export function SearchPanelView(props: SearchPanelViewProps) {
@@ -350,10 +362,13 @@ function TemplateBody({ body, form, focusedHole, onBodyChange, onMoveLines, onCo
     )
 }
 
+function applyBest(run: SearchRunState, onApply: SearchPanelViewProps['onApply']) {
+    const apply = bestApplication(run)
+    if (apply !== null) onApply(apply.text, apply.durationSeconds, apply.marks)
+}
+
 function RunControls({ run, addToSet, onRun, onStop, onApply, onAddToSet }: SearchPanelViewProps) {
-    const kept = keptRun(run)
-    const best = kept?.progress.best[0]
-    const apply = kept === null || best === undefined ? null : { text: best.text, durationSeconds: kept.template.durationSeconds, name: kept.template.name }
+    const hasBest = (keptRun(run)?.progress.best.length ?? 0) > 0
     const status = statusText(run)
     return (
         <div className="mt-3">
@@ -366,15 +381,18 @@ function RunControls({ run, addToSet, onRun, onStop, onApply, onAddToSet }: Sear
                     Run
                 </button>
             )}
-            <button type="button" data-testid="search-apply" className="btn btn-outline-primary btn-sm me-2" disabled={apply === null} onClick={() => apply !== null && onApply(apply.text, apply.durationSeconds)}>
+            <button type="button" data-testid="search-apply" className="btn btn-outline-primary btn-sm me-2" disabled={!hasBest} onClick={() => applyBest(run, onApply)}>
                 Apply
             </button>
             <button
                 type="button"
                 data-testid="search-add-to-set"
                 className="btn btn-outline-primary btn-sm"
-                disabled={apply === null || addToSet.adding}
-                onClick={() => apply !== null && onAddToSet(apply.text, apply.durationSeconds, apply.name)}
+                disabled={!hasBest || addToSet.adding}
+                onClick={() => {
+                    const apply = bestApplication(run)
+                    if (apply !== null) onAddToSet(apply.text, apply.durationSeconds, apply.name, apply.marks)
+                }}
             >
                 {addToSet.adding ? 'Adding…' : 'Add to set'}
             </button>
@@ -467,8 +485,8 @@ export interface SearchPanelProps {
     text: string
     durationSeconds: number | null
     createWorker: () => Worker
-    onApply: (text: string, durationSeconds: number) => void
-    onAddToSet: (text: string, durationSeconds: number, name: string) => void
+    onApply: (text: string, durationSeconds: number, marks: (SearchLineMark | null)[]) => void
+    onAddToSet: (text: string, durationSeconds: number, name: string, marks: (SearchLineMark | null)[]) => void
     addToSet: { adding: boolean; message: string | null }
     onRunningChange: (running: boolean) => void
 }

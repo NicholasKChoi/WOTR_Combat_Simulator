@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { BUILD_SET_MAX_MEMBERS } from '../../../lib/aoe4-build-order/build-sets'
 import { SAVED_NAME_MAX_CHARS } from '../../../lib/aoe4-build-order/saved-builds'
+import { formatBuildOrderText } from '../../../lib/aoe4-build-order/parse-text'
 import { civCatalog } from '../../../lib/aoe4-build-order/civ-catalog'
-import { addToSetFailureMessage, addToSetPlan, bestBuildName, bestBuildOrder } from './search-add-to-set'
+import { addToSetFailureMessage, addToSetPlan, bestBuildName, bestBuildOrder, bestRoundTrips } from './search-add-to-set'
 
 const ids = (count: number) => Array.from({ length: count }, (_, i) => `id${i}`)
 
@@ -71,5 +72,27 @@ describe('bestBuildOrder', () => {
     it('converts an English text against the English catalog', () => {
         const converted = bestBuildOrder('start -> sheep', catalogs)
         expect(converted.ok && converted.order.civ).toBe('english')
+    })
+})
+
+describe('bestRoundTrips', () => {
+    const catalogs = { english: civCatalog('english'), abbasid: civCatalog('abbasid') }
+    const LOOSE = 'start -> sheep\nat 9 vils rally capital-town-center -> gold\nbuild house from wood then wood'
+    const canonical = bestBuildOrder(LOOSE, catalogs)
+    const CANONICAL = canonical.ok ? formatBuildOrderText(canonical.order) : ''
+    const trips = (text: string) => {
+        const converted = bestBuildOrder(text, catalogs)
+        if (!converted.ok) throw new Error('the text must convert')
+        return bestRoundTrips(text, converted.order)
+    }
+
+    it.each([
+        ['a text in the canonical form', true, CANONICAL],
+        ['a text with a blank line', false, CANONICAL.replace('\n', '\n\n')],
+        ['a text with a step in other spacing', false, CANONICAL.replace('start -> sheep', 'start  ->  sheep')],
+        ['a text with a trailing newline', false, `${CANONICAL}\n`],
+    ])('%s round-trips: %s', (_label, expected, text) => {
+        expect(CANONICAL.split('\n').length).toBeGreaterThan(2)
+        expect(trips(text)).toBe(expected)
     })
 })

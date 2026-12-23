@@ -50,8 +50,11 @@ import {
 } from '../../components/apps/aoe4-build-order/opened-sets-storage'
 import { createNamedBuild, loadNamedBuild } from '../../components/apps/aoe4-build-order/named-build-client'
 import { remember as rememberMyBuild } from '../../components/apps/aoe4-build-order/save-build'
+import { settleSearchMarks, shownSearchMarks } from '../../components/apps/aoe4-build-order/search-mark-state'
+import type { PageSearchMarks } from '../../components/apps/aoe4-build-order/search-mark-state'
 import { SearchPanel } from '../../components/apps/aoe4-build-order/search-panel'
-import { NOT_ADDED_MESSAGE, NOT_SAVED_MESSAGE, addToSetFailureMessage, addToSetPlan, bestBuildName, bestBuildOrder } from '../../components/apps/aoe4-build-order/search-add-to-set'
+import type { SearchLineMark } from '../../lib/aoe4-build-order/search/search-marks'
+import { NOT_ADDED_MESSAGE, NOT_SAVED_MESSAGE, addToSetFailureMessage, addToSetPlan, bestBuildName, bestBuildOrder, bestRoundTrips } from '../../components/apps/aoe4-build-order/search-add-to-set'
 import { createBuildSet, loadBuildSet, updateBuildSet } from '../../components/apps/aoe4-build-order/build-set-client'
 import {
     chartRunList,
@@ -221,6 +224,8 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
     const [searchOpened, setSearchOpened] = useState(false)
     const [searchRunning, setSearchRunning] = useState(false)
     const [adding, setAdding] = useState(false)
+    const [searchMarks, setSearchMarks] = useState<PageSearchMarks | null>(null)
+    const marksShown = useRef(false)
     const [addMessage, setAddMessage] = useState<string | null>(null)
     const setSaveAbort = useRef<AbortController | null>(null)
     const openSetRef = useRef(openSet)
@@ -383,6 +388,12 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
         })
         return () => controller.abort()
     }, [router.isReady])
+
+    useEffect(() => {
+        const settled = settleSearchMarks(searchMarks, marksShown.current, selected, text)
+        marksShown.current = settled.armed
+        if (settled.marks !== searchMarks) setSearchMarks(settled.marks)
+    }, [searchMarks, selected, text])
 
     function editText(next: string) {
         const reparsed = parseBuildOrderText(next)
@@ -633,16 +644,22 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
         document.querySelector<HTMLElement>(`[data-testid="${opener}"]`)?.focus()
     }
 
-    function applySearch(nextText: string, durationSeconds: number) {
+    function placeSearchMarks(next: PageSearchMarks) {
+        marksShown.current = false
+        setSearchMarks(next)
+    }
+
+    function applySearch(nextText: string, durationSeconds: number, marks: (SearchLineMark | null)[]) {
         if (busy) return
         const nextDuration = String(durationSeconds)
+        placeSearchMarks({ key: selected, text: nextText, lines: marks })
         editText(nextText)
         setDuration(nextDuration)
         setView('text')
         autoRun.flush({ text: nextText, duration: nextDuration, selected })
     }
 
-    async function addSearchBest(bestText: string, durationSeconds: number, formName: string) {
+    async function addSearchBest(bestText: string, durationSeconds: number, formName: string, marks: (SearchLineMark | null)[]) {
         if (busy) return
         const savedId = selectedEntry?.kind === 'mine' || selectedEntry?.kind === 'shared' ? selectedEntry.id : null
         const target = openSet !== null && openSetId !== null && setSecret !== null ? { key: openSet.key, id: openSetId, name: openSetEntry?.name ?? '', secret: setSecret, revision: openSet.revision } : null
@@ -667,6 +684,7 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
             setSecrets((known) => ({ ...known, [response.id]: response.editSecret }))
             const entry = savedMineEntry(response.id, name, { text: bestText, duration: String(durationSeconds) }, 1, catalogForText(catalogs, bestText).dataPatch)
             setEntries((list) => withCreatedEntry(list, entry, selectedRef.current))
+            if (bestRoundTrips(bestText, converted.order)) placeSearchMarks({ key: entryKey.named(response.id), text: bestText, lines: marks })
             const next = plan(response.id)
             if (next.kind === 'new-set') {
                 setSetPrefill({ name: '', picks: next.picks })
@@ -787,6 +805,7 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
                                     onChange={editText}
                                     errorLines={issueLines(clientIssues)}
                                     annotations={annotations}
+                                    searchMarks={shownSearchMarks(searchMarks, selected, text)}
                                     lines={parsed.ok ? parsed.lines : parsed.partial.lines}
                                     activeStep={activeStep}
                                     onActiveStepChange={onActiveStepChange}
@@ -817,7 +836,7 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
                                         durationSeconds={autoRun.durationError === null ? Number(duration) : null}
                                         createWorker={() => new Worker(new URL('../../components/apps/aoe4-build-order/search.worker.ts', import.meta.url))}
                                         onApply={applySearch}
-                                        onAddToSet={(bestText, durationSeconds, name) => void addSearchBest(bestText, durationSeconds, name)}
+                                        onAddToSet={(bestText, durationSeconds, name, marks) => void addSearchBest(bestText, durationSeconds, name, marks)}
                                         addToSet={{ adding, message: addMessage }}
                                         onRunningChange={setSearchRunning}
                                     />

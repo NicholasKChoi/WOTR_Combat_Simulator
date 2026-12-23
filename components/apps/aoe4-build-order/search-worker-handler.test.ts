@@ -185,6 +185,20 @@ describe('handleSearchStart best', () => {
         }
     })
 
+    it('posts each best row with the lineMap of its own point on every progress post and on done', () => {
+        const text = withBudget(HOUSES, 100)
+        const template = templateOf(text)
+        const { messages } = run(text)
+        const rows = messages.flatMap((message) => (message.type === 'progress' || message.type === 'done' ? message.progress.best : []))
+        expect(messages.filter((message) => message.type === 'done')).toHaveLength(1)
+        expect(rows.length).toBeGreaterThan(0)
+        for (const row of rows) {
+            const expansion = expandSearchTemplate(template, row.candidate.point)
+            expect(row.lineMap).toStrictEqual(expansion.ok ? expansion.lineMap : 'no lineMap')
+        }
+        expect(rows.some((row) => new Set(row.lineMap).size < row.lineMap.length)).toBe(true)
+    })
+
     it('leaves a rejected candidate out of best', () => {
         const text = withBudget(FEUDAL, 100)
         const { best } = done(run(text).messages).progress

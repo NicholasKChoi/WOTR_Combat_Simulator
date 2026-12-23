@@ -21,7 +21,7 @@ function insertBest(best: BestRow[], candidate: SearchCandidate, template: Searc
   if (at >= BEST_ROWS) return;
   const expanded = expandSearchTemplate(template, candidate.point);
   if (!expanded.ok) throw new Error(`candidate ${candidate.index} was scored but its expansion failed: ${expanded.reason}`);
-  best.splice(at, 0, { candidate, text: expanded.text });
+  best.splice(at, 0, { candidate, text: expanded.text, lineMap: expanded.lineMap });
   best.length = Math.min(best.length, BEST_ROWS);
 }
 

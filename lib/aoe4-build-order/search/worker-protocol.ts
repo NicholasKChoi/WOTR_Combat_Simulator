@@ -14,8 +14,8 @@ export type SearchWorkerMessage =
 export interface SearchProgress {
   evaluated: number;
   budget: number;
-  /** Up to `BEST_ROWS` accepted candidates, best score first, with their expanded build text. */
-  best: { candidate: SearchCandidate; text: string }[];
+  /** Up to `BEST_ROWS` accepted candidates, best score first, with their expanded build text and, per output line, the whole-template line it came from. */
+  best: { candidate: SearchCandidate; text: string; lineMap: number[] }[];
   rejected: { kind: CandidateRejection['kind']; count: number }[];
 }
 

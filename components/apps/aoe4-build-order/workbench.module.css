@@ -83,6 +83,7 @@
 }
 
 .annotations li {
+    position: relative;
     height: 1.5em;
     white-space: nowrap;
     overflow: hidden;
@@ -92,6 +93,16 @@
 .annotations li > span {
     font-size: calc(0.8 * var(--editor-font-size));
     font-variant-numeric: tabular-nums;
+}
+
+/* A bar along the cell's bottom edge, below the started time, which fills the 4.7ch width. */
+.lineMark {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: var(--bs-warning, #ffc107);
 }
 
 .annotations li[data-gutter-active='true'] {

@@ -32,6 +32,7 @@ class FakeWorker {
 
 const BODY = 'start -> sheep'
 const FORM: SearchForm = { ...DEFAULT_SEARCH_FORM, holes: [{ name: 'F', values: '5..10', start: '' }], durationText: '15:30', name: '  A  ' }
+const RUN_TEMPLATE = { durationSeconds: 930, name: 'A', form: FORM, body: BODY, formLines: composeSearchTemplate(FORM, BODY).formLines }
 const progressOf = (evaluated: number, budget = 50): SearchProgress => ({ evaluated, budget, best: [], rejected: [{ kind: 'age', count: evaluated }] })
 const issueAt = (line: number): TemplateIssue => ({ code: 'hole', message: 'bad hole', line })
 
@@ -62,7 +63,7 @@ describe('createSearchRun start', () => {
         expect(controller.getState()).toEqual({
             status: 'running',
             progress: { evaluated: 0, budget: 0, best: [], rejected: [] },
-            template: { durationSeconds: 930, name: 'A', form: FORM },
+            template: RUN_TEMPLATE,
         })
         expect(states).toHaveLength(1)
         controller.start(FORM, BODY)
@@ -81,6 +82,18 @@ describe('createSearchRun start', () => {
         const state = controller.getState()
         if (state.status !== 'running') throw new Error('expected running')
         expect(state.template.form).toEqual(FORM)
+    })
+
+    it('keeps the searched body and the composed formLines when the form is edited after start', () => {
+        const { controller } = harness()
+        const form: SearchForm = { ...FORM, holes: [{ ...FORM.holes[0] }] }
+        controller.start(form, BODY)
+        form.holes.push({ name: 'G', values: '1..2', start: '' })
+        form.durationText = '10:00'
+        const state = controller.getState()
+        if (state.status !== 'running') throw new Error('expected running')
+        expect(composeSearchTemplate(form, BODY).formLines).not.toBe(composeSearchTemplate(FORM, BODY).formLines)
+        expect(state.template).toMatchObject({ body: BODY, formLines: composeSearchTemplate(FORM, BODY).formLines })
     })
 
     it('gives durationSeconds 0 for a duration that does not parse', () => {
@@ -127,7 +140,7 @@ describe('createSearchRun messages', () => {
         last().emit({ type: 'progress', runId, progress: progressOf(4) })
         last().emit({ type: 'progress', runId, progress: progressOf(5) })
         last().emit({ type: 'error', runId, message: 'boom' })
-        expect(controller.getState()).toEqual({ status: 'failed', message: 'boom', progress: progressOf(5), template: { durationSeconds: 930, name: 'A', form: FORM } })
+        expect(controller.getState()).toEqual({ status: 'failed', message: 'boom', progress: progressOf(5), template: RUN_TEMPLATE })
         expect(last().terminated).toBe(1)
     })
 
@@ -198,7 +211,7 @@ describe('createSearchRun stop and dispose', () => {
         controller.start(FORM, BODY)
         last().emit({ type: 'progress', runId: last().posts[0].runId, progress: progressOf(6) })
         controller.stop()
-        expect(controller.getState()).toEqual({ status: 'stopped', progress: progressOf(6), stoppedBy: 'stopped', template: { durationSeconds: 930, name: 'A', form: FORM } })
+        expect(controller.getState()).toEqual({ status: 'stopped', progress: progressOf(6), stoppedBy: 'stopped', template: RUN_TEMPLATE })
         expect(last().terminated).toBe(1)
     })
 
@@ -253,7 +266,7 @@ describe('createSearchRun failures', () => {
         controller.start(FORM, BODY)
         last().emit({ type: 'progress', runId: last().posts[0].runId, progress: progressOf(6) })
         last().fail()
-        expect(controller.getState()).toEqual({ status: 'failed', message: 'The search could not start in this browser.', progress: progressOf(6), template: { durationSeconds: 930, name: 'A', form: FORM } })
+        expect(controller.getState()).toEqual({ status: 'failed', message: 'The search could not start in this browser.', progress: progressOf(6), template: RUN_TEMPLATE })
         expect(last().terminated).toBe(1)
     })
 

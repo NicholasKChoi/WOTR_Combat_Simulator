@@ -1,6 +1,8 @@
-import { createElement } from 'react'
+import { createElement, isValidElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { searchLineMarks } from '../../../lib/aoe4-build-order/search/search-marks'
 import type { TemplateIssue } from '../../../lib/aoe4-build-order/search/template'
 import { composeSearchTemplate, DEFAULT_SEARCH_FORM } from '../../../lib/aoe4-build-order/search/template-form'
 import type { SearchForm, SearchFormHole } from '../../../lib/aoe4-build-order/search/template-form'
@@ -16,12 +18,13 @@ const withHoles = (count: number): SearchForm => ({ ...DEFAULT_SEARCH_FORM, hole
 
 const EMPTY: SearchProgress = { evaluated: 5, budget: 20, best: [], rejected: [{ kind: 'stall', count: 5 }] }
 const WITH_ROW: SearchProgress = { ...EMPTY, best: [acceptedEntry(1, { F: 7 }, 321, [{ age: 2, reachedAt: 300 }])] }
-const template = (form: SearchForm) => ({ durationSeconds: 930, name: 'Mine', form })
+const PANEL_BODY = 'start -> sheep'
+const template = (form: SearchForm, body = PANEL_BODY) => ({ durationSeconds: 930, name: 'Mine', form, body, formLines: composeSearchTemplate(form, body).formLines })
 
-function view(patch: Partial<SearchPanelViewProps> = {}): string {
-    const props: SearchPanelViewProps = {
+function viewProps(patch: Partial<SearchPanelViewProps> = {}): SearchPanelViewProps {
+    return {
         form: DEFAULT_SEARCH_FORM,
-        body: 'start -> sheep',
+        body: PANEL_BODY,
         run: { status: 'idle' },
         moveIssues: [],
         focusedHole: null,
@@ -37,7 +40,10 @@ function view(patch: Partial<SearchPanelViewProps> = {}): string {
         onAddToSet: noop,
         ...patch,
     }
-    return renderToStaticMarkup(createElement(SearchPanelView, props))
+}
+
+function view(patch: Partial<SearchPanelViewProps> = {}): string {
+    return renderToStaticMarkup(createElement(SearchPanelView, viewProps(patch)))
 }
 
 const issuesState = (form: SearchForm, body: string, issues: TemplateIssue[], runForm: SearchForm = form): Partial<SearchPanelViewProps> => ({
@@ -173,6 +179,40 @@ describe('SearchPanelView controls', () => {
             expect(markup).toContain('data-testid="search-run"')
             expect(markup).not.toContain('search-stop"')
         }
+    })
+})
+
+type Props = Record<string, unknown> & { children?: ReactNode }
+
+// Walks the element tree the view returns, calling its function components (none uses a hook), and returns the props of the element with the test id.
+function propsOfTestId(node: ReactNode, testId: string): Props | null {
+    if (Array.isArray(node)) return node.map((child) => propsOfTestId(child, testId)).find((found) => found !== null) ?? null
+    if (!isValidElement(node)) return null
+    const element = node as ReactElement<Props>
+    if (element.props['data-testid'] === testId) return element.props
+    if (typeof element.type === 'function') return propsOfTestId((element.type as (props: Props) => ReactNode)(element.props), testId)
+    return propsOfTestId(element.props.children, testId)
+}
+
+describe('SearchPanelView Apply and Add to set marks', () => {
+    const RUN_FORM: SearchForm = { ...DEFAULT_SEARCH_FORM, holes: [{ name: 'F', values: '5..10', start: '' }], name: 'Mine' }
+    const RUN_BODY = 'start -> sheep\nat {F} vils rally capital-town-center -> gold'
+    const kept = template(RUN_FORM, RUN_BODY)
+    const best = { ...acceptedEntry(1, { F: 7 }, 321), lineMap: [kept.formLines + 1, kept.formLines + 2] }
+    const run: SearchRunState = { status: 'done', progress: { ...EMPTY, best: [best] }, stoppedBy: 'budget', template: kept }
+    const expected = searchLineMarks({ body: RUN_BODY, formLines: kept.formLines, lineMap: best.lineMap, point: { F: 7 }, holes: RUN_FORM.holes })
+
+    it('sends the best row text and the marks for the searched hole, though the form and body were edited after the run', () => {
+        expect(expected).toStrictEqual([null, { uses: [{ name: 'F', value: 7, values: '5..10' }] }])
+        const onApply = vi.fn()
+        const onAddToSet = vi.fn()
+        const edited = { ...RUN_FORM, holes: [{ name: 'G', values: '1..2', start: '' }] }
+        const element = SearchPanelView(viewProps({ run, form: edited, body: 'edited since', onApply, onAddToSet }))
+        const click = (testId: string) => (propsOfTestId(element, testId)?.onClick as () => void)()
+        click('search-apply')
+        click('search-add-to-set')
+        expect(onApply).toHaveBeenCalledExactlyOnceWith('build 1', 930, expected)
+        expect(onAddToSet).toHaveBeenCalledExactlyOnceWith('build 1', 930, 'Mine', expected)
     })
 })
 
