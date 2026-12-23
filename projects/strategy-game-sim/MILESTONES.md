@@ -471,4 +471,4 @@ Confirmed by the owner in chat 2026-12-22. Owner decisions: the browser lists ev
 | M20.4 | Per-hole scores: each hole row shows the best score found at each of its values, from every evaluated candidate (a worker-protocol field), not only the top 10 rows | code | SGS-276 | done |
 | M20.5 | After Apply or Add to set, the lines that came from holes are marked with the chosen value and the range searched, and the Search template (body and form) survives a reload on this browser | code | SGS-277, SGS-279 | done |
 | M20.6 | `docs/aoe4-build-order*.md` and the OpenAPI describe the set listing and the Search changes; unit tests cover each rule above; Playwright covers browsing to and opening an unowned set and a multi-hole search's highlight, counts and marks | code | SGS-273, SGS-274, SGS-275, SGS-276, SGS-277, SGS-278, SGS-279 | done |
-| M20.7 | Owner checks the changes on the PR previews and then production | evidence | owner | |
+| M20.7 | Owner checks the changes on the PR previews and then production | evidence | owner | done |
