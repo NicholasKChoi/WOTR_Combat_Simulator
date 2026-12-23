@@ -65,6 +65,7 @@ import {
     type SetOpenDeps,
 } from '../../components/apps/aoe4-build-order/set-open'
 import { memberOptions, sameMembers, type SetFormKind } from '../../components/apps/aoe4-build-order/set-form'
+import type { BrowseOpenOutcome } from '../../components/apps/aoe4-build-order/set-browser-model'
 import { SetMemberPicker } from '../../components/apps/aoe4-build-order/set-member-picker'
 import { useSetRuns } from '../../components/apps/aoe4-build-order/use-set-runs'
 import { DataPatchLine, OlderPatchNotice } from '../../components/apps/aoe4-build-order/data-patch'
@@ -142,6 +143,7 @@ interface SetOpenOptions {
     preferred?: string
     mine?: readonly string[]
     onOpened?: (opened: OpenedSet) => void
+    onSettled?: (outcome: 'opened' | 'not-found' | 'failed') => void
 }
 
 type EntryLoad = { status: 'ok'; entry: LibraryEntry } | { status: 'not-found' } | { status: 'failed' }
@@ -465,7 +467,7 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
         document.getElementById('build-order-select')?.focus()
     }
 
-    function startOpenSet(id: string, { preferred, mine = [], onOpened }: SetOpenOptions = {}) {
+    function startOpenSet(id: string, { preferred, mine = [], onOpened, onSettled }: SetOpenOptions = {}) {
         startChoose(
             (signal) => openBuildSet(id, setOpenDeps([...Object.keys(mySetSecrets), ...mine], refusedSets), signal, preferred),
             (opened) => {
@@ -473,12 +475,35 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
                     rememberOpenedSet(opened.set)
                     onOpened?.(opened.set)
                     autoRun.flush(showSet(opened.set))
+                    onSettled?.('opened')
                 } else if (opened.status !== 'aborted') {
                     if (opened.status === 'not-found') dropMissingSet(id)
                     setLoadError(SET_CHOOSE_ERRORS[opened.status])
+                    onSettled?.(opened.status)
                 }
             },
         )
+    }
+
+    function clearForChoose() {
+        setLoadError(null)
+        setSetMessage(null)
+        setSaveAbort.current?.abort()
+        setSaveAbort.current = null
+        setSetSaving(false)
+        chooseAbort.current?.abort()
+        chooseAbort.current = null
+        setChoosing(false)
+    }
+
+    function openFromBrowser(id: string): Promise<BrowseOpenOutcome> {
+        if (discardDeclined()) return Promise.resolve('declined')
+        clearForChoose()
+        return new Promise((resolve) => {
+            startOpenSet(id, { onSettled: resolve })
+            // An open the page aborts later (another choose) never settles, so the dialog is told.
+            chooseAbort.current?.signal.addEventListener('abort', () => resolve('aborted'))
+        })
     }
 
     function chooseEntry(key: string, onSetOpened?: (opened: OpenedSet) => void) {
@@ -488,14 +513,7 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
             document.getElementById('build-order-select')?.focus()
             return
         }
-        setLoadError(null)
-        setSetMessage(null)
-        setSaveAbort.current?.abort()
-        setSaveAbort.current = null
-        setSetSaving(false)
-        chooseAbort.current?.abort()
-        chooseAbort.current = null
-        setChoosing(false)
+        clearForChoose()
         if (entry.kind === 'template' || entry.kind === 'link' || entry.id === null) {
             autoRun.flush(showEntry(entry))
             return
@@ -698,6 +716,8 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
         },
         onSubmit: (request) => void (setForm === 'edit' ? saveEditedSet(request) : saveNewSet(request)),
         onCancel: closeSetForm,
+        mySetIds: new Set(Object.keys(mySetSecrets)),
+        onBrowseOpen: openFromBrowser,
     }
 
     return (

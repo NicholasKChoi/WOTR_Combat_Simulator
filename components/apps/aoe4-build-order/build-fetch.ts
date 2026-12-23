@@ -10,21 +10,29 @@ export interface JsonReply {
 
 export type FetchJsonResult<T> = { ok: true; value: T } | { ok: false; status: number | 'network' }
 
-export async function fetchJson<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<FetchJsonResult<T>> {
-    let response: Response
-    try {
-        response = await fetch(path, { headers: { Accept: 'application/json' }, signal })
-    } catch {
-        return { ok: false, status: 'network' }
-    }
-    if (response.status !== 200) return { ok: false, status: response.status }
+async function readReply(response: Response): Promise<JsonReply> {
     let body: unknown
     try {
         body = await response.json()
     } catch {
-        return { ok: false, status: 200 }
+        body = undefined
     }
-    const parsed = schema.safeParse(body)
+    return { status: response.status, retryAfter: response.headers.get('Retry-After'), body }
+}
+
+export async function getJson(path: string, signal?: AbortSignal): Promise<JsonReply> {
+    try {
+        return await readReply(await fetch(path, { headers: { Accept: 'application/json' }, signal }))
+    } catch {
+        return { status: null, retryAfter: null, body: undefined }
+    }
+}
+
+export async function fetchJson<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<FetchJsonResult<T>> {
+    const reply = await getJson(path, signal)
+    if (reply.status === null) return { ok: false, status: 'network' }
+    if (reply.status !== 200) return { ok: false, status: reply.status }
+    const parsed = schema.safeParse(reply.body)
     return parsed.success ? { ok: true, value: parsed.data } : { ok: false, status: 200 }
 }
 
@@ -39,22 +47,16 @@ export async function sendJson(
     init: { method: 'POST' | 'PUT' | 'PATCH'; headers?: Record<string, string>; body: unknown },
     signal?: AbortSignal,
 ): Promise<JsonReply> {
-    let response: Response
     try {
-        response = await fetch(path, {
-            method: init.method,
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers },
-            body: JSON.stringify(init.body),
-            signal,
-        })
+        return await readReply(
+            await fetch(path, {
+                method: init.method,
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers },
+                body: JSON.stringify(init.body),
+                signal,
+            }),
+        )
     } catch {
         return { status: null, retryAfter: null, body: undefined }
     }
-    let body: unknown
-    try {
-        body = await response.json()
-    } catch {
-        body = undefined
-    }
-    return { status: response.status, retryAfter: response.headers.get('Retry-After'), body }
 }

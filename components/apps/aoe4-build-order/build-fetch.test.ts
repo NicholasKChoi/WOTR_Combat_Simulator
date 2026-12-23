@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { fetchJson, loadJson, sendJson } from './build-fetch'
+import { fetchJson, getJson, loadJson, sendJson } from './build-fetch'
 import { lastCall, reply, stubFetch } from './fetch-test-helpers'
 
 const schema = z.object({ name: z.string() })
@@ -93,5 +93,32 @@ describe('sendJson', () => {
     ])('returns the reply for %s', async (_label, respond, signal, expected) => {
         stubFetch(respond)
         expect(await sendJson('/x', { method: 'POST', body }, signal)).toStrictEqual(expected)
+    })
+})
+
+describe('getJson', () => {
+    it('returns the status, Retry-After and parsed body of a reply of any status', async () => {
+        stubFetch(reply({ error: 'slow down' }, 429, { 'Retry-After': '30' }))
+        expect(await getJson('/x')).toStrictEqual({ status: 429, retryAfter: '30', body: { error: 'slow down' } })
+    })
+
+    it('keeps the status when the body is not JSON', async () => {
+        stubFetch(() => Promise.resolve(new Response('<html>', { status: 503 })))
+        expect(await getJson('/x')).toStrictEqual({ status: 503, retryAfter: null, body: undefined })
+    })
+
+    it('reports a rejecting fetch as status null', async () => {
+        stubFetch(() => Promise.reject(new TypeError('offline')))
+        expect(await getJson('/x')).toStrictEqual({ status: null, retryAfter: null, body: undefined })
+    })
+
+    it('requests the path with Accept: application/json and the given signal', async () => {
+        const fetch = stubFetch(reply(VALUE))
+        const signal = new AbortController().signal
+        await getJson('/x/y', signal)
+        const [url, init] = lastCall(fetch)
+        expect(url).toBe('/x/y')
+        expect(init.signal).toBe(signal)
+        expect(new Headers(init.headers).get('Accept')).toBe('application/json')
     })
 })
