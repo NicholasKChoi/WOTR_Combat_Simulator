@@ -14,7 +14,7 @@ export const BUILD_SET_LIST_MAX_SCANNED = 500;
 /** How long a filled summary list answers every query of its store, in milliseconds (Build sets routes). */
 export const BUILD_SET_LIST_CACHE_MS = 60_000;
 
-const QUERY_MAX_CHARS = 100;
+export const BUILD_SET_LIST_QUERY_MAX_CHARS = 100;
 // Sets summarized at once, so a full scan does not open hundreds of store reads together.
 const READ_BATCH = 25;
 
@@ -24,7 +24,7 @@ export const buildSetListQuerySchema = z.object(
     q: z
       .string({ error: 'must be a string' })
       .trim()
-      .max(QUERY_MAX_CHARS, { error: (found) => `${String(found.input).length} characters, more than ${QUERY_MAX_CHARS}` })
+      .max(BUILD_SET_LIST_QUERY_MAX_CHARS, { error: (found) => `${String(found.input).length} characters, more than ${BUILD_SET_LIST_QUERY_MAX_CHARS}` })
       .optional(),
     civ: z.enum(CIV_IDS, { error: `must be one of ${CIV_IDS.join(', ')}` }).optional(),
     cursor: z.string({ error: 'must be a string' }).regex(/^\d+$/, { error: 'must be decimal digits' }).optional(),

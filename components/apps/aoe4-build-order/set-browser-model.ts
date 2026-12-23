@@ -1,8 +1,8 @@
-import type { BuildSetListResponse, BuildSetSummary } from '../../../lib/aoe4-build-order/build-set-list'
+import { BUILD_SET_LIST_MAX_SCANNED, type BuildSetListResponse, type BuildSetSummary } from '../../../lib/aoe4-build-order/build-set-list'
 import { CIV_NAMES } from '../../../lib/aoe4-build-order/model'
 
 export const MISSING_BUILD = 'missing build'
-export const TRUNCATED_NOTE = 'Only the newest 500 sets are searched.'
+export const TRUNCATED_NOTE = `Only the newest ${BUILD_SET_LIST_MAX_SCANNED} sets are searched.`
 export const NO_MATCH_TEXT = 'No sets match'
 
 export type BrowseOpenOutcome = 'opened' | 'declined' | 'not-found' | 'failed' | 'aborted'

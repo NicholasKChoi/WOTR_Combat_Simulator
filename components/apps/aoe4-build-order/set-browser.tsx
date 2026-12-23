@@ -1,6 +1,7 @@
 import cn from 'classnames'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
+import { BUILD_SET_LIST_QUERY_MAX_CHARS } from '../../../lib/aoe4-build-order/build-set-list'
 import { CIV_IDS, CIV_NAMES, type CivId } from '../../../lib/aoe4-build-order/model'
 import { listBuildSets } from './build-set-client'
 import { wrapTab } from './dialog-tab-wrap'
@@ -20,7 +21,6 @@ import {
 } from './set-browser-model'
 import styles from './set-browser.module.css'
 
-const NAME_MAX_CHARS = 100
 const NAME_DEBOUNCE_MS = 300
 
 export interface SetBrowserProps {
@@ -148,7 +148,7 @@ export function SetBrowser({ mySetIds, busy, onOpenSet }: SetBrowserProps) {
                             data-testid="set-browser-name"
                             className="form-control"
                             type="text"
-                            maxLength={NAME_MAX_CHARS}
+                            maxLength={BUILD_SET_LIST_QUERY_MAX_CHARS}
                             value={name}
                             onChange={(e) => onNameChange(e.target.value)}
                             onKeyDown={onNameKey}

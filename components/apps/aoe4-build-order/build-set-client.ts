@@ -75,7 +75,7 @@ export async function loadBuildSet(id: string, signal?: AbortSignal): Promise<{ 
 
 const civSchema = z.enum(CIV_IDS)
 
-// Typed against the server's interface, so a field that drifts between the two is a type error here.
+// Typed against the server's interface, so a parsed shape that does not fit it is a type error here; a field the schema checks that the interface lacks is not.
 const listResponseSchema: z.ZodType<BuildSetListResponse> = z.object({
     sets: z.array(
         z.object({
