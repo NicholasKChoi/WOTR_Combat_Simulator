@@ -28,8 +28,8 @@ describe('applyPage', () => {
     const first = applyPage(NO_PAGES, { sets: [row('a'), row('b')], nextCursor: '2', truncated: false }, undefined)
 
     it('appends a page requested with a cursor and keeps the earlier rows', () => {
-        const next = applyPage(first, { sets: [row('c')], nextCursor: null, truncated: true }, '2')
-        expect(next).toStrictEqual({ rows: [row('a'), row('b'), row('c')], nextCursor: null, truncated: true })
+        const next = applyPage(first, { sets: [row('c')], nextCursor: '4', truncated: true }, '2')
+        expect(next).toStrictEqual({ rows: [row('a'), row('b'), row('c')], nextCursor: '4', truncated: true })
     })
 
     it('starts from an empty list for a request without a cursor, as a changed name or civ sends', () => {
