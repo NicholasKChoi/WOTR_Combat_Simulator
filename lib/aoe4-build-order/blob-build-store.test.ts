@@ -1,12 +1,15 @@
-import { BlobError, BlobNotFoundError, BlobPreconditionFailedError, del, get, head, put } from '@vercel/blob'
+import { BlobError, BlobNotFoundError, BlobPreconditionFailedError, del, get, head, list, put } from '@vercel/blob'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BLOB_SDK_RETRIES, createBlobBuildStore } from './blob-build-store'
 import { installBlobFake } from './blob-fake-test-helpers'
 
 vi.mock('@vercel/blob', async (importOriginal) => {
     const original = await importOriginal<typeof import('@vercel/blob')>()
-    return { ...original, put: vi.fn(), get: vi.fn(), head: vi.fn(), del: vi.fn() }
+    return { ...original, put: vi.fn(), get: vi.fn(), head: vi.fn(), del: vi.fn(), list: vi.fn() }
 })
+
+const sharedFake = () =>
+    installBlobFake({ put: vi.mocked(put), get: vi.mocked(get), head: vi.mocked(head), del: vi.mocked(del), list: vi.mocked(list) }, { BlobNotFoundError, BlobPreconditionFailedError })
 
 const STORE_ID = 'store_x'
 const ID = 'Zx3_k9-QaB0'
@@ -35,7 +38,7 @@ const counterPuts = () => vi.mocked(put).mock.calls.map(([key, body, options]) =
 
 // A counter blob seeded at etag "e0" on the shared fake; events logs each get and put by count.
 function counterBlob(initial: { windowStart: number; count: number } | null) {
-    const fake = installBlobFake({ put: vi.mocked(put), get: vi.mocked(get), head: vi.mocked(head), del: vi.mocked(del) }, { BlobNotFoundError, BlobPreconditionFailedError })
+    const fake = sharedFake()
     const events: string[] = []
     const storedCount = () => (fake.has(COUNTER_KEY) ? JSON.parse(fake.body(COUNTER_KEY) ?? 'null').count : undefined)
     if (initial !== null) fake.seed(COUNTER_KEY, JSON.stringify(initial), '"e0"')
@@ -61,6 +64,7 @@ beforeEach(() => {
     vi.mocked(get).mockReset().mockResolvedValue(null)
     vi.mocked(head).mockReset().mockRejectedValue(new BlobNotFoundError())
     vi.mocked(del).mockReset().mockResolvedValue(undefined)
+    vi.mocked(list).mockReset()
 })
 
 describe('createBlobBuildStore', () => {
@@ -287,7 +291,7 @@ describe('deleteNamed', () => {
 describe('build set methods over the Blob fake', () => {
     const SET_KEY = `preview/build-sets/${NAMED_ID}.json`
     const sets = () => {
-        const fake = installBlobFake({ put: vi.mocked(put), get: vi.mocked(get), head: vi.mocked(head), del: vi.mocked(del) }, { BlobNotFoundError, BlobPreconditionFailedError })
+        const fake = sharedFake()
         return { fake, blob: store() }
     }
 
@@ -326,6 +330,52 @@ describe('build set methods over the Blob fake', () => {
         await blob.deleteSet(NAMED_ID)
         expect(fake.has(SET_KEY)).toBe(false)
         await expect(blob.deleteSet(NAMED_ID)).resolves.toBeUndefined()
+    })
+
+    describe('listSetIds', () => {
+        const IDS = ['Aa3_k9-QaB0Nm3_k9-QaB0', 'Bb3_k9-QaB0Nm3_k9-QaB0', 'Cc3_k9-QaB0Nm3_k9-QaB0', 'Dd3_k9-QaB0Nm3_k9-QaB0', 'Ee3_k9-QaB0Nm3_k9-QaB0']
+        const setKey = (id: string) => `preview/build-sets/${id}.json`
+
+        it('follows the cursor across pages of this env prefix and orders the ids by uploadedAt, newest first', async () => {
+            const { fake, blob } = sets()
+            fake.listPageSize = 2
+            for (const id of IDS) fake.store(setKey(id), '{}')
+            const uploaded = [3, 5, 1, 4, 2]
+            IDS.forEach((id, index) => fake.setUploadedAt(setKey(id), new Date(uploaded[index] * 60_000)))
+            fake.store(`production/build-sets/${IDS[0]}.json`, '{}')
+            fake.store(NAMED_KEY, '{}')
+            expect(await blob.listSetIds()).toStrictEqual([IDS[1], IDS[3], IDS[0], IDS[4], IDS[2]])
+            expect(vi.mocked(list).mock.calls).toStrictEqual([
+                [{ prefix: 'preview/build-sets/', cursor: undefined, storeId: STORE_ID }],
+                [{ prefix: 'preview/build-sets/', cursor: '2', storeId: STORE_ID }],
+                [{ prefix: 'preview/build-sets/', cursor: '4', storeId: STORE_ID }],
+            ])
+        })
+
+        it('puts an overwritten set first, since the overwrite sets its uploadedAt again', async () => {
+            const { fake, blob } = sets()
+            for (const id of IDS.slice(0, 3)) fake.store(setKey(id), '{"revision":1}')
+            expect(await blob.listSetIds()).toStrictEqual([IDS[2], IDS[1], IDS[0]])
+            expect(await blob.replaceSet(IDS[0], '{"revision":2}', fake.etag(setKey(IDS[0]))!)).toBe('replaced')
+            expect(await blob.listSetIds()).toStrictEqual([IDS[0], IDS[2], IDS[1]])
+        })
+
+        it.each([
+            ['an id one character short', 'preview/build-sets/Aa3_k9-QaB0Nm3_k9-QaB.json'],
+            ['a well-formed id without .json', `preview/build-sets/${IDS[1]}`],
+            ['a well-formed id in a subfolder', `preview/build-sets/x/${IDS[1]}.json`],
+        ])('skips %s', async (_label, key) => {
+            const { fake, blob } = sets()
+            fake.store(setKey(IDS[0]), '{}')
+            fake.store(key, '{}')
+            expect(await blob.listSetIds()).toStrictEqual([IDS[0]])
+        })
+
+        it('propagates a list error', async () => {
+            sets()
+            vi.mocked(list).mockRejectedValueOnce(new Error('list down'))
+            await expect(store().listSetIds()).rejects.toThrow('list down')
+        })
     })
 
     it('keeps a set apart from the named build and saved build of the same id', async () => {

@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { BUILD_SETS_PATH, buildSetUrl, gatedTest, postBuildSet, putBuildSet } from './helpers'
 import { examples, expectBody, expectInvalid, expectValid, keys, referencedSchemaNames, responseExamples, schemas, spec } from './openapi-schemas'
 import { BUILD_SET_ID_PATTERN } from '../lib/aoe4-build-order/build-sets'
-import { SAVE_RATE_LIMIT } from '../lib/aoe4-build-order/save-rate-limit'
+import { LIST_RATE_LIMIT, SAVE_RATE_LIMIT } from '../lib/aoe4-build-order/save-rate-limit'
 import snapshot from '../data/aoe4-build-order/aoe4world/english.json'
 
 const test = gatedTest('build-sets-contract')
@@ -12,12 +12,14 @@ const WARM_UP_TIMEOUT_MS = 60_000
 test.describe.configure({ timeout: 60_000 })
 
 const BY_ID = `${BUILD_SETS_PATH}/{id}`
+const list = spec.paths[BUILD_SETS_PATH]?.get
 const create = spec.paths[BUILD_SETS_PATH]?.post
 const read = spec.paths[BY_ID]?.get
 const update = spec.paths[BY_ID]?.put
 const remove = spec.paths[BY_ID]?.delete
-const OPERATIONS = [create, read, update, remove]
-const SET_SCHEMAS = ['BuildSetRequest', 'BuildSet', 'CreateBuildSetResponse', 'UpdateBuildSetResponse']
+const OPERATIONS = [list, create, read, update, remove]
+const SET_SCHEMAS = ['BuildSetRequest', 'BuildSet', 'CreateBuildSetResponse', 'UpdateBuildSetResponse', 'BuildSetSummary', 'BuildSetListResponse']
+const SECRET_FIELDS = ['secretHash', 'editSecret', 'revision', 'dataPatch']
 
 const requestExample = create.requestBody.content['application/json'].examples.twoMembers.value
 const unused = 'AAAAAAAAAAAAAAAAAAAAAA'
@@ -36,15 +38,16 @@ test.beforeAll(async ({ request }) => {
 })
 
 test.describe('spec structure', () => {
-  test('has both build-sets paths with their four operations and the id pattern', () => {
-    expect(OPERATIONS.map((operation) => operation.operationId)).toEqual(['createBuildSet', 'getBuildSet', 'updateBuildSet', 'deleteBuildSet'])
-    expect(keys(spec.paths[BUILD_SETS_PATH])).toEqual(['post'])
+  test('has both build-sets paths with their five operations and the id pattern', () => {
+    expect(OPERATIONS.map((operation) => operation.operationId)).toEqual(['listBuildSets', 'createBuildSet', 'getBuildSet', 'updateBuildSet', 'deleteBuildSet'])
+    expect(keys(spec.paths[BUILD_SETS_PATH])).toEqual(['get', 'post'])
     expect(keys(spec.paths[BY_ID])).toEqual(['delete', 'get', 'parameters', 'put'])
     expect(spec.paths[BY_ID].parameters[0].schema.pattern).toBe(BUILD_SET_ID_PATTERN.source)
   })
 
   test('each operation declares exactly its statuses', () => {
     const documented: Record<string, string[]> = {
+      listBuildSets: ['200', '400', '405', '429', '503'],
       createBuildSet: ['201', '400', '405', '413', '429', '500', '503'],
       getBuildSet: ['200', '404', '405', '500', '503'],
       updateBuildSet: ['200', '400', '401', '403', '404', '405', '412', '413', '428', '429', '500', '503'],
@@ -53,12 +56,21 @@ test.describe('spec structure', () => {
     for (const operation of OPERATIONS) expect(keys(operation.responses), operation.operationId).toEqual(documented[operation.operationId])
   })
 
-  test('PUT needs the edit secret and If-Match; 401, 429 and GET carry their headers', () => {
+  test('PUT needs the edit secret and If-Match; 401, 429, the 200 of each GET and the collection 405 carry their headers', () => {
     expect(update.security).toEqual([{ editSecret: [] }])
     expect(update.parameters).toContainEqual(expect.objectContaining({ name: 'If-Match', in: 'header', required: true }))
     expect(update.responses['401'].headers['WWW-Authenticate'].schema.const).toBe('Bearer')
-    for (const operation of [create, update]) expect(operation.responses['429'].headers['Retry-After']).toBeDefined()
-    expect(read.responses['200'].headers['Cache-Control'].schema.const).toBe('no-store')
+    for (const operation of [list, create, update]) expect(operation.responses['429'].headers['Retry-After']).toBeDefined()
+    for (const operation of [list, read]) expect(operation.responses['200'].headers['Cache-Control'].schema.const).toBe('no-store')
+    for (const operation of [list, create]) expect(operation.responses['405'].headers.Allow.schema.const).toBe('GET, POST')
+  })
+
+  test('the list takes q, civ and cursor in the query, none required', () => {
+    expect(list.parameters.map((parameter: any) => [parameter.name, parameter.in, parameter.required])).toEqual([
+      ['q', 'query', false],
+      ['civ', 'query', false],
+      ['cursor', 'query', false],
+    ])
   })
 
   test('the POST and PUT prose and 413 descriptions state the byte rule and both framework replies', () => {
@@ -70,7 +82,7 @@ test.describe('spec structure', () => {
     }
   })
 
-  test('the four set schemas exist, are referenced and closed, and every property has a description', () => {
+  test('the six set schemas exist, are referenced and closed, every property has a description, and no list schema has a secret field', () => {
     const referenced = referencedSchemaNames()
     for (const name of SET_SCHEMAS) {
       expect(referenced.has(name), name).toBe(true)
@@ -80,6 +92,11 @@ test.describe('spec structure', () => {
       for (const [key, value] of Object.entries<any>(schemas[name].properties)) expect(value.description, `${name}.${key}`).toBeTruthy()
     }
     expect(keys(schemas.BuildSet.properties)).not.toContain('secretHash')
+    const member = schemas.BuildSetSummary.properties.members.items
+    expect(member.additionalProperties).toBe(false)
+    for (const fields of [keys(schemas.BuildSetSummary.properties), keys(member.properties)]) {
+      for (const field of SECRET_FIELDS) expect(fields).not.toContain(field)
+    }
     expect(schemas.BuildSet.properties.dataPatch).toEqual({ type: 'string', minLength: 1, maxLength: 32, description: expect.stringMatching(/\S/) })
     expect(keys(schemas.BuildSetRequest.properties)).not.toContain('dataPatch')
   })
@@ -158,12 +175,45 @@ test.describe('real responses against the spec', () => {
   })
 
   test('405 for methods no operation documents, with the Allow of each route', async ({ request }) => {
-    const onCreate = await request.get(BUILD_SETS_PATH, { timeout: 10_000 })
-    expect(onCreate.headers().allow).toBe('POST')
-    await expectBody(onCreate, 405, examples(create, '405').getOnCreate)
+    const onCollection = await request.delete(BUILD_SETS_PATH, { timeout: 10_000 })
+    expect(onCollection.headers().allow).toBe('GET, POST')
+    await expectBody(onCollection, 405, examples(create, '405').deleteOnCollection)
+    expect(examples(list, '405')).toEqual(examples(create, '405'))
     const onId = await request.post(buildSetUrl(unused), { timeout: 10_000 })
     expect(onId.headers().allow).toBe('GET, PUT, DELETE')
     await expectBody(onId, 405, examples(read, '405').postOnId)
+  })
+
+  test('200 for a list, valid against the spec and with no secret field', async ({ request }) => {
+    await createdSet(request)
+    const response = await request.get(BUILD_SETS_PATH, { timeout: 10_000 })
+    const text = await response.text()
+    expect(response.status(), text).toBe(200)
+    expect(response.headers()['cache-control']).toBe('no-store')
+    const body = JSON.parse(text)
+    expect(body.sets.length).toBeGreaterThan(0)
+    expectValid('BuildSetListResponse', body)
+    for (const field of SECRET_FIELDS) expect(text).not.toContain(field)
+  })
+
+  test('every list 400 example has a query that reproduces it', async ({ request }) => {
+    const queries: Record<string, Record<string, string>> = {
+      unknownCiv: { civ: 'french' },
+      cursorNotDigits: { cursor: 'next' },
+      qTooLong: { q: 'q'.repeat(101) },
+    }
+    expect(keys(queries)).toEqual(keys(examples(list, '400')))
+    for (const [name, params] of Object.entries(queries)) {
+      await expectBody(await request.get(BUILD_SETS_PATH, { params, timeout: 10_000 }), 400, examples(list, '400')[name])
+    }
+  })
+
+  test('429 with Retry-After on a list once the client spent its list limit, while it can still create a set', async ({ request }) => {
+    for (let count = 0; count < LIST_RATE_LIMIT.maxLists; count += 1) expect((await request.get(BUILD_SETS_PATH, { timeout: 10_000 })).status()).toBe(200)
+    const refused = await request.get(BUILD_SETS_PATH, { timeout: 10_000 })
+    expect(refused.headers()['retry-after']).toMatch(/^[0-9]+$/)
+    await expectBody(refused, 429, examples(list, '429').tooManyLists)
+    await createdSet(request)
   })
 
   test('413 for a body over 4096 bytes on POST and PUT', async ({ request }) => {

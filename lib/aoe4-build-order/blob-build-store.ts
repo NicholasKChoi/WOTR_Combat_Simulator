@@ -1,6 +1,6 @@
 // The Vercel Blob BuildStore. Credentials come from the function's OIDC token for storeId.
-import { BlobNotFoundError, BlobPreconditionFailedError, del, get, head, put } from '@vercel/blob';
-import { buildSetKey } from './build-sets';
+import { BlobNotFoundError, BlobPreconditionFailedError, del, get, head, list, put } from '@vercel/blob';
+import { buildSetKey, buildSetPrefix, setIdsNewestFirst } from './build-sets';
 import { nextCounter, type BuildStore, type PutResult, type StoredWithEtag } from './build-store';
 import { editableStoreMethods, type EditableMethods } from './editable-store';
 import { namedBuildKey } from './named-builds';
@@ -141,6 +141,18 @@ export function createBlobBuildStore(storeId: string, env: string): BuildStore {
         }
       }
       return 'contended';
+    },
+    // A list page is not in upload order, so every page is read before sorting.
+    async listSetIds() {
+      const prefix = buildSetPrefix(env);
+      const entries: { key: string; time: number }[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await list({ prefix, cursor, storeId });
+        for (const blob of page.blobs) entries.push({ key: blob.pathname, time: blob.uploadedAt.getTime() });
+        cursor = page.hasMore ? page.cursor : undefined;
+      } while (cursor !== undefined);
+      return setIdsNewestFirst(env, entries);
     },
     ...editableStoreMethods(editable((id) => namedBuildKey(env, id)), editable((id) => buildSetKey(env, id))),
   };

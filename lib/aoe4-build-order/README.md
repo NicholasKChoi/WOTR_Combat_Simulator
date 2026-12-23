@@ -102,19 +102,22 @@ Rules: [Route](../../docs/aoe4-build-order-format.md#route), with
 - `builds-routes.ts`: the save and read replies for saved builds, the error helpers every builds route reuses,
   and the create, read and write path (`EditableKind`) that the named-builds and build-sets replies share.
 - `named-builds-routes.ts`: the create, read, update, rename and delete replies for named builds.
-- `build-sets-routes.ts`: the create, read, update and delete replies for build sets.
+- `build-sets-routes.ts`: the create, list, read, update and delete replies for build sets.
+- `build-set-list.ts`: the set list: its query schema, the set summaries, the name and civ filters, offset
+  paging, the scan cap and the per-store cache that set creates and updates clear.
 - `saved-builds.ts`: the saved-build record, its content-addressed id, storage keys and the checks a save
   request must pass.
 - `named-builds.ts`: named-build ids, edit secrets, stored and public shapes, storage keys and header parsers.
-- `build-sets.ts`: the build-set record and bounds, its storage key and page path, and the checks a set request
-  must pass. Browser-safe.
+- `build-sets.ts`: the build-set record and bounds, its storage key, key prefix and page path, and the checks a
+  set request must pass. Browser-safe.
 - `build-store.ts`: the `BuildStore` interface, the memory and file stores and `buildStoreFromEnv`, which picks
-  the store for the environment. Named builds and build sets share the stores' keyed code.
+  the store for the environment. Named builds and build sets share the stores' keyed code; each store also lists
+  its set ids (`listSetIds`) and keeps the save and set-list rate counters.
 - `editable-store.ts`: `editableStoreMethods`, which maps one kind's keyed create, read, replace and delete onto
   the named-build and build-set methods of a `BuildStore`.
 - `blob-build-store.ts`: the Vercel Blob `BuildStore`.
-- `save-rate-limit.ts`: the per-client save limit, kept in the `BuildStore` as serverless instances share no
-  memory.
+- `save-rate-limit.ts`: the per-client save limit and set-list limit, each on its own counter kept in the
+  `BuildStore` as serverless instances share no memory.
 - `builds.ts`: `listBuilds`, the prebuilt build orders from `data/aoe4-build-order/builds/`.
 
 ### Build search

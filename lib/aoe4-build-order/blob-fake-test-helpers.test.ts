@@ -2,7 +2,7 @@ import { BlobNotFoundError, BlobPreconditionFailedError } from '@vercel/blob'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { installBlobFake } from './blob-fake-test-helpers'
 
-const mocks = { put: vi.fn(), get: vi.fn(), head: vi.fn(), del: vi.fn() }
+const mocks = { put: vi.fn(), get: vi.fn(), head: vi.fn(), del: vi.fn(), list: vi.fn() }
 const KEY = 'preview/builds/k.json'
 const bodyOf = async (key: string, options?: { useCache?: boolean }) => {
     const found = await mocks.get(key, options)
@@ -113,6 +113,37 @@ describe('the shared Blob fake', () => {
         await mocks.put(KEY, 'b', {})
         expect(fake.etag(KEY)).toBe('"e1"')
         expect(around).toHaveBeenCalledTimes(2)
+    })
+
+    describe('list', () => {
+        const listed = async (options: { prefix?: string; cursor?: string }) => {
+            const page = await mocks.list(options)
+            return { ...page, blobs: page.blobs.map((blob: { pathname: string; uploadedAt: Date }) => [blob.pathname, blob.uploadedAt.getTime()]) }
+        }
+
+        it('returns the keys under the prefix in pages of listPageSize, each with a cursor until the last', async () => {
+            for (const name of ['a', 'b', 'c']) await mocks.put(`preview/x/${name}`, name, {})
+            await mocks.put('preview/y/a', 'other prefix', {})
+            fake.listPageSize = 2
+            expect(await listed({ prefix: 'preview/x/' })).toStrictEqual({ blobs: [['preview/x/a', 1000], ['preview/x/b', 2000]], hasMore: true, cursor: '2' })
+            expect(await listed({ prefix: 'preview/x/', cursor: '2' })).toStrictEqual({ blobs: [['preview/x/c', 3000]], hasMore: false })
+        })
+
+        it('stamps an overwrite with a later uploadedAt, and setUploadedAt replaces it', async () => {
+            await mocks.put(KEY, 'a', {})
+            await mocks.put('preview/builds/other.json', 'b', {})
+            await mocks.put(KEY, 'c', { allowOverwrite: true })
+            expect((await listed({ prefix: KEY })).blobs).toStrictEqual([[KEY, 3000]])
+            fake.setUploadedAt(KEY, new Date(42))
+            expect((await listed({ prefix: KEY })).blobs).toStrictEqual([[KEY, 42]])
+        })
+
+        it('restores the default page size on reset', async () => {
+            fake.listPageSize = 1
+            fake.reset()
+            for (const name of ['a', 'b']) await mocks.put(`p/${name}`, name, {})
+            expect((await listed({ prefix: 'p/' })).hasMore).toBe(false)
+        })
     })
 
     describe('with the CDN cache', () => {

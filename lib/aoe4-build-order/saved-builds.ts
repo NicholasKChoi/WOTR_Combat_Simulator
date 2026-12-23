@@ -82,7 +82,7 @@ export function deploymentEnv(env: { VERCEL?: string; VERCEL_ENV?: string }): st
 
 /** The storage key of a saved build in a deployment env. */
 export const savedBuildKey = (env: string, id: string): string => `${env}/builds/${id}.json`;
-/** The storage key of a client's save-rate counter. */
+/** The storage key of a rate counter: a client's save counter under its client key, or its set-list counter under `list:<clientKey>`. */
 export const rateCounterKey = (env: string, clientKey: string): string => `${env}/rate-limit/${clientKey}.json`;
 /** The page path that opens a saved build (Saving a build and opening it by link). */
 export const savedBuildPath = (id: string): string => `/apps/aoe4-build-order?b=${id}`;

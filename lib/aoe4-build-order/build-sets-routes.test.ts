@@ -6,7 +6,8 @@ import { listBuilds } from './builds'
 import { editSecretHash, newEditSecret, type RandomBytes } from './named-builds'
 import { createNamedBuildReply } from './named-builds-routes'
 import { getterFor, rejectingGetter, withBroken } from './route-test-support'
-import { SAVE_RATE_LIMIT } from './save-rate-limit'
+import type { BuildSetListResponse } from './build-set-list'
+import { LIST_RATE_LIMIT, SAVE_RATE_LIMIT } from './save-rate-limit'
 import { rateCounterKey } from './saved-builds'
 import { buildOrderCatalog } from './schema'
 import { ENGLISH } from './test-helpers'
@@ -50,8 +51,11 @@ function backedStore() {
 type Source = BuildStore | (() => Promise<BuildStore>)
 const getter = (source: Source) => (typeof source === 'function' ? source : getterFor(source))
 
-function postSet(source: Source, body: unknown = SET, options: { method?: string; random?: RandomBytes; nowMs?: number } = {}) {
-    return createBuildSetReply({ method: options.method ?? 'POST', body, clientKey: CLIENT }, { store: getter(source), dataPatch: DATA_PATCH, nowMs: options.nowMs ?? NOW, random: options.random })
+function postSet(source: Source, body: unknown = SET, options: { method?: string; random?: RandomBytes; nowMs?: number; query?: unknown } = {}) {
+    return createBuildSetReply(
+        { method: options.method ?? 'POST', body, query: options.query ?? {}, clientKey: CLIENT },
+        { store: getter(source), dataPatch: DATA_PATCH, nowMs: options.nowMs ?? NOW, random: options.random },
+    )
 }
 
 interface SetRequest {
@@ -80,10 +84,15 @@ async function stored(store: BuildStore, body: unknown = SET) {
 }
 
 describe('createBuildSetReply', () => {
-    it('answers 405 with Allow: POST for any other method, never asking for the store', async () => {
+    it.each(['PUT', 'DELETE', 'PATCH'])('answers 405 with Allow: GET, POST for %s, never asking for the store', async (method) => {
         const source = getterFor(createMemoryBuildStore())
-        expect(await postSet(source, SET, { method: 'PUT' })).toStrictEqual({ status: 405, headers: { Allow: 'POST' }, body: { error: 'method PUT is not allowed; use POST' } })
+        expect(await postSet(source, SET, { method })).toStrictEqual({ status: 405, headers: { Allow: 'GET, POST' }, body: { error: `method ${method} is not allowed; use GET or POST` } })
         expect(source).not.toHaveBeenCalled()
+    })
+
+    it('ignores a query on a POST URL, even one a list would refuse', async () => {
+        const { store } = backedStore()
+        expect((await postSet(store, SET, { query: { civ: 'martian', cursor: 'x', q: 'q'.repeat(101) } })).status).toBe(201)
     })
 
     it.each([
@@ -408,6 +417,158 @@ describe('buildSetReply, PUT replaced', () => {
         const { store } = backedStore()
         const { id, editSecret } = await stored(store)
         expect(await putSet(withBroken(store, { replaceSet: () => Promise.reject(new Error('swap down')) }), id, editSecret)).toStrictEqual(STORAGE_DOWN)
+    })
+})
+
+const getSets = (source: Source, query: unknown = {}, nowMs = NOW) => postSet(source, undefined, { method: 'GET', query, nowMs })
+const listedNames = async (source: Source, query: unknown = {}, nowMs = NOW) => {
+    const reply = await getSets(source, query, nowMs)
+    expect(reply.status).toBe(200)
+    return (reply.body as BuildSetListResponse).sets.map((set) => set.name)
+}
+const listSlots = (backing: MemoryBacking) => backing.counters.get(rateCounterKey(ENV, `list:${CLIENT}`))?.count ?? 0
+
+describe('createBuildSetReply, GET', () => {
+    it('answers 200 with no-store and the listed sets, never revealing a secret field', async () => {
+        const { store } = backedStore()
+        const { id } = await stored(store)
+        const reply = await getSets(store)
+        expect(reply).toStrictEqual({
+            status: 200,
+            headers: { 'Cache-Control': 'no-store' },
+            body: {
+                sets: [{ id, name: SET.name, members: [{ id: A, name: null, civ: null }, { id: B, name: null, civ: null }], civs: [], updatedAt: new Date(NOW).toISOString() }],
+                nextCursor: null,
+                truncated: false,
+            },
+        })
+    })
+
+    it('answers an empty list for a store with no sets', async () => {
+        expect((await getSets(createMemoryBuildStore())).body).toStrictEqual({ sets: [], nextCursor: null, truncated: false })
+    })
+
+    it.each([
+        ['a civ outside CIV_IDS', { civ: 'french' }],
+        ['a cursor that is not digits', { cursor: 'abc' }],
+        ['a q of 101 characters', { q: 'q'.repeat(101) }],
+    ])('answers %s with 400 and issues before asking for the store', async (_label, query) => {
+        const source = getterFor(createMemoryBuildStore())
+        const reply = await getSets(source, query)
+        expect(reply.status).toBe(400)
+        expect((reply.body as { issues: unknown[] }).issues).toHaveLength(1)
+        expect(source).not.toHaveBeenCalled()
+    })
+
+    it('takes no list slot for a query refused with 400', async () => {
+        const { backing, store } = backedStore()
+        expect((await getSets(store)).status).toBe(200)
+        expect((await getSets(store, { cursor: '-1' })).status).toBe(400)
+        expect(listSlots(backing)).toBe(1)
+    })
+
+    it('ignores an unknown query parameter', async () => {
+        const { store } = backedStore()
+        await stored(store)
+        expect(await listedNames(store, { page: '2', q: 'feudal' })).toStrictEqual([SET.name])
+    })
+
+    it('answers 429 with Retry-After past LIST_RATE_LIMIT, on the list counter only', async () => {
+        const { backing, store, slots } = backedStore()
+        for (let index = 0; index < LIST_RATE_LIMIT.maxLists; index += 1) expect((await getSets(store)).status).toBe(200)
+        const listSetIds = vi.spyOn(store, 'listSetIds')
+        expect(await getSets(store, {}, NOW + 1_000)).toStrictEqual({ status: 429, headers: { 'Retry-After': '3599' }, body: { error: 'too many set lists from this client; try again later' } })
+        expect(listSetIds).not.toHaveBeenCalled()
+        expect([listSlots(backing), slots()]).toStrictEqual([LIST_RATE_LIMIT.maxLists, 0])
+        const { id, editSecret } = await stored(store)
+        expect((await putSet(store, id, editSecret)).status).toBe(200)
+    })
+
+    it('lists for a client that spent its save budget', async () => {
+        const { store } = backedStore()
+        for (let index = 0; index < SAVE_RATE_LIMIT.maxSaves; index += 1) await postSet(store)
+        expect((await postSet(store)).status).toBe(429)
+        expect(await getSets(store)).toMatchObject({ status: 200, body: { nextCursor: '20' } })
+    })
+
+    it.each([
+        ['listSetIds', { listSetIds: () => Promise.reject(new Error('down')) }],
+        ['getSet', { getSet: () => Promise.reject(new Error('down')) }],
+        ['getNamed', { getNamed: () => Promise.reject(new Error('down')) }],
+    ] as [string, Partial<BuildStore>][])('answers 503 when %s throws and caches nothing, so the next list reads the store', async (_label, broken) => {
+        quietErrors()
+        const { store } = backedStore()
+        await stored(store)
+        const failing = withBroken(store, broken)
+        expect(await getSets(failing)).toStrictEqual(STORAGE_DOWN)
+        Object.assign(failing, store)
+        expect(await listedNames(failing)).toStrictEqual([SET.name])
+    })
+})
+
+describe('the set list cache and set writes', () => {
+    it('shows a created set and a renamed set on the next list, within the cache time', async () => {
+        const { store } = backedStore()
+        const { id, editSecret } = await stored(store)
+        expect(await listedNames(store)).toStrictEqual([SET.name])
+        await stored(store, { name: 'Second set', members: [C] })
+        expect((await listedNames(store, {}, NOW + 1)).sort()).toStrictEqual([SET.name, 'Second set'])
+        expect((await putSet(store, id, editSecret, { body: { name: 'Renamed', members: [A] } })).status).toBe(200)
+        expect(await listedNames(store, {}, NOW + 2)).toStrictEqual(['Renamed', 'Second set'])
+    })
+
+    it.each([
+        ['a create refused with 429', async (store: BuildStore) => {
+            for (let index = 1; index < SAVE_RATE_LIMIT.maxSaves; index += 1) await store.bumpCounter(CLIENT, Math.floor(NOW / HOUR) * HOUR, SAVE_RATE_LIMIT.maxSaves)
+            return (await postSet(store, { name: 'Refused', members: [C] })).status
+        }, 429],
+        ['a PUT refused with 403', async (store: BuildStore, id: string) => (await putSet(store, id, OTHER_SECRET, { body: { name: 'Refused', members: [A] } })).status, 403],
+        ['a PUT refused with 412', async (store: BuildStore, id: string, secret: string) => (await putSet(store, id, secret, { ifMatch: '"7"', body: { name: 'Refused', members: [A] } })).status, 412],
+    ])('keeps the cached list after %s', async (_label, refuse, status) => {
+        quietErrors()
+        const { store } = backedStore()
+        const { id, editSecret } = await stored(store)
+        await getSets(store)
+        const listSetIds = vi.spyOn(store, 'listSetIds')
+        expect(await refuse(store, id, editSecret)).toBe(status)
+        expect(await listedNames(store, {}, NOW + 1)).toStrictEqual([SET.name])
+        expect(listSetIds).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['listSetIds', 'a create', 'Second set'],
+        ['getSet', 'a create', 'Second set'],
+        ['listSetIds', 'a PUT', 'Renamed'],
+        ['getSet', 'a PUT', 'Renamed'],
+    ] as const)('does not cache a cold fill held in %s while %s clears the cache', async (held, write, shown) => {
+        const { store } = backedStore()
+        const { id, editSecret } = await stored(store)
+        let release = () => {}
+        const gate = new Promise<void>((resolve) => (release = resolve))
+        let entered = () => {}
+        const inside = new Promise<void>((resolve) => (entered = resolve))
+        // Holds only the first call, so the write's own reads pass.
+        let holding = true
+        const heldOnce = <Args extends unknown[], Result>(call: (...args: Args) => Promise<Result>) => async (...args: Args) => {
+            if (holding) {
+                holding = false
+                entered()
+                await gate
+            }
+            return call(...args)
+        }
+        const gated = withBroken(store, held === 'getSet' ? { getSet: heldOnce(store.getSet) } : { listSetIds: heldOnce(store.listSetIds) })
+        const first = listedNames(gated)
+        await inside
+        const written = write === 'a create'
+            ? await createBuildSetReply({ method: 'POST', body: { name: 'Second set', members: [C] }, query: {}, clientKey: CLIENT }, { store: getterFor(gated), dataPatch: DATA_PATCH, nowMs: NOW })
+            : await putSet(gated, id, editSecret, { body: { name: 'Renamed', members: [A] } })
+        expect(written.status).toBe(write === 'a create' ? 201 : 200)
+        release()
+        await first
+        const listSetIds = vi.spyOn(gated, 'listSetIds')
+        expect(await listedNames(gated, {}, NOW + 1)).toContain(shown)
+        expect(listSetIds).toHaveBeenCalledOnce()
     })
 })
 

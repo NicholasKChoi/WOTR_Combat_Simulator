@@ -369,24 +369,26 @@ adapt the request and response.
   `dataPatch`); the id,
   so `?n=<id>` links, stays the same.
 - Creates, updates, renames, build-set creates and updates, and `POST /builds` saves share one per-client write
-  budget, `SAVE_RATE_LIMIT`. Reads and deletes cost nothing.
+  budget, `SAVE_RATE_LIMIT`. Reads and deletes cost nothing; a build-set list costs a slot of its own list limit
+  (Build sets routes), not of this budget.
 - `DELETE` exists outside production only, as for saved builds: in production, and when `VERCEL` is set without
   `VERCEL_ENV`, it is 405 with `Allow: GET, PUT, PATCH`.
 
 #### Build sets routes
 
 A build set is a name and 1 to 3 named-build ids that its creator can edit. `POST /api/aoe4-build-order/build-sets`
-(`createBuildSet`) stores one, and `GET`, `PUT` and `DELETE` `/api/aoe4-build-order/build-sets/{id}`
-(`getBuildSet`, `updateBuildSet`, `deleteBuildSet`) read, replace and remove it. Their logic is in
-`lib/aoe4-build-order/build-sets-routes.ts`, over the create, read and write path in `builds-routes.ts` that the
-named-builds routes use too; the record, its bounds and its request check are in `build-sets.ts`. The files under
-`pages/api/aoe4-build-order/build-sets/` only adapt the request and response.
+(`createBuildSet`) stores one, `GET /api/aoe4-build-order/build-sets` (`listBuildSets`) lists the stored sets, and
+`GET`, `PUT` and `DELETE` `/api/aoe4-build-order/build-sets/{id}` (`getBuildSet`, `updateBuildSet`,
+`deleteBuildSet`) read, replace and remove one. Their logic is in `lib/aoe4-build-order/build-sets-routes.ts`, over
+the create, read and write path in `builds-routes.ts` that the named-builds routes use too; the record, its bounds
+and its request check are in `build-sets.ts`, and the list, its query check and its cache in `build-set-list.ts`.
+The files under `pages/api/aoe4-build-order/build-sets/` only adapt the request and response.
 
 - The body of a create or update is `{ name, members }` and nothing else. The name is trimmed and must then be 1
   to 100 characters; `members` lists 1 to 3 distinct named-build ids (22 URL-safe characters each). An update
   replaces both, so a rename and a member change are one `PUT`.
-- The routes never read the members: an id that names no stored named build is accepted, and a member is resolved
-  when the set is opened.
+- A create, a read and an update never read the members: an id that names no stored named build is accepted, and
+  a member is resolved when the set is opened. Only the list reads them, for their names and civs.
 - A body that is not a JSON object is 400 with `request body: must be a JSON object`. Any other body is measured
   before its fields are checked: when the UTF-8 bytes of its JSON (`JSON.stringify` of the parsed body) are over
   4,096 (`BUILD_SET_MAX_BYTES`), it is 413 `{ error }` naming the size, even when a field is also invalid. Then a
@@ -407,11 +409,43 @@ named-builds routes use too; the record, its bounds and its request check are in
   400); then it takes a rate-limit slot (429); then whether the set exists (404), the secret (403) and the
   revision (412), and a write that lands between the read and the replace is 412. The 404, 403 and 412 after the
   slot still cost it. A success stores the next revision even when the name and members are unchanged.
-- Set creates and updates spend the write budget the named-build routes and `POST /builds` use; reads and
-  deletes cost nothing.
+- Set creates and updates spend the write budget the named-build routes and `POST /builds` use; reads of one
+  set and deletes cost nothing, and a list costs a slot of the list limit below, not of the write budget.
 - `DELETE` exists outside production only: in production, and when `VERCEL` is set without `VERCEL_ENV`, it is 405
-  with `Allow: GET, PUT`; elsewhere any other method gets `Allow: GET, PUT, DELETE`, and the create route
-  `Allow: POST`. Deleting a well-formed id with no set is 204.
+  with `Allow: GET, PUT`; elsewhere any other method gets `Allow: GET, PUT, DELETE`. On the collection route, any
+  method but `GET` and `POST` is 405 with `Allow: GET, POST`. Deleting a well-formed id with no set is 204.
+
+**Listing sets.** `GET /api/aoe4-build-order/build-sets?q=<text>&civ=<civ>&cursor=<offset>`, every parameter
+optional, answers 200 with `Cache-Control: no-store` and `{ sets, nextCursor, truncated }`:
+
+- Each entry of `sets` is `{ id, name, members, civs, updatedAt }`. `members` keeps the set's member order, each
+  `{ id, name, civ }` from the member's stored named build: its `buildOrder.name` and `buildOrder.civ`. A member
+  the store no longer holds, whose stored text is not JSON, or that fails its schema is listed with `name: null`
+  and `civ: null`, and the set stays. `civs` holds the distinct non-null member civs in `CIV_IDS` order. An entry
+  never has the secret hash, the edit secret, the revision or `dataPatch`.
+- A set deleted between the key listing and its read, a set whose stored text is not JSON and a set that fails
+  its schema are left out. Any other failure to list the keys or to read a set or a member is a 503 `{ error }`.
+- The query is checked first: `q` is trimmed and must then be at most 100 characters, and an empty `q` filters
+  nothing; `civ` must be one of `CIV_IDS`; `cursor` must be decimal digits. Other parameters are ignored. A bad
+  query is 400 with an issue per bad parameter, before the store is read or a list slot is taken.
+- `q` keeps the sets whose name, or the name of any member, contains it, ignoring case. `civ` keeps the sets whose
+  `civs` include it, so a set with no readable member never matches a civ.
+- Sets are ordered by `updatedAt`, newest first, then by id. `cursor` is the offset into that order after the
+  filters, `BUILD_SET_LIST_PAGE_SIZE` (20) sets a page; `nextCursor` is the offset of the next page, or `null` on
+  the last one. A cursor at or past the end gives `sets: []` and `nextCursor: null`.
+- The server summarizes at most `BUILD_SET_LIST_MAX_SCANNED` (500) sets, the first ones `listSetIds` returns (the
+  newest writes, see Storage), and `truncated` is true when the store holds more.
+- Each server instance keeps the full summary list, before the filters, for `BUILD_SET_LIST_CACHE_MS` (60 s)
+  from the time it was filled, and answers every query from it. A successful set create or update clears it on
+  the instance that served the write, so the next list there reads the store; another instance can show a new or
+  renamed set up to 60 s late. A delete does not clear it, so a deleted set can be listed for up to 60 s and then
+  gives 404 when opened. A list whose reads were already in flight when a write cleared the list does not fill it.
+  A failed list fills nothing.
+- A cursor is read against the list as it stands, so a set can repeat or be skipped across pages when the list is
+  refilled between two pages.
+- A list costs one slot of `LIST_RATE_LIMIT`, 120 lists per client per hour, counted on its own counter, apart from
+  the write budget: a client at its list limit can still create and update sets, and a client at its save limit
+  can still list. The request past the limit is 429 `{ error }` with `Retry-After`.
 
 ## Storage
 
@@ -419,8 +453,9 @@ The builds, named-builds and build-sets routes read and write through the `Build
 `lib/aoe4-build-order/build-store.ts`. It has three implementations: a memory store and a file store in
 `build-store.ts`, and the Vercel Blob store in `blob-build-store.ts`. Every store prefixes the keys it writes
 with its env: `<env>/builds/<id>.json` for saved builds, `namedBuildKey` for named builds, `buildSetKey`
-(`<env>/build-sets/<id>.json`) for build sets and `<env>/rate-limit/<client>.json` for save counters. Each kind
-has its own prefix, so a set id equal to a named-build id addresses a different record.
+(`<env>/build-sets/<id>.json`) for build sets, and `<env>/rate-limit/<client>.json` for save counters and
+`<env>/rate-limit/list:<client>.json` for set-list counters. Each kind has its own prefix, so a set id equal to a
+named-build id addresses a different record.
 
 **Choosing the store.** `buildStoreFromEnv` picks the store from the environment:
 
@@ -445,6 +480,12 @@ the same keyed code under its own prefix:
   its etag is still the one given, and never re-read the etag to try again. A changed etag or an absent record
   gives `conflict`, except that the Blob store gives `replaced` when its read-back (below) shows the JSON it sent.
 - `deleteNamed` and `deleteSet` remove the record, and resolve when it is already absent.
+- `listSetIds` returns the ids of the store's own env's build sets, the keys under `<env>/build-sets/`, newest
+  write first: the memory store in reverse write order (a replace counts as a write), the file store by file
+  modification time and the Blob store by `uploadedAt`, both newest first. A key that is not `<id>.json` for a
+  well-formed set id is skipped, and the file store gives `[]` when the directory does not exist. The Blob store
+  calls `list` with the prefix and follows its `cursor` until `hasMore` is false, then sorts, since a page is not
+  in upload order.
 
 **Blob store.**
 
@@ -464,8 +505,10 @@ the same keyed code under its own prefix:
   already set. `@vercel/blob` reads it as the retry count of each `put`, `head` and `del` call (default 10);
   `get` makes a single request.
 
-**Save limit.** `save-rate-limit.ts` owns the per-client save limit (`SAVE_RATE_LIMIT`), and its counter
-lives in the store. `bumpCounter` returns the new count, `refused` or `contended`:
+**Save and list limits.** `save-rate-limit.ts` owns the per-client save limit (`SAVE_RATE_LIMIT`, taken by
+`takeSaveSlot`) and the set-list limit (`LIST_RATE_LIMIT`, taken by `takeListSlot` on the counter key
+`list:<client>`), both fixed windows of one hour, and their counters live in the store. `bumpCounter` returns the
+new count, `refused` or `contended`:
 
 - `nextCounter` in `build-store.ts` is the one counter step every store calls. A save past the limit is
   `refused` and writes nothing, so the stored count never passes the limit.
