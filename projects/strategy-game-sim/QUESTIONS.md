@@ -26,15 +26,17 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q196
+next: Q197
 
-## Q195: Rebase conflicting PRs #284 and #285 onto main, then merge them
+## Q196: Rebase PRs #284 and #285 by hand (or approve setting rows to in_review)?
 kind: handoff
 blocks: SGS-276 (Best score per hole value), SGS-277 (Search template survives a reload)
-options: A) Done: rebased and merged by hand | B) Not now
+options: A) Done: rebased and merged by hand | B) Approve: set both rows to in_review so the next pass rebases them | C) Not now
+followup: Q195
 thread: 1585363666520375576
 
-PRs #284 (SGS-276) and #285 (SGS-277) cleared every gate and were un-drafted by Auto-merge, but their squash merge failed: both conflict textually with main after #283 merged (search-panel.tsx, aoe4-page-search.spec.ts, search-panel.module.css). rebases.py refuses them because their rows are awaiting_merge, not in_review, so no pass can rebase them.
-- Needs a rebase of sgs-276-hole-best-scores and sgs-277-search-template-storage onto main, then re-merge (SGS-279 waits on neither).
+Your question on Q195 was a fair bug: filed as code-factory#398. rebases.py/rebase.sh refuse awaiting_merge rows so the human is not force-pushed under, but here Auto-merge itself un-drafted them, so nothing can ever rebase them.
+- #284 and #285 are still DIRTY against main (search-panel.tsx, aoe4-page-search.spec.ts, search-panel.module.css).
+- No pass will rebase them until #398 is fixed or you do it by hand.
 
 ### Answer
