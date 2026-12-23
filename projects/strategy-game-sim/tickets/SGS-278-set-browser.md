@@ -75,3 +75,12 @@ flowchart LR
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-23 (review)
+Source: reports/SGS-278-review-4.md; passed tips: none; bounced tip: 3b7b223666fae44f315d4f114b1aa8aa57de5875
+
+### Required fixes
+- [ ] components/apps/aoe4-build-order/set-browser-model.ts:5 - import `BUILD_SET_LIST_MAX_SCANNED` from `../../../lib/aoe4-build-order/build-set-list` and define `TRUNCATED_NOTE` as `` `Only the newest ${BUILD_SET_LIST_MAX_SCANNED} sets are searched.` `` instead of the literal 500.
+- [ ] components/apps/aoe4-build-order/set-browser.tsx:23 - drop the local `NAME_MAX_CHARS = 100`. In `lib/aoe4-build-order/build-set-list.ts:17` export the limit as `BUILD_SET_LIST_QUERY_MAX_CHARS` (the schema at :27 uses it unchanged) and pass it as the name field's `maxLength`.
+- [ ] components/apps/aoe4-build-order/build-set-client.ts:78 - (text) replace the comment line with exactly:
+  `// Typed against the server's interface, so a parsed shape that does not fit it is a type error here; a field the schema checks that the interface lacks is not.`

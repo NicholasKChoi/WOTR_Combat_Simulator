@@ -26,4 +26,15 @@ Detail goes in the research report. Each item has this shape:
     ### Answer
     <the owner's answer; empty while open>
 
-next: Q195
+next: Q196
+
+## Q195: Rebase conflicting PRs #284 and #285 onto main, then merge them
+kind: handoff
+blocks: SGS-276 (Best score per hole value), SGS-277 (Search template survives a reload)
+options: A) Done: rebased and merged by hand | B) Not now
+thread: 1585363666520375576
+
+PRs #284 (SGS-276) and #285 (SGS-277) cleared every gate and were un-drafted by Auto-merge, but their squash merge failed: both conflict textually with main after #283 merged (search-panel.tsx, aoe4-page-search.spec.ts, search-panel.module.css). rebases.py refuses them because their rows are awaiting_merge, not in_review, so no pass can rebase them.
+- Needs a rebase of sgs-276-hole-best-scores and sgs-277-search-template-storage onto main, then re-merge (SGS-279 waits on neither).
+
+### Answer

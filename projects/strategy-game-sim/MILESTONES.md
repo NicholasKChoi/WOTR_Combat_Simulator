@@ -465,7 +465,7 @@ Confirmed by the owner in chat 2026-12-22. Owner decisions: the browser lists ev
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M20.1 | Set listing API: a paged `GET` of build sets the server holds, with a name search and a civ filter (from the members' civs), returning id, name, member names and civs, and `updatedAt`, never the edit secret or its hash; rate-limited like the other reads | code | SGS-273 | |
+| M20.1 | Set listing API: a paged `GET` of build sets the server holds, with a name search and a civ filter (from the members' civs), returning id, name, member names and civs, and `updatedAt`, never the edit secret or its hash; rate-limited like the other reads | code | SGS-273 | done |
 | M20.2 | Set browser on the page: a browse/search surface lists sets (excluding the ones in My sets), filters by name and civ, and opens the picked set as the `?s=` link does today; an opened set is remembered on this browser as an opened set until removed | code | SGS-274, SGS-278 | |
 | M20.3 | Search hole readability: focusing a hole row highlights its `{NAME}` uses in the template body and the row shows its use count; the total combination count shows beside the budget | code | SGS-275 | |
 | M20.4 | Per-hole scores: each hole row shows the best score found at each of its values, from every evaluated candidate (a worker-protocol field), not only the top 10 rows | code | SGS-276 | |

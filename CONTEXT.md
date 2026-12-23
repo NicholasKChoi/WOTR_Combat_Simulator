@@ -29,6 +29,7 @@ this list only names the surfaces.
 - AoE4 M11 surfaces (SGS-200, beside design/M11.md): `waitDetailText` in `lib/aoe4-build-order/wait-detail.ts` (the wait reason text); `unitLineSeries` and `unitUpgradeDots` in `components/apps/aoe4-build-order/result-series.ts`; `MarkerControl` in `components/apps/aoe4-build-order/chart-legend.tsx` and `chart-markers.ts` (the one marker control for every chart).
 - AoE4 build sets (SGS-225, beside design/M14.md): `createSetFixture(request, builds, client?)` in `acceptance/helpers.ts` (the set fixture the M14 chart and compare specs use); set library surfaces `setEntry`, `mySetEntries`, `BUILD_SET_QUERY_KEY` in `components/apps/aoe4-build-order/`.
 - AoE4 compare table (SGS-227, beside design/M14.md): `compareTable`, `CompareRun` (with its `durationSeconds`) and the page's compare-run builder in `components/apps/aoe4-build-order/compare.ts`.
+- AoE4 search hole readability (SGS-275, beside design/M20.md): `holeUses`, `holeValueCount` and the combination-count helper in `lib/aoe4-build-order/search/template.ts`.
 - AoE4 page search (SGS-256, beside design/M17.md): `SearchPanel` and `createSearchRun` in `components/apps/aoe4-build-order/`; `composeSearchTemplate` in `lib/aoe4-build-order/search/template-form.ts`; `bestBuildName` and `addToSetPlan` in `components/apps/aoe4-build-order/search-add-to-set.ts`.
 
 ## Design docs
