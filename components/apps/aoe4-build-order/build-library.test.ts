@@ -9,6 +9,7 @@ import { textToBuildOrder } from '../../../lib/aoe4-build-order/text-to-build'
 import {
     LIBRARY_GROUPS,
     copyName,
+    groupEntries,
     entryKey,
     entryLabel,
     isEdited,
@@ -16,14 +17,17 @@ import {
     mineEntries,
     mySetEntries,
     namedEntry,
+    openedSetEntries,
     runName,
     savedMineEntry,
     setEntry,
+    shouldRememberOpenedSet,
     templateEntries,
     withCreatedEntry,
     withLoadedEntry,
     withMyBuilds,
     withMySets,
+    withOpenedSets,
     withRenamedEntry,
     type LibraryEntry,
 } from './build-library'
@@ -426,4 +430,103 @@ describe('withCreatedEntry', () => {
     function template2(): LibraryEntry {
         return templateEntries([{ name: 'T2', text: 'start -> boar' }])[0]
     }
+})
+
+describe('opened sets', () => {
+    const C_ID = 'c'.repeat(22)
+    const D_ID = 'd'.repeat(22)
+    const mineSet = (id: string, name: string) => setEntry({ id, name }, true)
+    const openedSet = (id: string, name: string) => setEntry({ id, name }, false)
+    const mySets = [{ id: ID }, { id: B_ID }]
+    const labelsOf = (entries: readonly LibraryEntry[]): string[] => entries.map((entry) => entryLabel(entry, false))
+
+    describe('openedSetEntries', () => {
+        it('reads each opened set as <name> (shared)', () => {
+            const entries = openedSetEntries([{ id: C_ID, name: 'Rush', openedAt: '2026-11-10T10:00:00Z' }], [])
+            expect(entries).toEqual([openedSet(C_ID, 'Rush')])
+            expect(labelsOf(entries)).toEqual(['Rush (shared)'])
+        })
+
+        it('leaves out an id that My sets holds', () => {
+            const opened = [
+                { id: ID, name: 'Also mine', openedAt: '2026-11-10T10:00:00Z' },
+                { id: C_ID, name: 'Rush', openedAt: '2026-11-10T09:00:00Z' },
+            ]
+            expect(openedSetEntries(opened, mySets).map((entry) => entry.id)).toEqual([C_ID])
+        })
+    })
+
+    describe('withOpenedSets', () => {
+        const stale = openedSet(C_ID, 'Stale')
+        const fresh = openedSet(D_ID, 'Fresh')
+
+        it('drops a remembered entry the new list lacks and adds the new one', () => {
+            expect(withOpenedSets([mineSet(ID, 'Mine'), stale], [fresh], null, mySets)).toEqual([mineSet(ID, 'Mine'), fresh])
+        })
+
+        it('keeps the open set even when the new list lacks it', () => {
+            expect(withOpenedSets([stale], [fresh], stale.key, mySets)).toEqual([stale, fresh])
+        })
+
+        it('lists an opened set the list already holds once', () => {
+            expect(withOpenedSets([stale], [{ ...stale, name: 'Renamed' }], stale.key, mySets)).toEqual([stale])
+        })
+
+        it('keeps a shared-reading entry that My sets holds, as a refused edit key leaves it', () => {
+            const refused = { ...mineSet(ID, 'Refused'), shared: true }
+            expect(withOpenedSets([refused], [], null, mySets)).toEqual([refused])
+        })
+
+        it('does not list an opened id as shared when the list holds it as mine', () => {
+            const mine = mineSet(C_ID, 'Mine now')
+            expect(withOpenedSets([mine], [openedSet(C_ID, 'Mine now')], null, [{ id: C_ID }])).toEqual([mine])
+        })
+
+        it('leaves entries of other kinds alone, even one that carries the shared flag', () => {
+            const list = [...templateEntries([{ name: 'T', text: 'start -> sheep' }]), libraryEntry({ key: entryKey.link(LINK_ID), kind: 'link', shared: true })]
+            expect(withOpenedSets(list, [], null, [])).toEqual(list)
+        })
+    })
+
+    describe('groupEntries', () => {
+        const build = [mineSet(ID, 'Mine one'), openedSet(C_ID, 'Opened'), mineSet(B_ID, 'Mine two')]
+        const mines = [mineSet(ID, 'Mine one'), mineSet(B_ID, 'Mine two')]
+        const list = templateEntries([{ name: 'T', text: 'start -> sheep' }])
+        const merged: [string, () => LibraryEntry[]][] = [
+            ['the My sets merge ran last', () => withMySets(withOpenedSets(list, [openedSet(C_ID, 'Opened')], null, []), mines, null)],
+            ['the opened merge ran last', () => withOpenedSets(withMySets(list, mines, null), [openedSet(C_ID, 'Opened')], null, [])],
+        ]
+
+        it.each(merged)('lists every My sets entry before every opened one when %s', (_label, merge) => {
+            expect(labelsOf(groupEntries(merge(), ['set']))).toEqual(['Mine one', 'Mine two', 'Opened (shared)'])
+        })
+
+        it('keeps the relative order inside each part', () => {
+            const two = [openedSet(D_ID, 'Opened later'), ...build]
+            expect(labelsOf(groupEntries(two, ['set']))).toEqual(['Mine one', 'Mine two', 'Opened later (shared)', 'Opened (shared)'])
+        })
+
+        it('leaves other groups in list order', () => {
+            const templatesBA = [libraryEntry({ key: 'template:B' }), libraryEntry({ key: 'template:A' })]
+            expect(groupEntries(templatesBA, ['template']).map((entry) => entry.key)).toEqual(['template:B', 'template:A'])
+        })
+    })
+
+    describe('shouldRememberOpenedSet', () => {
+        it('is true for a shared set that is not in stored My sets', () => {
+            expect(shouldRememberOpenedSet(openedSet(C_ID, 'Rush'), mySets)).toBe(true)
+        })
+
+        it('is false for a set that is in stored My sets', () => {
+            expect(shouldRememberOpenedSet(mineSet(ID, 'Mine'), mySets)).toBe(false)
+        })
+
+        it('is false for a set whose edit key was refused, which is still in stored My sets', () => {
+            expect(shouldRememberOpenedSet({ ...mineSet(ID, 'Refused'), shared: true }, mySets)).toBe(false)
+        })
+
+        it('is false for an entry that is not a set', () => {
+            expect(shouldRememberOpenedSet(libraryEntry({ key: entryKey.link(LINK_ID), kind: 'link', id: LINK_ID, shared: true }), [])).toBe(false)
+        })
+    })
 })

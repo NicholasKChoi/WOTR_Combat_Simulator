@@ -25,20 +25,29 @@ import {
     mineEntries,
     mySetEntries,
     namedEntry,
+    openedSetEntries,
     runName,
     savedMineEntry,
     setEntry,
+    shouldRememberOpenedSet,
     templateEntries,
     withCreatedEntry,
     withLoadedEntry,
     withMyBuilds,
     withMySets,
+    withOpenedSets,
     withRenamedEntry,
     type LibraryEntry,
 } from '../../components/apps/aoe4-build-order/build-library'
 import { type InitialBuildQuery, initialBuildQuery, nextBuildQuery } from '../../components/apps/aoe4-build-order/build-query'
 import { MY_BUILDS_STORAGE_KEY, myBuildsAvailable, readMyBuilds } from '../../components/apps/aoe4-build-order/my-builds-storage'
 import { MY_SETS_STORAGE_KEY, type MySetEntry, readMySets, upsertMySet } from '../../components/apps/aoe4-build-order/my-sets-storage'
+import {
+    OPENED_SETS_STORAGE_KEY,
+    readOpenedSets,
+    removeOpenedSet,
+    upsertOpenedSet,
+} from '../../components/apps/aoe4-build-order/opened-sets-storage'
 import { createNamedBuild, loadNamedBuild } from '../../components/apps/aoe4-build-order/named-build-client'
 import { remember as rememberMyBuild } from '../../components/apps/aoe4-build-order/save-build'
 import { SearchPanel } from '../../components/apps/aoe4-build-order/search-panel'
@@ -175,6 +184,8 @@ function withRereadMyBuilds(list: readonly LibraryEntry[], mine: readonly Librar
     return [...list.filter((entry) => entry.kind !== 'mine'), ...kept, ...fresh]
 }
 
+const idSet = (stored: readonly { id: string }[]): ReadonlySet<string> => new Set(stored.map((entry) => entry.id))
+
 function confirmDiscard(label: string): boolean {
     return window.confirm(`Discard your edits to "${label}"?`)
 }
@@ -196,6 +207,8 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
     const [secrets, setSecrets] = useState<Record<string, string>>({})
     const [openSet, setOpenSet] = useState<OpenSet | null>(null)
     const [mySetSecrets, setMySetSecrets] = useState<Record<string, string>>({})
+    const [openedIds, setOpenedIds] = useState<ReadonlySet<string>>(NO_SETS)
+    const [forgottenKey, setForgottenKey] = useState<string | null>(null)
     const [refusedSets, setRefusedSets] = useState<ReadonlySet<string>>(NO_SETS)
     const [setForm, setSetForm] = useState<SetFormKind | null>(null)
     const [setSaving, setSetSaving] = useState(false)
@@ -263,10 +276,13 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
         const storage = browserStorage()
         if (storage === null || !myBuildsAvailable(storage)) return
         const stored = readMyBuilds(storage)
-        const sets = mySetEntries(readMySets(storage))
-        setEntries((list) => withMySets(withMyBuilds(list, mineEntries(stored)), sets, null))
+        const storedSets = readMySets(storage)
+        const opened = readOpenedSets(storage)
+        const sets = mySetEntries(storedSets)
+        setEntries((list) => withOpenedSets(withMySets(withMyBuilds(list, mineEntries(stored)), sets, null), openedSetEntries(opened, storedSets), null, storedSets))
         setSecrets(secretsOf(stored))
-        setMySetSecrets(secretsOf(readMySets(storage)))
+        setMySetSecrets(secretsOf(storedSets))
+        setOpenedIds(idSet(opened))
     }, [])
 
     useEffect(() => {
@@ -289,6 +305,26 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
         window.addEventListener('storage', reread)
         return () => window.removeEventListener('storage', reread)
     }, [openSetKey, refusedSets])
+
+    useEffect(() => {
+        function reread(event: StorageEvent) {
+            if (event.key !== null && event.key !== OPENED_SETS_STORAGE_KEY) return
+            const storage = browserStorage()
+            if (storage === null || !myBuildsAvailable(storage)) return
+            const opened = readOpenedSets(storage)
+            const storedSets = readMySets(storage)
+            setEntries((list) => withOpenedSets(list, openedSetEntries(opened, storedSets), openSetKey, storedSets))
+            setOpenedIds(idSet(opened))
+        }
+        window.addEventListener('storage', reread)
+        return () => window.removeEventListener('storage', reread)
+    }, [openSetKey])
+
+    useEffect(() => {
+        if (forgottenKey === null || forgottenKey === openSetKey) return
+        setEntries((list) => list.filter((entry) => entry.key !== forgottenKey || entry.shared !== true))
+        setForgottenKey(null)
+    }, [forgottenKey, openSetKey])
 
     useEffect(() => {
         setSetForm(null)
@@ -333,9 +369,12 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
         void loading.then((loaded) => {
             if (controller.signal.aborted || loaded.status === 'aborted') return
             if (loaded.status === 'ok') {
-                if ('set' in loaded) showSet(loaded.set)
-                else showEntry(loaded.entry)
+                if ('set' in loaded) {
+                    rememberOpenedSet(loaded.set)
+                    showSet(loaded.set)
+                } else showEntry(loaded.entry)
             } else {
+                if (query.kind === 'set' && loaded.status === 'not-found') dropMissingSet(query.id)
                 setLoadError((query.kind === 'set' ? SET_LOAD_ERRORS : LOAD_ERRORS)[loaded.status])
             }
             setLoadEnded(true)
@@ -404,14 +443,40 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
         })
     }
 
+    function rememberOpenedSet(opened: OpenedSet) {
+        const storage = browserStorage()
+        if (storage === null || !shouldRememberOpenedSet(opened.entry, readMySets(storage))) return
+        const { sets, persisted } = upsertOpenedSet(storage, { id: opened.record.id, name: opened.record.name, openedAt: new Date().toISOString() })
+        if (persisted) setOpenedIds(idSet(sets))
+    }
+
+    function dropMissingSet(id: string) {
+        const storage = browserStorage()
+        if (storage !== null && readMySets(storage).some((set) => set.id === id)) return
+        if (storage !== null) setOpenedIds(idSet(removeOpenedSet(storage, id).sets))
+        setEntries((list) => list.filter((entry) => entry.key !== entryKey.set(id) || entry.shared !== true))
+    }
+
+    function forgetOpenSet() {
+        const storage = browserStorage()
+        if (openSet === null || openSetId === null || storage === null) return
+        setOpenedIds(idSet(removeOpenedSet(storage, openSetId).sets))
+        setForgottenKey(openSet.key)
+        document.getElementById('build-order-select')?.focus()
+    }
+
     function startOpenSet(id: string, { preferred, mine = [], onOpened }: SetOpenOptions = {}) {
         startChoose(
             (signal) => openBuildSet(id, setOpenDeps([...Object.keys(mySetSecrets), ...mine], refusedSets), signal, preferred),
             (opened) => {
                 if (opened.status === 'ok') {
+                    rememberOpenedSet(opened.set)
                     onOpened?.(opened.set)
                     autoRun.flush(showSet(opened.set))
-                } else if (opened.status !== 'aborted') setLoadError(SET_CHOOSE_ERRORS[opened.status])
+                } else if (opened.status !== 'aborted') {
+                    if (opened.status === 'not-found') dropMissingSet(id)
+                    setLoadError(SET_CHOOSE_ERRORS[opened.status])
+                }
             },
         )
     }
@@ -490,7 +555,10 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
 
     function rememberSet(entry: MySetEntry): boolean {
         const storage = browserStorage()
-        return storage !== null && myBuildsAvailable(storage) && upsertMySet(storage, entry).persisted
+        if (storage === null || !myBuildsAvailable(storage)) return false
+        const { persisted } = upsertMySet(storage, entry)
+        setOpenedIds(idSet(removeOpenedSet(storage, entry.id).sets))
+        return persisted
     }
 
     async function saveNewSet(request: BuildSetRequest) {
@@ -614,6 +682,8 @@ export default function AoE4BuildOrder({ builds, catalogs }: PageProps) {
         open: setForm,
         generation: setFormGeneration,
         canEdit: setSecret !== null,
+        canForget: openSetId !== null && openSetEntry?.shared === true && openedIds.has(openSetId),
+        onForget: forgetOpenSet,
         message: setMessage,
         unstored: openSet !== null && openSet.key === unstoredSetKey,
         options: memberOptions(

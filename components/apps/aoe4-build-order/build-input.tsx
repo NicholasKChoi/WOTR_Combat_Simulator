@@ -7,7 +7,7 @@ import type { CreateNamedBuildResponse, UpdateNamedBuildResponse } from '../../.
 import type { TextToBuildResult } from '../../../lib/aoe4-build-order/text-to-build'
 import type { AutoRunStatus, LiveInput } from './auto-run'
 import { autoRunStatusMessage } from './auto-run-status'
-import { LIBRARY_GROUPS, entryLabel, type LibraryEntry } from './build-library'
+import { LIBRARY_GROUPS, entryLabel, groupEntries, type LibraryEntry } from './build-library'
 import { CivSelect } from './civ-select'
 import { SaveBuild } from './save-build'
 import { SetForm, type MemberOption, type SetFormKind } from './set-form'
@@ -20,6 +20,8 @@ export interface SetControls {
     // Bumped to mount a fresh form even when one of the same kind is already open.
     generation?: number
     canEdit: boolean
+    canForget: boolean
+    onForget: () => void
     message: string | null
     unstored: boolean
     options: readonly MemberOption[]
@@ -99,7 +101,7 @@ export function BuildInput({ entries, selected, edited, onBuildSelect, duration,
                     onChange={(e) => onBuildSelect(e.target.value)}
                 >
                     {LIBRARY_GROUPS.map((group) => {
-                        const members = entries.filter((entry) => group.kind.includes(entry.kind))
+                        const members = groupEntries(entries, group.kind)
                         if (members.length === 0) return null
                         return (
                             <optgroup key={group.label} label={group.label}>
@@ -171,6 +173,11 @@ export function BuildInput({ entries, selected, edited, onBuildSelect, duration,
                     {sets.canEdit ? (
                         <button type="button" data-testid="edit-set" className="btn btn-outline-primary" disabled={busy} onClick={() => sets.onOpen('edit')}>
                             Edit set
+                        </button>
+                    ) : null}
+                    {sets.canForget ? (
+                        <button type="button" data-testid="forget-set" className="btn btn-outline-secondary" disabled={busy} onClick={sets.onForget}>
+                            Forget
                         </button>
                     ) : null}
                 </div>
