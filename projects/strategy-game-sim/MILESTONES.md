@@ -454,3 +454,21 @@ Confirmed by the owner in chat 2026-12-21 as drafted from `design/M18-criteria-d
 | M19.4 | Reference check: the aoe4guides Eco Wing 2TC build ships and simulates with Feudal within 15 s of the guide and its villager count | code | SGS-271 | done |
 | M19.5 | `docs/aoe4-build-order*.md` and the OpenAPI describe the Abbasid rules; unit tests cover each rule above; Playwright covers an Abbasid wing age-up build | code | SGS-266, SGS-267, SGS-268, SGS-269, SGS-270, SGS-271 | done |
 | M19.6 | Owner checks the changes on the PR previews and then production | evidence | owner | done |
+
+## M20: AoE4 set browser and Search readability
+
+**Outcome:** The owner can find and open a build set they do not own from the page, without a link, and a multi-hole search reads clearly: which template lines each hole drives, how many combinations there are, how each hole's values scored, and which lines of the applied build came from holes. Source: BACKLOG items (owner via session, 2026-12-15: set discovery; 2026-12-20: Search readability); picked by the owner in chat 2026-12-22.
+
+### Exit criteria
+
+Confirmed by the owner in chat 2026-12-22. Owner decisions: the browser lists every set the server holds (no listed flag); saving the template with a named build or set (backlog item part 5) is deferred to a later milestone.
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M20.1 | Set listing API: a paged `GET` of build sets the server holds, with a name search and a civ filter (from the members' civs), returning id, name, member names and civs, and `updatedAt`, never the edit secret or its hash; rate-limited like the other reads | code | | |
+| M20.2 | Set browser on the page: a browse/search surface lists sets (excluding the ones in My sets), filters by name and civ, and opens the picked set as the `?s=` link does today; an opened set is remembered on this browser as an opened set until removed | code | | |
+| M20.3 | Search hole readability: focusing a hole row highlights its `{NAME}` uses in the template body and the row shows its use count; the total combination count shows beside the budget | code | | |
+| M20.4 | Per-hole scores: each hole row shows the best score found at each of its values, from every evaluated candidate (a worker-protocol field), not only the top 10 rows | code | | |
+| M20.5 | After Apply or Add to set, the lines that came from holes are marked with the chosen value and the range searched, and the Search template (body and form) survives a reload on this browser | code | | |
+| M20.6 | `docs/aoe4-build-order*.md` and the OpenAPI describe the set listing and the Search changes; unit tests cover each rule above; Playwright covers browsing to and opening an unowned set and a multi-hole search's highlight, counts and marks | code | | |
+| M20.7 | Owner checks the changes on the PR previews and then production | evidence | owner | |
