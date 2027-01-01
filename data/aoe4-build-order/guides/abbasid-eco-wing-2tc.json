@@ -32,7 +32,7 @@
     { "id": "villagers-17", "at": 236, "kind": "villagers", "count": 17 },
     { "id": "stone-gatherers", "at": 236, "kind": "gatherers", "resource": "stone", "count": 5 },
     { "id": "second-town-center", "at": 275, "kind": "building", "building": "town-center", "event": "started",
-      "tolerance": { "value": 35, "cause": "guide-inconsistent", "reason": "The build starts the Town Center at the 21 villagers the guide counts at 4:35, but one Town Center making a villager every 20 s has 19 by then" } },
+      "tolerance": { "value": 35, "cause": "guide-inconsistent", "reason": "The build starts the Town Center at the 21 villagers the guide counts at 4:35, but one Town Center making a villager every 20 s has 19 by then and 21 at 5:00, and the run makes its 13th about 8 s late because the Economic Wing takes its food" } },
     { "id": "villagers-21", "at": 275, "kind": "villagers", "count": 21 }
   ],
   "notExpressed": [],

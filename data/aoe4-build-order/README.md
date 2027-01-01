@@ -465,8 +465,8 @@ On 2027-01-01 no source with a patch label was found that gives a different rate
   equal the values in `rules/base.json`, except berries at 0.66, the rate before update 12.0.1974. The build is too old to
   cite for the current patch.
 - The aoe4world villager entry, its page and the patch notes in [aoe4world/explorer](https://github.com/aoe4world/explorer)
-  (to patch 17.1.12388) give no base rate for these nodes. The one villager wood rate in those notes, 0.60, is listed
-  under a Knights Templar technology.
+  (to patch 17.1.12388) give no base rate for these nodes. The villager wood rates in those notes, 0.65 to 0.63 in
+  13.1.4420 and 0.63 to 0.60 in 15.1.6970, are listed for the Knights Templar only.
 
 ## Known data gaps
 

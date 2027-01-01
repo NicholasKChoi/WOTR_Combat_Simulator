@@ -74,7 +74,7 @@
     { "id": "castle", "at": 620, "kind": "age", "age": 3 },
     { "id": "villagers-47", "at": 620, "kind": "villagers", "count": 47 },
     { "id": "villagers-50", "at": 660, "kind": "villagers", "count": 50,
-      "tolerance": { "value": 3, "cause": "guide-approximate", "reason": "The simulator never idles a Town Center, so after Feudal the run makes villagers without the pauses of a played game" } }
+      "tolerance": { "value": 3, "cause": "guide-approximate", "reason": "After Feudal the run's Town Centers pause villagers only for the 20 s one of them researches Textiles, without the other pauses of a played game" } }
   ],
   "notExpressed": [
     "0:00: the scout brings sheep home; no action moves a scout",
