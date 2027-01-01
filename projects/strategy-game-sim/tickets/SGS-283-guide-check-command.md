@@ -71,3 +71,15 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2027-01-01 (review)
+Source: reports/SGS-283-review-4.md; passed tips: none; bounced tip: 50fecffa1e30bba412700de222c7c2f600a52640
+
+### Required fixes
+- [ ] lib/aoe4-build-order/guides/cli-run.test.ts:160 - Compare the repo file's modification time, not its contents. Add `statSync` to the `node:fs` import, replace line 154 with the first two lines below, and replace line 160 with the third:
+  ```ts
+  const writtenAt = () => statSync(path.join(root, SUMMARY_PATH), { throwIfNoEntry: false })?.mtimeMs
+  const before = writtenAt()
+  expect(writtenAt()).toBe(before)
+  ```
+  It must fail on this break: `scripts/guide-check.ts:9` `writeFile` also writes `new URL('../' + path, import.meta.url)`. Run the break in two states. With no `summary.json` in the repo, the value goes from `undefined` to a time. With a current `summary.json` already there (run `npm run guide-check -- --write` first), it goes from the old time to a later one. Record both, and delete the file afterwards. `summaryUnder` is then called only for the temporary directory.

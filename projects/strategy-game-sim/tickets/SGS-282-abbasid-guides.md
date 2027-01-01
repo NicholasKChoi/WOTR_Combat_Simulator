@@ -72,3 +72,11 @@ none
 - Underspecified: the ticket required both every line of the page in `build` and no step left unstarted, but the 3-4 TC page's closing line (100 villagers, then the Military Wing) can fall after the comparison run ends.
 - Changed: those closing-line steps stay in `build` and alone may end the run unstarted; every other step must start, which now also rules out a skipped step. The stone-and-wood builder note covers every Town Center.
 - Existing branch work: none (no branch).
+
+## Rework 1 - 2027-01-01 (review)
+Source: reports/SGS-282-review-6.md; passed tips: none; bounced tip: b5a967959e6da4447afade72b12ccce3fd4f78c0
+
+### Required fixes
+- [x] data/aoe4-build-order/guides/abbasid-3-4-tc.json:102 - Change the second farm step's `repeat` from 22 to 19, and replace the choice at line 145 with: "11:40: the villagers after 78 still go to food, so a second farm step has 19, which with the first 37 gives every villager on sheep a farm once there are 100 villagers"
+- [x] lib/aoe4-build-order/guides/guides.test.ts:45 - Delete the comment line "The 22 farms are for the villagers after the page's last count, 78." and the farm clause of `closesThreeFourTc` (line 49), leaving `pause` and `military-wing`. The assertion at line 110 must then fail when `abbasid-3-4-tc.json:102` `repeat` goes from 19 to 22: the unstarted list goes from `[]` to step 89 copies 20, 21 and 22. Precondition: the build reaches 100 villagers (827 s) before the run ends (1000 s), which holds. Record that break.
+- [x] data/aoe4-build-order/guides/abbasid-3-4-tc.json:136 - (text) Insert this entry in `choices` after the "1:40: ..." entry: "3:30: one wood villager builds the lumber camp and then the house, but no trigger waits for a building to finish, so both steps come at 16 villagers and each takes its own wood villager"
