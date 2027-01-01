@@ -488,7 +488,7 @@ Confirmed by the owner in chat 2027-01-01. Owner decisions: guides first, real g
 | M21.3 | Comparison report: one command runs every stored guide and prints, per checkpoint, the guide value, the simulated value, and the signed difference, plus a summary per guide and per checkpoint kind | code | SGS-280, SGS-283 | done |
 | M21.4 | Corrected numbers: a gather, walk, or build number changes only when at least two guides miss in the same direction or a better source is cited, and its `source` records the reason and patch; every number left alone keeps its `unverified` label. The prebuilt builds still meet their production floors | code | SGS-284 | done |
 | M21.5 | Tolerance: a test holds every checkpoint to its tolerance, including at least two guides that were not used to change a number. Defaults: 15 s and 1 villager up to Feudal, 30 s and 2 villagers after it; resources banked are reported, not enforced. A checkpoint may set its own tolerance with a written reason | code | SGS-284 | done |
-| M21.6 | The page and `docs/aoe4-build-order*.md` state how closely the simulator follows guides and on which patch, and say that it is not checked against real games; unit tests cover each rule above | code | SGS-283, SGS-284, SGS-285 | open |
+| M21.6 | The page and `docs/aoe4-build-order*.md` state how closely the simulator follows guides and on which patch, and say that it is not checked against real games; unit tests cover each rule above | code | SGS-283, SGS-284, SGS-285 | done |
 | M21.7 | Owner checks the changes on the PR previews and then production | evidence | owner | open |
 
 ### Delivery sequence
