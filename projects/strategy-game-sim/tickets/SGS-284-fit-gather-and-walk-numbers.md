@@ -95,3 +95,12 @@ none
 - Underspecified: the fit copied the design's rules without the definitions needed to run them (what a miss, a direction and a moved checkpoint are, how ties break, how exceptions count, which change a failed holdout undoes), and nothing tested the evidence, the exception sizes, the frozen guide builds or the floors.
 - Changed: Scope step 2 is now a deterministic procedure with evidence judged from the old numbers and a newest-first undo; new criteria test evidence, exception values, guide builds and floors; stale trip `source` texts are in Scope.
 - No branch exists yet, so no branch work is affected.
+
+## Rework 1 - 2027-01-01 (review, text)
+Source: reports/SGS-284-review-6.md; passed tips: none; bounced tip: 6acc5a58b97e3b318aaf9fc6f363017c987d9d67
+
+### Required fixes
+- [x] data/aoe4-build-order/guides/english-2tc.json:77 - (text) set the `reason` to exactly: "After Feudal the run's Town Centers pause villagers only for the 20 s one of them researches Textiles, without the other pauses of a played game"
+- [x] data/aoe4-build-order/guides/abbasid-3-4-tc.json:123 - (text) set the `reason` to exactly: "The guide adds 15 villagers in the 1:25 since 7:15, and its three Town Centers at 20 s a villager make about 13; the run makes 11, with its third Town Center done 0:20 later than the guide's"
+- [x] data/aoe4-build-order/guides/abbasid-eco-wing-2tc.json:35 - (text) set the `reason` to exactly: "The build starts the Town Center at the 21 villagers the guide counts at 4:35, but one Town Center making a villager every 20 s has 19 by then and 21 at 5:00, and the run makes its 13th about 8 s late because the Economic Wing takes its food"
+- [x] data/aoe4-build-order/README.md:468 - (text) replace the sentence "The one villager wood rate in those notes, 0.60, is listed under a Knights Templar technology." with exactly: "The villager wood rates in those notes, 0.65 to 0.63 in 13.1.4420 and 0.63 to 0.60 in 15.1.6970, are listed for the Knights Templar only." (wrap the lines as the file does)
