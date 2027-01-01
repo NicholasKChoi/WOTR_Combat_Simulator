@@ -42,11 +42,9 @@ describe('listGuides', () => {
 const townCenter = (at: number, instance: number, event: 'started' | 'completed') => ({ at, kind: 'building', building: 'town-center', instance, event })
 
 // The 3-4 TC page's closing line, villagers up to 100 and then the Military Wing, can fall after the run ends.
-// The 22 farms are for the villagers after the page's last count, 78.
 const closesThreeFourTc = (step: BuildStep) =>
     step.action === 'pause' ||
-    (step.action === 'research' && step.tech === 'military-wing') ||
-    (step.action === 'build' && step.building === 'farm' && step.repeat === 22)
+    (step.action === 'research' && step.tech === 'military-wing')
 
 describe.each([
     {

@@ -99,7 +99,7 @@
       { "trigger": { "kind": "villagers", "count": 68 }, "action": "rally", "producer": "capital-town-center", "to": "sheep" },
       { "trigger": { "kind": "villagers", "count": 68 }, "action": "rally", "producer": "town-center", "to": "sheep" },
       { "trigger": { "kind": "villagers", "count": 78 }, "action": "build", "building": "house", "from": "wood", "then": "wood" },
-      { "trigger": { "kind": "depleted", "node": "sheep" }, "action": "build", "reaction": true, "repeat": 22, "building": "farm", "from": "sheep", "then": "farm" },
+      { "trigger": { "kind": "depleted", "node": "sheep" }, "action": "build", "reaction": true, "repeat": 19, "building": "farm", "from": "sheep", "then": "farm" },
       { "trigger": { "kind": "villagers", "count": 88 }, "action": "build", "building": "house", "from": "wood", "then": "wood" },
       { "trigger": { "kind": "villagers", "count": 98 }, "action": "build", "building": "house", "from": "wood", "then": "wood" },
       { "trigger": { "kind": "villagers", "count": 100 }, "action": "pause", "producer": "capital-town-center" },
@@ -134,6 +134,7 @@
     "Triggers are the guide's villager counts and no step uses a guide time; a rally changes at the count just before the first villager it sends",
     "0:00: the six starting villagers are on sheep, and the mill builder leaves the sheep and then picks berries",
     "1:40: the guide's first house comes with villager 11, but 9 villagers and the scout already fill the starting 10 supply, so a sheep villager builds it at 8 villagers; villager 11 then builds the House of Wisdom from wood",
+    "3:30: one wood villager builds the lumber camp and then the house, but no trigger waits for a building to finish, so both steps come at 16 villagers and each takes its own wood villager",
     "4:40 and later: a rally names one building type, so each is set on the Capital Town Center and on the other Town Centers",
     "5:00, 6:45 and 8:05: a build step takes its builders from one resource, so 2, 4 and 4 wood villagers move to stone first and all 10 builders come from stone",
     "5:30, 7:15 and 8:40: a finished building sends its builders to one resource, so they go back to stone, stone and gold, and a move then sends 4 to wood",
@@ -142,7 +143,7 @@
     "10:00: \"food, wood, gold in turn\" is a rally change at each villager count from 44 to 57; the line's totals do not follow from that (food up 6, wood 1, gold 5, stone 2), so its words are followed",
     "10:00: Culture Wing follows those rallies and has no trigger, because its cost is the 1200 food and 600 gold the line names",
     "11:40: the guide gives only the split, not where villagers 59 to 78 go, so 5 go to wood, then 5 to gold, then 10 to food, and the food rally stays for the villagers after them",
-    "11:40: the villagers after 78 still go to food, so a second farm step has 22, one for each villager up to 100; it only carries out the closing line, and its copies with no sheep villager left stay unstarted",
+    "11:40: the villagers after 78 still go to food, so a second farm step has 19, which with the first 37 gives every villager on sheep a farm once there are 100 villagers",
     "11:40: every Town Center makes villagers by default and stops at 100, so a pause at 100 villagers on each building type stands for \"up to 100\", and Military Wing follows it with no trigger"
   ]
 }
