@@ -335,7 +335,24 @@ test.describe('AoE4 page help modal', () => {
     }
   })
 
-  test('the warn swatch matches a still-waiting run cell and the fourth section names the wait forms', async ({ page, request }) => {
+  test('the accuracy section shows its heading, that real games are not checked, and the committed Feudal and Castle misses', async ({ page }) => {
+    const misses = [
+      ['Feudal', summary.feudal.largestMissSeconds],
+      ['Castle', summary.castle.largestMissSeconds],
+    ] as const
+    await openPage(page)
+    await openHelp(page)
+    const accuracy = sections(page).last()
+    await accuracy.scrollIntoViewIfNeeded()
+    await expect(accuracy.getByRole('heading', { level: 3, name: 'How close is this to a real game?' })).toBeVisible()
+    await expect(accuracy).toContainText('The simulator is not checked against real games.')
+    for (const [age, seconds] of misses) {
+      expect(typeof seconds, `the committed summary has a ${age} miss`).toBe('number')
+      await expect(accuracy).toContainText(`Largest ${age} miss: ${seconds} s.`)
+    }
+  })
+
+  test('the warn swatch matches a still-waiting run cell and the fourth section names the wait forms',async ({ page, request }) => {
     const result = await simulateOk<SimulationResult>(request, buildOrderFrom(WAITING_TEXT), 1200)
     const waitingStep = result.steps.findIndex((timing) => timing.status === 'waiting')
     expect(waitingStep, 'the build has a waiting step').toBeGreaterThanOrEqual(0)
