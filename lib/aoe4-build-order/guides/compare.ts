@@ -35,7 +35,7 @@ export interface GuideComparison {
 // Simulated seconds kept running after the last checkpoint, so a late one is still measured.
 const MARGIN_SECONDS = 300;
 
-const UNITS: Record<CheckpointKind, 'seconds' | 'villagers' | null> = {
+export const UNITS: Record<CheckpointKind, 'seconds' | 'villagers' | null> = {
   age: 'seconds',
   building: 'seconds',
   tech: 'seconds',
