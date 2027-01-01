@@ -42,7 +42,6 @@ describe('guideFileSchema', () => {
 
     it.each([
         ['an unknown key', guide({ note: 'x' }), ': Unrecognized key: "note"'],
-        ['an unknown key on a checkpoint', withLast({ note: 'x' }), 'checkpoints.3: Unrecognized key: "note"'],
         ['an unknown key on a tolerance', withTolerance({ note: 'x' }), 'checkpoints.3.tolerance: Unrecognized key: "note"'],
         ['an unknown key on inputs', guide({ inputs: { walkSeconds: 4 } }), 'inputs: Unrecognized key: "walkSeconds"'],
         ['a build.source other than its url', guide({ url: `${URL}/2` }), 'build.source: '],
@@ -67,5 +66,19 @@ describe('guideFileSchema', () => {
     ])('rejects %s', (_, file, issue) => {
         const issues = guideFileSchema.safeParse(file).error?.issues ?? []
         expect(issues.map(({ path, message }) => `${path.join('.')}: ${message}`)).toEqual([expect.stringContaining(issue)])
+    })
+
+    it.each([
+        ['age', { age: 3 }],
+        ['building', { building: 'house', event: 'started', instance: 2 }],
+        ['tech', { tech: 'wheelbarrow', event: 'completed' }],
+        ['unit', { unit: 'spearman', count: 2 }],
+        ['villagers', { count: 30 }],
+        ['gatherers', { resource: 'gold', count: 2 }],
+        ['banked', { resource: 'food', amount: 400 }],
+    ])('rejects only the unknown key on a checkpoint of kind %s', (kind, fields) => {
+        const last = { id: 'last', at: 600, kind, ...fields, note: 'x' }
+        const { error } = guideFileSchema.safeParse(guide({ checkpoints: [EARLY, FEUDAL, WOOD, last] }))
+        expect(error?.issues).toMatchObject([{ path: ['checkpoints', 3], message: 'Unrecognized key: "note"' }])
     })
 })

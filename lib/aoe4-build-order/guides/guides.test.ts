@@ -41,14 +41,16 @@ describe('listGuides', () => {
 describe.each(listGuides().map((guide) => [guide.slug, guide] as const))('guide %s', (slug, guide) => {
     const data = dataForCiv(guide.build.civ)
     // The file itself: parsing a guide drops unknown step keys, which would hide a misspelled one.
-    const file = JSON.parse(readFileSync(new URL(`${slug}.json`, GUIDES_DIR), 'utf8'))
+    const readFile = () => JSON.parse(readFileSync(new URL(`${slug}.json`, GUIDES_DIR), 'utf8'))
 
     it('has its url as the source of its build', () => {
+        const file = readFile()
         expect(file.build.source).toBe(file.url)
     })
 
     it('has a build its civ can play, with no key the build format lacks', () => {
-        expect(checkBuildOrder(file.build, buildOrderCatalog(data))).toEqual({ ok: true, order: file.build })
+        const { build } = readFile()
+        expect(checkBuildOrder(build, buildOrderCatalog(data))).toEqual({ ok: true, order: build })
     })
 
     it('is free of problems', () => {
