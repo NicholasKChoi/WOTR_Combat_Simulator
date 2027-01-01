@@ -1,0 +1,67 @@
+{
+  "slug": "english-1tc-council-hall",
+  "title": "ENG 1TC Council Hall",
+  "url": "https://www.aoeivbuilds.com/build_orders/259",
+  "patch": "7.0.5861 (Season 5)",
+  "readAt": "2027-01-01",
+  "role": "holdout",
+  "build": {
+    "civ": "english",
+    "name": "ENG 1TC Council Hall",
+    "source": "https://www.aoeivbuilds.com/build_orders/259",
+    "start": { "rally": "sheep" },
+    "steps": [
+      { "action": "build", "building": "farm", "from": "sheep", "then": "farm" },
+      { "action": "build", "building": "farm", "from": "sheep", "then": "farm" },
+      { "trigger": { "kind": "villagers", "count": 7 }, "action": "rally", "producer": "capital-town-center", "to": "gold" },
+      { "trigger": { "kind": "villagers", "count": 8 }, "action": "build", "building": "mining-camp", "from": "gold", "then": "gold" },
+      { "trigger": { "kind": "villagers", "count": 10 }, "action": "rally", "producer": "capital-town-center", "to": "wood" },
+      { "action": "build", "building": "house", "from": "gold", "then": "gold" },
+      { "trigger": { "kind": "villagers", "count": 13 }, "action": "rally", "producer": "capital-town-center", "to": "sheep" },
+      { "trigger": { "kind": "villagers", "count": 13 }, "action": "build", "building": "council-hall", "builders": 3, "from": "sheep", "then": "sheep" },
+      { "trigger": { "kind": "villagers", "count": 14 }, "action": "rally", "producer": "capital-town-center", "to": "wood" },
+      { "action": "build", "building": "lumber-camp", "from": "wood", "then": "wood" },
+      { "action": "build", "building": "mill", "from": "sheep", "then": "sheep" },
+      { "trigger": { "kind": "villagers", "count": 14 }, "action": "build", "building": "farm", "from": "sheep", "then": "farm" },
+      { "action": "research", "tech": "wheelbarrow" },
+      { "action": "research", "tech": "double-broadax" },
+      { "trigger": { "kind": "villagers", "count": 19 }, "action": "produce", "producer": "council-hall", "unit": "longbowman", "count": 2 },
+      { "action": "build", "building": "barracks", "from": "wood", "then": "wood" },
+      { "trigger": { "kind": "villagers", "count": 19 }, "action": "rally", "producer": "capital-town-center", "to": "sheep" },
+      { "trigger": { "kind": "villagers", "count": 20 }, "action": "rally", "producer": "capital-town-center", "to": "wood" },
+      { "trigger": { "kind": "villagers", "count": 20 }, "action": "build", "building": "farm", "from": "sheep", "then": "farm" },
+      { "trigger": { "kind": "villagers", "count": 25 }, "action": "produce", "producer": "council-hall", "unit": "longbowman" },
+      { "action": "produce", "producer": "barracks", "unit": "spearman" },
+      { "trigger": { "kind": "villagers", "count": 25 }, "action": "rally", "producer": "capital-town-center", "to": "sheep" },
+      { "trigger": { "kind": "villagers", "count": 26 }, "action": "build", "building": "farm", "from": "sheep", "then": "farm" },
+      { "trigger": { "kind": "villagers", "count": 27 }, "action": "rally", "producer": "capital-town-center", "to": "wood" },
+      { "trigger": { "kind": "villagers", "count": 27 }, "action": "build", "building": "farm", "from": "sheep", "then": "farm" }
+    ]
+  },
+  "checkpoints": [
+    { "id": "council-hall", "at": 150, "kind": "building", "building": "council-hall", "event": "started" },
+    { "id": "villagers-13", "at": 150, "kind": "villagers", "count": 13 },
+    { "id": "feudal", "at": 269, "kind": "age", "age": 2 },
+    { "id": "villagers-19", "at": 269, "kind": "villagers", "count": 19 },
+    { "id": "gold-gatherers", "at": 269, "kind": "gatherers", "resource": "gold", "count": 3 },
+    { "id": "villagers-25", "at": 390, "kind": "villagers", "count": 25 },
+    { "id": "villagers-28", "at": 450, "kind": "villagers", "count": 28 }
+  ],
+  "notExpressed": [
+    "3:30: Fertilization needs the Castle Age, which the page never reaches",
+    "4:29: \"push\" is an attack; no action moves a unit",
+    "7:30: \"10 longbows/4 spearman attack\" is an attack and the army the page expects by then; it names no new step"
+  ],
+  "choices": [
+    "Every trigger is a villager count worked out from the rows' splits, plus the 3 builders at 2:30; no step uses a guide time",
+    "0:00: villager 7 goes to sheep, the rally changes to gold at 7 villagers for the next three and to wood at 10 villagers",
+    "0:00: gold villagers build the mining camp and then the house; the house follows the wood rally, because only wood villagers can bring the wood it still needs",
+    "2:30: the Feudal landmark is the Council Hall; the page names it only by its units. The 3 villagers \"from food\" are three sheep villagers, who go back to sheep",
+    "3:30: the split is still that of 2:30, so the lumber camp and the mill have no trigger and come after the rally of villager 15; a wood villager builds the camp and a sheep villager the mill",
+    "3:30: \"add farms when possible\" gives no count, so each villager who joins food after the Council Hall is started brings one farm, built by a sheep villager, at 14, 20, 26 and 27 villagers",
+    "3:30: \"upgrades when possible\" are Wheelbarrow and then Double Broadax, queued after the first of those farms; the steps after them wait until both are paid",
+    "4:29 and later: the page gives only the split, so the rally goes to sheep at 13 and to wood at 14, to sheep at 19 and to wood at 20, and to sheep at 25 and to wood at 27, food first within each row",
+    "4:29: the 2 longbows come from the Council Hall once there are 19 villagers",
+    "6:30: \"24/7\" is continuous longbowman production at the Council Hall and continuous spearman production at the barracks"
+  ]
+}
