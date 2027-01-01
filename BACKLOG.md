@@ -3,8 +3,6 @@
 Follow-ups noticed during work that are not yet tickets. `/code-factory:new-project` and milestone planning
 pull from here; triage moves an item into a milestone or deletes it.
 
-- (milestone) **AoE4 base gather rates are provisional.** Replace the unverified values copied from
-  SichYuriy/aoe4-production-calculator with measured or citable ones, labeled with a patch. (owner, 2026-10-29)
 - (milestone) **AoE4 English economy and Blacksmith tech gaps (owner review of rules/english.json, 2026-10-31).** Owner flagged
   wood and food gather upgrades, Wheelbarrow and the basic Blacksmith upgrades
   (https://ageofempires.fandom.com/wiki/Blacksmith_(Age_of_Empires_IV)) as missing; owner accepts them as follow-ups.
