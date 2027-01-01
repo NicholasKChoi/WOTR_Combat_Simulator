@@ -175,6 +175,17 @@ that effective rates land near the net effective rates of SichYuriy/aoe4-product
 defaults are labeled unverified. The calculator's rates are otherwise a labeled cross-check in a test only,
 and never a source of raw gather rates.
 
+The base walk and the trip walk and drop-off seconds may be corrected from the stored published guides
+(`data/aoe4-build-order/guides/`, compared by `npm run guide-check`). Only the guides with the role `calibration`
+may move a number: at least two of them must miss in the same direction on checkpoints the number moves, it moves
+in steps of 0.1 s, and a change is kept only when it lowers their total miss and pushes none of their checkpoints
+out of its default tolerance. The guides with the role `holdout` tune nothing. They are run afterwards, and a change
+that raises their total miss is undone. A fitted number names its guides and its old value in its `source` and stays
+unverified: a fit to published builds is not a measurement in the game. No number carries a fit today, because the
+changes the calibration guides asked for made the holdout guides worse; the
+[data README](../data/aoe4-build-order/README.md#fitting-the-walk-and-trip-numbers) has the evidence. Raw gather
+rates, carry capacities, node amounts and builder scaling are never fitted to guides.
+
 **Loading.** `loadGameData(civ)` is synchronous. It builds its `GameData` indexes (`byId`, `byBaseId` in
 ascending age, `supply`, `upgradeTargets`) once per civilization and returns the same deep-frozen instance
 on every call. It throws for a civilization with no data and for a duplicate `id`. Every id lookup goes

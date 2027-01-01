@@ -114,15 +114,19 @@
     { "id": "villagers-18", "at": 240, "kind": "villagers", "count": 18 },
     { "id": "stone-gatherers", "at": 240, "kind": "gatherers", "resource": "stone", "count": 4 },
     { "id": "second-town-center-started", "at": 300, "kind": "building", "building": "town-center", "event": "started", "instance": 1 },
-    { "id": "second-town-center", "at": 330, "kind": "building", "building": "town-center", "event": "completed", "instance": 1 },
+    { "id": "second-town-center", "at": 330, "kind": "building", "building": "town-center", "event": "completed", "instance": 1,
+      "tolerance": { "value": 35, "cause": "guide-approximate", "reason": "The guide gives its 10 builders 0:30 for the Town Center; its build time with 10 builders is about 0:41 without their walk, and the run also starts it later" } },
     { "id": "third-town-center", "at": 435, "kind": "building", "building": "town-center", "event": "completed", "instance": 2 },
     { "id": "villagers-29", "at": 435, "kind": "villagers", "count": 29 },
     { "id": "fourth-town-center", "at": 520, "kind": "building", "building": "town-center", "event": "completed", "instance": 3 },
-    { "id": "villagers-44", "at": 520, "kind": "villagers", "count": 44 },
-    { "id": "villagers-58", "at": 600, "kind": "villagers", "count": 58 },
+    { "id": "villagers-44", "at": 520, "kind": "villagers", "count": 44,
+      "tolerance": { "value": 4, "cause": "guide-inconsistent", "reason": "The guide adds 15 villagers in the 1:25 since 7:15, and its three Town Centers at 20 s a villager make about 13" } },
+    { "id": "villagers-58", "at": 600, "kind": "villagers", "count": 58,
+      "tolerance": { "value": 4, "cause": "guide-inconsistent", "reason": "The run is still behind by the villagers it lacks at 8:40, and adds as many as the guide from then on" } },
     { "id": "culture-wing", "at": 600, "kind": "tech", "tech": "culture-wing", "event": "started" },
     { "id": "castle", "at": 700, "kind": "age", "age": 3 },
-    { "id": "villagers-78", "at": 700, "kind": "villagers", "count": 78 }
+    { "id": "villagers-78", "at": 700, "kind": "villagers", "count": 78,
+      "tolerance": { "value": 4, "cause": "guide-inconsistent", "reason": "The run is still behind by the villagers it lacks at 8:40, and adds as many as the guide from then on" } }
   ],
   "notExpressed": [
     "0:00: the scout brings sheep home; no action moves a scout",
