@@ -8,6 +8,7 @@ import { baseRulesFileSchema, civRulesFileSchema, snapshotFileSchema } from './d
 import { SUPPORTED_EFFECT_PROPERTIES } from './effects'
 import { FINITE_GATHER_NODES } from './model'
 import type { CivId, GatherNodeId } from './model'
+import { handValues } from './test-helpers'
 
 const KINDS = ['units', 'buildings', 'technologies', 'upgrades'] as const
 const GATHER_NODES: GatherNodeId[] = ['sheep', 'berry', 'deer', 'boar', 'farm', 'wood', 'gold', 'stone']
@@ -20,18 +21,6 @@ function freshInputs() {
         base: structuredClone(baseRules) as unknown as BaseRules,
         civData: structuredClone(englishRules) as unknown as CivData,
     }
-}
-
-function handValues(node: unknown, path: string, found: { path: string; value: Record<string, unknown> }[] = []) {
-    if (node !== null && typeof node === 'object') {
-        if (!Array.isArray(node) && 'value' in node) {
-            found.push({ path, value: node as Record<string, unknown> })
-        }
-        for (const [key, child] of Object.entries(node)) {
-            handValues(child, `${path}.${key}`, found)
-        }
-    }
-    return found
 }
 
 function resolves(baseId: string) {

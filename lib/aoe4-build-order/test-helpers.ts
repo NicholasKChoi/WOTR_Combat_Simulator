@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect } from 'vitest'
 import type { CivRules } from './civ-rules'
 import { buildGameData, loadGameData } from './data'
@@ -22,6 +23,23 @@ export interface Parts {
     snapshot: Snapshot
     base: BaseRules
     civData: CivData
+}
+
+export function digest(value: unknown): string {
+    return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16)
+}
+
+// Every hand-entered value under node, with its dotted path.
+export function handValues(node: unknown, path: string, found: { path: string; value: Record<string, unknown> }[] = []) {
+    if (node !== null && typeof node === 'object') {
+        if (!Array.isArray(node) && 'value' in node) {
+            found.push({ path, value: node as Record<string, unknown> })
+        }
+        for (const [key, child] of Object.entries(node)) {
+            handValues(child, `${path}.${key}`, found)
+        }
+    }
+    return found
 }
 
 export function cycleRate(capacity: number, rate: number, walk: number, dropOff: number): number {

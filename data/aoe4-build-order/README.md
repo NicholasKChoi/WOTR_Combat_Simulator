@@ -68,6 +68,9 @@ The exit code is the worst over the civs and upstream: 2 beats 1 beats 0.
    the new patch, the `saved` record's `id` and the `created` and `exists` ids and paths become `savedBuildId` of
    that record without its `id`, and the `recordTooLarge` 413 byte counts become what `checkSaveBuildRequest`
    reports for the test's oversized request.
+6. Run `npm run guide-check -- --write`. It rewrites `guides/summary.json`, which holds the patch and the guides'
+   checkpoint counts; `npm test` fails while that file is out of date. A refresh can also move a guide's miss: reset the
+   exceptions as described under Guides, then run the command again.
 
 ## Prebuilt builds
 
@@ -273,14 +276,48 @@ To add a guide:
    - a `time` trigger equals the `at` of any checkpoint;
    - a step that causes an `age`, `building`, `tech` or `unit` checkpoint has a `time` trigger;
    - such a step starts no later than a `time` trigger on a step before it in the list.
-5. Add the import to `guides.ts` and run `npm test`. The guide tests fail on a file that is not listed, a build that
-   fails its civ's checks and any problem `compareGuide` reports. They do not fail on a checkpoint outside its tolerance.
+5. Add the import to `guides.ts`, pin the digest of the guide's `build` and `inputs` in
+   `lib/aoe4-build-order/guides/guides.test.ts`, run `npm run guide-check -- --write` and run `npm test`. The guide tests
+   fail on a file that is not listed, a build that fails its civ's checks, any problem `compareGuide` reports, an enforced
+   checkpoint that is not reached or is outside its tolerance, and a `summary.json` that is out of date.
+
+A stored guide's `build` and `inputs` are pinned. They change only to correct a transcription, citing the line of the
+guide it got wrong, and never because a checkpoint misses.
 
 The default tolerance is 15 s or 1 villager up to and including the guide's Feudal time, and 30 s or 2 villagers after it.
 A checkpoint that misses by more may have a `tolerance` exception: a `value` (the miss rounded up to the next 5 s or whole
-villager), a `cause` and a `reason`. Only the causes `older-patch`, `guide-inconsistent` and `not-expressible` may be
-set with a new guide. An exception on a miss within the default is a problem, and none covers a checkpoint the run never
+villager), a `cause` and a `reason`. Exceptions are set once the game numbers are final; only the causes `older-patch`,
+`guide-inconsistent` and `not-expressible` may be set with a new guide. When a change to the data or the engine moves a
+miss, reset the `value` of its exception the same way, because a test fails on a value larger or smaller than the rounded
+miss. Remove an exception when its miss is within the default, where it is a problem. None covers a checkpoint the run never
 reaches. `banked` checkpoints are reported only and take no exception.
+
+### Fitting the walk and trip numbers
+
+`walkSeconds` and each node's trip walk and drop-off seconds are the only numbers that may be fitted to guides.
+[Calibration and cross-check](../../docs/aoe4-build-order.md#data-sources) in the model doc has the rules. A fitted
+number's `source` reads `guide fit <date>, patch <patch>: <slug>, <slug>; was <old value>; <reason>`, which the guide tests
+check.
+
+No number is fitted. The fit of 2027-01-01, on patch 17.1.12388, tried every step of 0.1 s of every candidate. The total
+miss of a set of guides is the sum of each enforced checkpoint's miss divided by its default tolerance:
+
+| guides | before | with the sheep walk at 4.76 s | with the gold walk at 2.38 s too |
+|---|---|---|---|
+| calibration | 13.17 | 12.27 | 11.03 |
+| holdout | 15.03 | 28.53 | 28.53 |
+
+- The sheep walk (2.86 s) went up first, on `english-2tc` and `abbasid-eco-wing-2tc`, which on balance run ahead
+  of their guides on the checkpoints it moves.
+- The gold walk (2.88 s) then went down, on `english-1tc` and `english-2tc`, which on balance run
+  behind on the checkpoints it moves.
+- No third change lowered the calibration total.
+- The holdout guides got worse with both changes and with the first one alone, so both were undone. Nothing else is tried
+  because of a holdout result.
+- No value of the base walk passed: each one that two calibration guides support pushes a checkpoint out of its default
+  tolerance or leaves one unreached.
+- The walk and drop-off of berries, deer, boar, farms, wood and stone have no value that two calibration guides support.
+- No drop-off value of sheep or gold gave a lower total than the walk kept in the same round.
 
 ## Search templates
 
@@ -375,8 +412,8 @@ still fall behind at one time and make it up at another.
 ## Hand-entered values
 
 Each hand-entered leaf is a `HandValue`: `{ "value": ..., "source": "...", "unverified": true }`.
-`source` names where the number came from (page, section, date read, patch if stated) or says plainly
-that there is none. `unverified` is `false` only for a value someone checked in the current game or a cited page
+`source` names where the number came from (page, section, date read, patch if stated), which guides it was fitted to,
+or says plainly that there is none. `unverified` is `false` only for a value someone checked in the current game or a cited page
 confirms, with `source` naming who or which page (and section) and when. Overlay effects in
 `data/aoe4-build-order/rules/english.json` use the aoe4world `effects` schema
 plus `grantedBy`, an optional `condition`, `source` and `unverified`.
@@ -417,6 +454,19 @@ schema rejects tiers not strictly ascending by `buildings`, a `buildings` that i
 rate or `boost` that is not positive, and a negative `orchardFood`; a `boostedBy` that is not a technology
 baseId of the snapshot, or a `countClass` no snapshot entry has, is a load error naming the field and the value.
 Every value in both is a hand value no page was read to confirm, so both are labeled unverified.
+
+### Sources tried for the raw gather rates
+
+On 2027-01-01 no source with a patch label was found that gives a different rate or carry capacity, so none changed.
+
+- The fandom pages the rates cite could not be opened from the environment of the search.
+- [aoemods/attrib](https://github.com/aoemods/attrib) at commit `b8cce48`, game attributes extracted from build 14681
+  (May 2022), gives every node's rate and carry capacity in `ebps/races/english/units/unit_villager_1_eng.json`. They
+  equal the values in `rules/base.json`, except berries at 0.66, the rate before update 12.0.1974. The build is too old to
+  cite for the current patch.
+- The aoe4world villager entry, its page and the patch notes in [aoe4world/explorer](https://github.com/aoe4world/explorer)
+  (to patch 17.1.12388) give no base rate for these nodes. The one villager wood rate in those notes, 0.60, is listed
+  under a Knights Templar technology.
 
 ## Known data gaps
 

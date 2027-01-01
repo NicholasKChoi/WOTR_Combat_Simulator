@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { listBuilds } from './builds'
 import type { BuildStart, BuildStep, GatherNodeId, SimulationResult } from './model'
 import { simulateBuildOrder } from './simulate'
-import { ENGLISH, at, editGameData, housesDone, inputsFor, run, sampleIndex } from './test-helpers'
+import { ENGLISH, at, digest, editGameData, housesDone, inputsFor, run, sampleIndex } from './test-helpers'
 
 const twoTowns = editGameData((parts) => {
     parts.civData.startingState.buildings.value = ['capital-town-center', 'town-center']
@@ -41,10 +40,6 @@ function heldSince(result: SimulationResult, until: number): number {
 }
 
 const autoHouseCodes = (result: SimulationResult) => result.warnings.map((w) => w.code).filter((code) => code.startsWith('auto-houses'))
-
-function digest(value: unknown): string {
-    return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16)
-}
 
 function digestTimeline(result: SimulationResult): string {
     const { spawnedPopulation, spent, populationCapReachedAt, depletions, markers } = result

@@ -1,0 +1,16 @@
+{
+  "patch": "17.1.12388",
+  "guides": 5,
+  "holdoutGuides": 2,
+  "checkpoints": 48,
+  "withinDefault": 40,
+  "withinException": 8,
+  "feudal": {
+    "guides": 5,
+    "largestMissSeconds": 23
+  },
+  "castle": {
+    "guides": 2,
+    "largestMissSeconds": 25
+  }
+}

@@ -40,7 +40,8 @@
     { "id": "villagers-13", "at": 140, "kind": "villagers", "count": 13 },
     { "id": "villagers-17", "at": 230, "kind": "villagers", "count": 17 },
     { "id": "gold-gatherers", "at": 230, "kind": "gatherers", "resource": "gold", "count": 2 },
-    { "id": "feudal", "at": 240, "kind": "age", "age": 2 },
+    { "id": "feudal", "at": 240, "kind": "age", "age": 2,
+      "tolerance": { "value": 25, "cause": "simulator-gap", "reason": "Three builders need about two minutes for the Abbey, so the guide's time needs its food and gold at about 2:00, and the run gathers them later than that" } },
     { "id": "villagers-21", "at": 315, "kind": "villagers", "count": 21 },
     { "id": "villagers-26", "at": 360, "kind": "villagers", "count": 26 },
     { "id": "villagers-27", "at": 420, "kind": "villagers", "count": 27 }
