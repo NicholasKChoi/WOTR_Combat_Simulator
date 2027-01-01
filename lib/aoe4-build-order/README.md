@@ -10,8 +10,9 @@ behavior; each section below links to the one that holds its rules.
 
 The HTTP handlers are the files under `pages/api/aoe4-build-order/`: `simulate.ts`, `builds/`,
 `named-builds/` and `build-sets/`. They are thin; the logic they call lives here. The game data files are under
-`data/aoe4-build-order/` and are described in that directory's own `README.md`. The one command-line entry
-point is `scripts/build-search.ts` (`npm run build-search`), which runs the build search below.
+`data/aoe4-build-order/` and are described in that directory's own `README.md`. The command-line entry
+points are `scripts/build-search.ts` (`npm run build-search`), which runs the build search below, and
+`scripts/guide-check.ts` (`npm run guide-check`), which reports the simulator against the published guides.
 
 ## Module map
 
@@ -156,6 +157,15 @@ Rules for a guide file: [Guides](../../data/aoe4-build-order/README.md#guides) i
 - `guides/compare.ts`: `compareGuide`, which checks and runs a guide's build and returns each checkpoint's guide value,
   simulated value, difference, tolerance and status, with the problems of the guide itself; `circularityProblems`, the
   `time` triggers that could set a time the guide is compared with; and `defaultTolerance` with `DEFAULT_TOLERANCES`.
+- `guides/report.ts`: `reportLines`, the command's report: each guide's checkpoints and problems, then counts and mean
+  differences per guide and per checkpoint kind.
+- `guides/summary.ts`: `summarizeGuides` and `GuideSummary`, the checkpoint counts by status and the largest Feudal and
+  Castle miss.
+- `guides/cli-run.ts`: `runGuideCheck`, the whole command with its line writer, file writer, guides and game data
+  injected: arguments, comparison, report, `--write` and the exit code.
+
+`scripts/guide-check.ts` is the command's entry point (`npm run guide-check`); it wires `runGuideCheck` to the process,
+the file system, `listGuides` and `loadGameData`.
 
 ### Test support
 

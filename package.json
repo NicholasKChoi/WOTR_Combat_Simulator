@@ -9,7 +9,8 @@
         "smoke:preview": "node scripts/smoke-preview.mjs",
         "acceptance:setup": "playwright install chromium",
         "lint:dup": "jscpd && jscpd --config .jscpd.tests.json",
-        "build-search": "tsx scripts/build-search.ts"
+        "build-search": "tsx scripts/build-search.ts",
+        "guide-check": "tsx scripts/guide-check.ts"
     },
     "engines": {
         "node": "24.x"

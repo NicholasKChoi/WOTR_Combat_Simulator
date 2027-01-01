@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { GameData } from '../data'
 import type { BuildStep, SimulationResult, Trigger } from '../model'
-import { ABBASID, ENGLISH, at, buildOrder, editGameData, sampleIndex, series, startingWith } from '../test-helpers'
+import { ABBASID, ENGLISH, at, editGameData, sampleIndex, series, startingWith } from '../test-helpers'
 import { circularityProblems, compareGuide } from './compare'
 import type { Checkpoint, CheckpointTolerance, Guide } from './guide-schema'
-
-type Step<A extends BuildStep['action']> = Extract<BuildStep, { action: A }>
-type Of<K extends Checkpoint['kind']> = Extract<Checkpoint, { kind: K }>
+import { FEUDAL, guideOf, house } from './test-helpers'
+import type { Of, Step } from './test-helpers'
 
 const TOWN_CENTER = 'capital-town-center'
 // A start that pays for every step of these tests at once.
@@ -14,27 +13,6 @@ const RICH = { food: 9000, wood: 9000, gold: 9000, stone: 0 }
 const RICH_ENGLISH = startingWith(1, [TOWN_CENTER], RICH)
 const CASTLE_ENGLISH = startingWith(3, [TOWN_CENTER, 'barracks', 'barracks', 'house'], RICH)
 
-const FEUDAL: Of<'age'> = { id: 'feudal', at: 240, kind: 'age', age: 2 }
-
-// Most guides here hold only the checkpoint under test beside the age 2 one every guide has.
-function guideOf(steps: BuildStep[], checkpoints: Checkpoint[] = [], changes: Partial<Guide> = {}): Guide {
-    const url = 'https://example.com/guide'
-    return {
-        slug: 'test-guide',
-        title: 'Test guide',
-        url,
-        patch: 'any',
-        readAt: '2027-01-01',
-        role: 'calibration',
-        build: { ...buildOrder(steps), source: url },
-        checkpoints: [...checkpoints, ...(checkpoints.some((checkpoint) => checkpoint.kind === 'age' && checkpoint.age === 2) ? [] : [FEUDAL])],
-        notExpressed: [],
-        choices: [],
-        ...changes,
-    }
-}
-
-const house = (changes: Partial<Step<'build'>> = {}): Step<'build'> => ({ action: 'build', building: 'house', from: 'sheep', ...changes })
 const rallyAt = (seconds: number): Step<'rally'> => ({ trigger: at(seconds), action: 'rally', producer: TOWN_CENTER, to: 'sheep' })
 const villagers = (trigger?: Trigger): Step<'produce'> => ({ action: 'produce', producer: TOWN_CENTER, unit: 'villager', ...(trigger && { trigger }) })
 const research = (tech: string, trigger?: Trigger): Step<'research'> => ({ action: 'research', tech, ...(trigger && { trigger }) })
