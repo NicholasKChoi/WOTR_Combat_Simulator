@@ -146,6 +146,17 @@ The page's Search view ([Searching from the page](../../docs/aoe4-build-order-ui
 - `search.worker.ts`: the Web Worker entry, which runs `handleSearchStart` with `loadGameData`, so each run loads the data of its template's civ.
 - `search-add-to-set.ts`: `bestBuildName`, `addToSetPlan` and `addToSetFailureMessage`, the Add to set decisions.
 
+### Published guides
+
+Rules for a guide file: [Guides](../../data/aoe4-build-order/README.md#guides) in the data README.
+
+- `guides/guide-schema.ts`: `guideFileSchema`, the zod schema of one file in `data/aoe4-build-order/guides/`, and the
+  types it gives (`Guide`, `Checkpoint` and their parts).
+- `guides/guides.ts`: `listGuides`, the guides from `data/aoe4-build-order/guides/`.
+- `guides/compare.ts`: `compareGuide`, which checks and runs a guide's build and returns each checkpoint's guide value,
+  simulated value, difference, tolerance and status, with the problems of the guide itself; `circularityProblems`, the
+  `time` triggers that could set a time the guide is compared with; and `defaultTolerance` with `DEFAULT_TOLERANCES`.
+
 ### Test support
 
 `test-helpers.ts`, `route-test-support.ts`, `blob-fake-test-helpers.ts`, `cap-test-helpers.ts` and `production-floors.ts` are used only by tests and acceptance specs: engine run helpers, route reply fakes, the in-memory Blob fake, the orders at the request caps (the build with the longest paste text and saved record, and a costly build for the simulate time limits), and the production floor checks for the English prebuilt orders.

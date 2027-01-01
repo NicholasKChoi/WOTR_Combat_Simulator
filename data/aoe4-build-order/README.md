@@ -14,6 +14,7 @@ none.
 | `snapshot-source.mjs` | upstream repo, the four kinds, the upstream code of each civ (`CIV_CODES`), the per-civ filter (`filterCiv`), the fetch helper and the allowed cost keys (`SNAPSHOT_COST_KEYS`, with `unknownCostKeys` to find the others) that `refresh-snapshot.mjs` and `check-freshness.mjs` share; not imported by the app |
 | `check-freshness.mjs` | read-only comparison of every `aoe4world/<civ>.json` with the latest `aoe4world/data` commit; not imported by the app |
 | `builds/<slug>.json` | user-authored prebuilt `BuildOrder`s (paste-representable, each with a `source`); not game data and not patch-labeled |
+| `guides/<slug>.json` | published build guides the simulator is compared with: a transcribed `BuildOrder`, the guide's checkpoints and its own patch label. Not game data, and not offered on the page |
 | `search/<slug>.search.txt` | build-search templates the runner and the example tests read: paste text with holes and `#search` directives. They hold hand-tuned build parameters (villager counts, times, loop counts), not game data, so every game number still comes from `aoe4world/` and `rules/` |
 
 ## Checking for staleness
@@ -246,6 +247,40 @@ engine or the build is tuned, and the page shows them for any run.
   step list: the Abbasid data researches Fresh Foodstuffs at a mill, so without one that step and the second
   Town Center never start. Its position right after the house is the owner's choice, not the guide's. Omitted techs: every economy tech after Fresh Foodstuffs, and the Agriculture and Improved
   Processing the Economic Wing makes available.
+
+## Guides
+
+Each file in `guides/` is one published guide, and one import in `lib/aoe4-build-order/guides/guides.ts`.
+`guideFileSchema` in `lib/aoe4-build-order/guides/guide-schema.ts` defines its fields and rejects unknown ones, and
+`compareGuide` in `compare.ts` runs the build and measures each checkpoint. A guide's build is separate from a prebuilt
+build of the same guide, which may have added steps and guide times as triggers.
+
+To add a guide:
+
+1. Write `guides/<slug>.json`. `slug` is the file name, `url` is the page a person opens and is also `build.source`,
+   `patch` is the guide's own label and `readAt` the day you read it. `role` is `calibration` when numbers may be tuned
+   to the guide, or `holdout` when it only checks them.
+2. Transcribe every step of the guide, and stop where it stops.
+   - Trigger a step on the guide's villager count. Use a guide time only when it gives no count.
+   - Give the step that causes a checkpoint no trigger, or a villager or bank trigger.
+   - Follow the guide's words when the simulator disagrees, and never adjust the build to bring a checkpoint closer.
+   - List a step the format cannot express in `notExpressed`, and a choice that differs from the guide's words in `choices`.
+   - Set `inputs.autoHouses` to `false` when the guide lists its houses.
+3. List at least four checkpoints in order of time, exactly one of them the Feudal age (`age` 2). `instance` of a
+   `building` checkpoint counts only the buildings the build's own steps make, in time order, so a second Town Center is
+   `town-center` instance 1.
+4. Keep the guide's clock out of the times it is compared with. `compareGuide` reports a problem when:
+   - a `time` trigger equals the `at` of any checkpoint;
+   - a step that causes an `age`, `building`, `tech` or `unit` checkpoint has a `time` trigger;
+   - such a step starts no later than a `time` trigger on a step before it in the list.
+5. Add the import to `guides.ts` and run `npm test`. The guide tests fail on a file that is not listed, a build that
+   fails its civ's checks and any problem `compareGuide` reports. They do not fail on a checkpoint outside its tolerance.
+
+The default tolerance is 15 s or 1 villager up to and including the guide's Feudal time, and 30 s or 2 villagers after it.
+A checkpoint that misses by more may have a `tolerance` exception: a `value` (the miss rounded up to the next 5 s or whole
+villager), a `cause` and a `reason`. Only the causes `older-patch`, `guide-inconsistent` and `not-expressible` may be
+set with a new guide. An exception on a miss within the default is a problem, and none covers a checkpoint the run never
+reaches. `banked` checkpoints are reported only and take no exception.
 
 ## Search templates
 
