@@ -181,9 +181,8 @@ export function compareGuide(guide: Guide, data: GameData): GuideComparison {
   const catalog = buildOrderCatalog(data);
   const build = checkBuildOrder(guide.build, catalog);
   if (build.ok === false) throw invalidGuide(guide, build.issues);
-  const { min, max } = SIM_INPUT_BOUNDS.durationSeconds;
   const lastAt = Math.max(...guide.checkpoints.map(({ at }) => at));
-  const durationSeconds = Math.min(max, Math.max(min, lastAt + MARGIN_SECONDS));
+  const durationSeconds = Math.min(SIM_INPUT_BOUNDS.durationSeconds.max, lastAt + MARGIN_SECONDS);
   const resolved = resolveSimInputs({ ...guide.inputs, durationSeconds }, data);
   if (resolved.ok === false) throw invalidGuide(guide, resolved.issues);
   const result = simulateBuildOrder(build.order, data, resolved.inputs);
