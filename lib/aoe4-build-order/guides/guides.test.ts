@@ -156,6 +156,18 @@ describe('the English 2 TC guide', () => {
         const last = checkpoints.find(({ checkpoint }) => checkpoint.kind === 'villagers' && checkpoint.at === 660)!
         expect(last.simValue).toBeGreaterThanOrEqual(50)
     })
+
+    it('starts the White Tower with at most 44 villagers', () => {
+        const guide = listGuides().find(({ slug }) => slug === 'english-2tc')!
+        const data = dataForCiv(guide.build.civ)
+        const { result } = compareGuide(guide, data)
+        const tower = guide.build.steps.findIndex((step) => step.action === 'build' && step.building === 'the-white-tower')
+        const { startedAt } = result.steps.find(({ source }) => source === tower)!
+        expect(startedAt).toEqual(expect.any(Number))
+        const sample = result.times.findLastIndex((time) => time <= startedAt!)
+        const produced = result.unitsProduced.filter(({ baseId }) => baseId === 'villager').reduce((sum, { counts }) => sum + counts[sample], 0)
+        expect(buildOrderCatalog(data).startVillagerTotal + produced).toBeLessThanOrEqual(44)
+    })
 })
 
 describe('the Abbasid 3-4 TC guide', () => {

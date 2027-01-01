@@ -43,6 +43,7 @@
       { "trigger": { "kind": "villagers", "count": 41 }, "action": "rally", "producer": "capital-town-center", "to": "sheep" },
       { "trigger": { "kind": "villagers", "count": 41 }, "action": "rally", "producer": "town-center", "to": "sheep" },
       { "trigger": { "kind": "villagers", "count": 42 }, "action": "build", "building": "house", "from": "wood", "then": "wood" },
+      { "trigger": { "kind": "villagers", "count": 43 }, "action": "move", "count": 2, "from": "deer", "to": "sheep" },
       { "trigger": { "kind": "villagers", "count": 43 }, "action": "build", "building": "the-white-tower", "builders": 19, "from": "sheep", "then": "wood" },
       { "trigger": { "kind": "villagers", "count": 47 }, "action": "build", "building": "mill", "from": "wood", "then": "wood" },
       { "action": "research", "tech": "textiles" },
@@ -51,7 +52,7 @@
       { "trigger": { "kind": "villagers", "count": 48 }, "action": "build", "building": "farm", "from": "sheep", "then": "farm" },
       { "trigger": { "kind": "villagers", "count": 49 }, "action": "build", "building": "farm", "from": "sheep", "then": "farm" },
       { "trigger": { "kind": "villagers", "count": 50 }, "action": "build", "building": "farm", "from": "sheep", "then": "farm" },
-      { "trigger": { "kind": "depleted", "node": "deer" }, "action": "build", "reaction": true, "repeat": 8, "building": "farm", "from": "deer", "then": "farm" }
+      { "trigger": { "kind": "depleted", "node": "deer" }, "action": "build", "reaction": true, "repeat": 6, "building": "farm", "from": "deer", "then": "farm" }
     ]
   },
   "inputs": { "autoHouses": false },
@@ -89,9 +90,9 @@
     "4:40 and later: a rally names one building type, so each is set on the Capital Town Center and on the other Town Center",
     "5:20 and later: a villager sent to food goes to sheep; only the Town Center builders go to the deer",
     "8:30: \"keep a house ahead of your pop\" gives no count, so a wood villager builds a house at 36 villagers and another at 42, both ahead of the White Tower step, which would hold them back",
-    "9:35: a build step takes its builders from one resource, so all 19 food villagers for the White Tower come from sheep",
+    "9:35: a build step takes its builders from one resource and only 17 of the 25 food villagers are on sheep, so 2 deer villagers move to sheep first and all 19 White Tower builders come from sheep",
     "10:45: Wheelbarrow is researched at a mill, which the page never builds, so a wood villager builds one at 47 villagers ahead of the three researches",
-    "7:40: when the deer runs out, each of the 8 villagers on deer builds a farm and works it; the page gives no farm count",
+    "7:40: when the deer runs out, each of the 6 villagers still on deer builds a farm and works it; the page gives no farm count",
     "The page says nothing about the sheep running out, which happens in the simulation before the deer does; no step moves those villagers, so they stand idle from then",
     "11:00: at each of 48, 49 and 50 villagers a sheep villager builds a farm and works it"
   ]
