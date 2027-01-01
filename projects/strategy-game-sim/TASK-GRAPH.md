@@ -8,7 +8,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 
 | id | title | milestone | criteria | component | risk | dependsOn | relatesTo | branch | branchTip | status | reworkCount | pr | ticket |
 |----|-------|-----------|----------|-----------|------|-----------|-----------|--------|-----------|--------|-------------|----|--------|
-| SGS-280 | Add the guide file format, the guide comparison and circularity check, and the ENG 1TC guide | M21 | M21.1,M21.2,M21.3 | aoe4-build-order | high | | | sgs-280-guide-format-and-comparison | df7dabb944badccdea2cbb7e9f49133df1d44139 | rework | 1 | | tickets/SGS-280-guide-format-and-comparison.md |
+| SGS-280 | Add the guide file format, the guide comparison and circularity check, and the ENG 1TC guide | M21 | M21.1,M21.2,M21.3 | aoe4-build-order | high | | | sgs-280-guide-format-and-comparison | f2cbd33debf72fdc26e5039840905e81ecdb942e | tested | 1 | | tickets/SGS-280-guide-format-and-comparison.md |
 | SGS-283 | Add `npm run guide-check` with its report, exit codes and summary file | M21 | M21.3,M21.6 | aoe4-build-order | standard | SGS-280 | | | | spec_ready | | | tickets/SGS-283-guide-check-command.md |
 | SGS-282 | Add the Abbasid Eco Wing 2TC and 3-4 TC guides | M21 | M21.1,M21.2 | aoe4-build-order | standard | SGS-280 | | | | spec_ready | | | tickets/SGS-282-abbasid-guides.md |
 | SGS-281 | Add the English 2 TC and ENG 1TC Council Hall guides | M21 | M21.1,M21.2 | aoe4-build-order | standard | SGS-280,SGS-282 | | | | spec_ready | | | tickets/SGS-281-english-2tc-and-council-hall-guides.md |
