@@ -48,6 +48,46 @@ const closesThreeFourTc = (step: BuildStep) =>
 
 describe.each([
     {
+        slug: 'english-2tc',
+        page: { role: 'calibration', patch: '17.0', url: 'https://macromindgg.com/build-orders/english-2-tc/' },
+        autoHouses: false,
+        checkpoints: [
+            { at: 135, kind: 'building', building: 'abbey-of-kings', event: 'started' },
+            { at: 135, kind: 'banked', resource: 'food', amount: 400 },
+            { at: 135, kind: 'banked', resource: 'gold', amount: 200 },
+            { at: 260, kind: 'gatherers', resource: 'stone', count: 4 },
+            { at: 260, kind: 'gatherers', resource: 'wood', count: 9 },
+            { at: 285, kind: 'age', age: 2 },
+            { at: 285, kind: 'villagers', count: 20 },
+            { at: 290, kind: 'banked', resource: 'stone', amount: 300 },
+            { at: 360, kind: 'building', building: 'town-center', event: 'completed' },
+            { at: 360, kind: 'villagers', count: 24 },
+            { at: 480, kind: 'gatherers', resource: 'food', count: 20 },
+            { at: 480, kind: 'gatherers', resource: 'gold', count: 10 },
+            { at: 575, kind: 'building', building: 'the-white-tower', event: 'started' },
+            { at: 575, kind: 'villagers', count: 43 },
+            { at: 620, kind: 'age', age: 3 },
+            { at: 620, kind: 'villagers', count: 47 },
+            { at: 660, kind: 'villagers', count: 50 },
+        ],
+        mayNotStart: () => false,
+    },
+    {
+        slug: 'english-1tc-council-hall',
+        page: { role: 'holdout', patch: '7.0.5861 (Season 5)', url: 'https://www.aoeivbuilds.com/build_orders/259' },
+        autoHouses: true,
+        checkpoints: [
+            { at: 150, kind: 'building', building: 'council-hall', event: 'started' },
+            { at: 150, kind: 'villagers', count: 13 },
+            { at: 269, kind: 'age', age: 2 },
+            { at: 269, kind: 'villagers', count: 19 },
+            { at: 269, kind: 'gatherers', resource: 'gold', count: 3 },
+            { at: 390, kind: 'villagers', count: 25 },
+            { at: 450, kind: 'villagers', count: 28 },
+        ],
+        mayNotStart: () => false,
+    },
+    {
         slug: 'abbasid-eco-wing-2tc',
         page: {
             role: 'calibration',
@@ -106,6 +146,27 @@ describe.each([
         expect(run.checkpoints.filter(({ status }) => status === 'not-reached').map(({ checkpoint }) => checkpoint.id)).toEqual([])
         const unstarted = run.result.steps.filter(({ source, startedAt }) => startedAt === null && !mayNotStart(guide.build.steps[source]))
         expect(unstarted.map(({ source, copy }) => `step ${source + 1}, copy ${copy}`)).toEqual([])
+    })
+})
+
+describe('the English 2 TC guide', () => {
+    it('has at least its 50 villagers at 11:00, so no missing house blocks them', () => {
+        const guide = listGuides().find(({ slug }) => slug === 'english-2tc')!
+        const { checkpoints } = compareGuide(guide, dataForCiv(guide.build.civ))
+        const last = checkpoints.find(({ checkpoint }) => checkpoint.kind === 'villagers' && checkpoint.at === 660)!
+        expect(last.simValue).toBeGreaterThanOrEqual(50)
+    })
+
+    it('starts the White Tower with at most 44 villagers', () => {
+        const guide = listGuides().find(({ slug }) => slug === 'english-2tc')!
+        const data = dataForCiv(guide.build.civ)
+        const { result } = compareGuide(guide, data)
+        const tower = guide.build.steps.findIndex((step) => step.action === 'build' && step.building === 'the-white-tower')
+        const { startedAt } = result.steps.find(({ source }) => source === tower)!
+        expect(startedAt).toEqual(expect.any(Number))
+        const sample = result.times.findLastIndex((time) => time <= startedAt!)
+        const produced = result.unitsProduced.filter(({ baseId }) => baseId === 'villager').reduce((sum, { counts }) => sum + counts[sample], 0)
+        expect(buildOrderCatalog(data).startVillagerTotal + produced).toBeLessThanOrEqual(44)
     })
 })
 
