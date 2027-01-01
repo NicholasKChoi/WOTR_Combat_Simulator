@@ -84,3 +84,9 @@ none
 - Underspecified: three behaviors Scope states had no test case that a wrong implementation would fail: the sample taken when `at` falls on one, a `building` step that never reaches its event, and step lookup after a repeated step outside the `age` cause.
 - Changed: the checkpoint-kind and causing-step criteria name those cases, including the measured `building` and `tech` values after a repeated step.
 - Existing branch work: none, no branch exists.
+
+## Rework 1 - 2027-01-01 (review)
+Source: reports/SGS-280-review-8.md; passed tips: none; bounced tip: df7dabb944badccdea2cbb7e9f49133df1d44139
+
+### Required fixes
+- [ ] lib/aoe4-build-order/guides/guide-schema.ts:5 - Replace the literal with `const MAX_AT_SECONDS = SIM_INPUT_BOUNDS.durationSeconds.max;` and import `SIM_INPUT_BOUNDS` from `../schema` beside `buildOrderShape`. Keep the 3600 and 3601 test rows as they are.
