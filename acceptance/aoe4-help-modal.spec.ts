@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test'
+import summary from '../data/aoe4-build-order/guides/summary.json'
 import type { SimulationResult } from '../lib/aoe4-build-order/model'
 import { listBuilds } from '../lib/aoe4-build-order/builds'
 import { formatBuildOrderText } from '../lib/aoe4-build-order/parse-text'
@@ -33,7 +34,7 @@ const test = gatedTest('aoe4-help-modal')
 const BUILD_LABEL = "ENG Knight/Longbow (King's Palace)"
 const WAITING_TEXT = ['start 6 sheep -> sheep', 'produce villager from capital-town-center x1', 'research textiles'].join('\n')
 const SHORT_VIEWPORT = { width: 1280, height: 400 }
-const SECTION_COUNT = 7
+const SECTION_COUNT = 8
 const RATES = 'chart-gather-rates'
 const UNITS = 'chart-units-produced'
 const LEGEND_KINDS = Object.entries(STEP_KINDS).filter(([, label]) => label !== null).map(([kind]) => kind)
@@ -209,7 +210,7 @@ test.describe('AoE4 page help modal', () => {
     expect(await visited('Shift+Tab', 3)).toEqual(['help-close', 'help-content', 'help-close'])
   })
 
-  test('the button is enabled and opens seven sections with no result, with a syntax error and while a run loads', async ({ page }) => {
+  test('the button is enabled and opens eight sections with no result, with a syntax error and while a run loads', async ({ page }) => {
     await openPage(page)
     await openHelp(page)
     const baseline = await headingTexts(page)
@@ -253,7 +254,7 @@ test.describe('AoE4 page help modal', () => {
     await expect(page.getByTestId('auto-run-status')).toHaveAttribute('data-status', 'current')
   })
 
-  test('seven labelled sections; the legend in the third matches the run cells border colours', async ({ page }) => {
+  test('eight labelled sections; the legend in the third matches the run cells border colours', async ({ page }) => {
     await openPage(page)
     await showView(page, 'table')
     await expect(page.getByTestId('step-run').first()).toBeVisible()
@@ -310,6 +311,27 @@ test.describe('AoE4 page help modal', () => {
       expect(heading, 'larger than the body text').toBeGreaterThan(body)
       expect(sizes.title, 'smaller than the dialog title').toBeGreaterThan(heading)
       expect(heading, 'the chart title size').toBe(sizes.chartTitle)
+    }
+  })
+
+  test('scrolling to the last section shows the accuracy text with the committed patch and counts', async ({ page }) => {
+    await page.setViewportSize(SHORT_VIEWPORT)
+    await openPage(page)
+    await openHelp(page)
+    const accuracy = sections(page).last()
+    await expect(accuracy).toHaveAttribute('aria-labelledby', 'help-accuracy')
+    await expect(accuracy).not.toBeInViewport()
+    await accuracy.scrollIntoViewIfNeeded()
+    await expect(accuracy).toBeInViewport()
+    await expect(accuracy).toBeVisible()
+    for (const sentence of [
+      `patch ${summary.patch};`,
+      `Guides counted: ${summary.guides}.`,
+      `Checkpoints counted: ${summary.checkpoints}.`,
+      `Checkpoints within the default limits: ${summary.withinDefault}.`,
+      `recorded with its reason: ${summary.withinException}.`,
+    ]) {
+      await expect(accuracy).toContainText(sentence)
     }
   })
 

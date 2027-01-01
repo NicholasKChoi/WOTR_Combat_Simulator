@@ -314,8 +314,10 @@ bar's controls in the DOM and Tab order. It is always enabled, with no result, i
 and changes no page state.
 
 The button opens a modal dialog (`help-modal`, a native `<dialog>` titled `How this page works`) that explains the page: the editor views, the step kinds with their legend
-(`step-kind-legend`, which is shown only in the dialog), the yellow tint and what `Blocked by` lists, the charts, comparing the builds of a set, and saving. This doc does not repeat the dialog's
-text. While the dialog is open the page behind it is inert, focus is on its Close button (`help-close`, the first control in the dialog), and Tab and Shift+Tab move among the
+(`step-kind-legend`, which is shown only in the dialog), the yellow tint and what `Blocked by` lists, the charts, comparing the builds of a set, saving, and, in its last section, how close the simulator is to published
+guides, with numbers read from the committed `data/aoe4-build-order/guides/summary.json` and not computed by the page.
+This doc does not repeat the dialog's text.
+While the dialog is open the page behind it is inert, focus is on its Close button (`help-close`, the first control in the dialog), and Tab and Shift+Tab move among the
 dialog's own controls only. Its content scrolls inside the dialog and starts at the top on every open. The Close button, Escape, or a click on the backdrop outside the dialog's box
 closes it, and focus returns to the `How this page works` button; a click inside the dialog does not close it. The content is the same on every open, and the dialog keeps nothing
 between opens. The server render includes the dialog closed.

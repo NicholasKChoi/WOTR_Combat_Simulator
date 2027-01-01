@@ -258,6 +258,11 @@ Each file in `guides/` is one published guide, and one import in `lib/aoe4-build
 `compareGuide` in `compare.ts` runs the build and measures each checkpoint. A guide's build is separate from a prebuilt
 build of the same guide, which may have added steps and guide times as triggers.
 
+The simulator follows the stored guides this closely: each enforced checkpoint is held to its default limit or a recorded
+exception, both described below. The guides are run on the game data patch that `guides/summary.json` records, whatever
+patch each guide was written for. The simulator is not checked against real games. The page's help dialog reads that
+file.
+
 To add a guide:
 
 1. Write `guides/<slug>.json`. `slug` is the file name, `url` is the page a person opens and is also `build.source`,
