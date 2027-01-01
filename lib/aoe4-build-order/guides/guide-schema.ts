@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { RESOURCE_KINDS } from '../model';
-import { buildOrderShape } from '../schema';
+import { SIM_INPUT_BOUNDS, buildOrderShape } from '../schema';
 
-const MAX_AT_SECONDS = 3600;
+const MAX_AT_SECONDS = SIM_INPUT_BOUNDS.durationSeconds.max;
 const MIN_CHECKPOINTS = 4;
 
 const text = z.string().min(1);
