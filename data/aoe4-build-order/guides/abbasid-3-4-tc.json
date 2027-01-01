@@ -120,7 +120,7 @@
     { "id": "villagers-29", "at": 435, "kind": "villagers", "count": 29 },
     { "id": "fourth-town-center", "at": 520, "kind": "building", "building": "town-center", "event": "completed", "instance": 3 },
     { "id": "villagers-44", "at": 520, "kind": "villagers", "count": 44,
-      "tolerance": { "value": 4, "cause": "guide-inconsistent", "reason": "The guide adds 15 villagers in the 1:25 since 7:15, and its three Town Centers at 20 s a villager make about 13" } },
+      "tolerance": { "value": 4, "cause": "guide-inconsistent", "reason": "The guide adds 15 villagers in the 1:25 since 7:15, and its three Town Centers at 20 s a villager make about 13; the run makes 11, with its third Town Center done 0:20 later than the guide's" } },
     { "id": "villagers-58", "at": 600, "kind": "villagers", "count": 58,
       "tolerance": { "value": 4, "cause": "guide-inconsistent", "reason": "The run is still behind by the villagers it lacks at 8:40, and adds as many as the guide from then on" } },
     { "id": "culture-wing", "at": 600, "kind": "tech", "tech": "culture-wing", "event": "started" },
