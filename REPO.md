@@ -6,8 +6,11 @@ host: github.com                  # gh repo view
 repo: NicholasKChoi/WOTR_Combat_Simulator   # gh repo view
 baseBranch: main                  # gh repo view defaultBranchRef
 stateBranch: code-factory-state
-stateVersion: 20                  # last migration applied; set by init and /code-factory:upgrade
+stateVersion: 23                  # last migration applied; set by init and /code-factory:upgrade
 pushState: true
+globalLock: false                 # true: a manager also takes a lock on the code repo's origin (branch
+                                  #   code-factory-lock), so managers on two machines never run one
+                                  #   project at once, and none starts while origin is out of reach
 worktreeRoot: worktrees
 upgrade:
   auto: true                      # true: a manager pass applies pending migrations that can run unattended
@@ -27,6 +30,9 @@ commands:
   preview: "npx next dev -p {port}"
 
 acceptanceHarness: "Playwright (@playwright/test, Chromium) in acceptance/, config playwright.config.ts; shared helpers in acceptance/helpers.ts. Port derived per checkout (3100-3999), ACCEPTANCE_PORT overrides. Needs Node 24.x."
+acceptanceGate: all               # all: acceptance-test runs on every task gate-skip.py does not skip;
+                                  #   high: only on high-risk tasks and tickets whose criteria ask for an
+                                  #   acceptance test. Set high only where CI runs commands.acceptance on every PR
 
 reviewBot:
   cli: ""
