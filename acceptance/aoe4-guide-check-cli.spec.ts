@@ -126,6 +126,51 @@ test.describe('the stored guides', () => {
     expect(filesUnder(cwd)).toEqual([])
   })
 
+  test('every one of the five guides passes: none is outside or unreached, none has a problem, and the command exits 0', () => {
+    const result = run(workingDirectory(), [])
+
+    expect(result.lines.filter((line) => /^[a-z0-9-]+ \((calibration|holdout)\)$/.test(line)).sort()).toEqual([
+      'abbasid-3-4-tc (holdout)',
+      'abbasid-eco-wing-2tc (calibration)',
+      'english-1tc (calibration)',
+      'english-1tc-council-hall (holdout)',
+      'english-2tc (calibration)',
+    ])
+    expect(result.lines.filter((line) => / (outside|not-reached)$/.test(line))).toEqual([])
+    expect(result.lines.filter((line) => line.startsWith('  problem: '))).toEqual([])
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+  })
+
+  test('each stored tolerance exception is its reported miss, seconds rounded up to a multiple of 5 and villagers whole', () => {
+    const { lines } = run(workingDirectory(), [])
+    const stored: string[] = []
+    const needed: string[] = []
+    const units = new Set<string>()
+    for (const guide of storedGuides()) {
+      const rows = rowsOf(lines, `${guide.slug} (${guide.role})`)
+      for (const checkpoint of guide.checkpoints) {
+        const name = `${guide.slug}/${checkpoint.id}`
+        if (checkpoint.tolerance) {
+          stored.push(`${name}: ${checkpoint.tolerance.value}`)
+          units.add(TIMED.includes(checkpoint.kind) ? 'seconds' : 'villagers')
+        }
+        const row = rows.find((each) => each.id === checkpoint.id)!
+        if (row.status !== 'within-exception') continue
+        const miss = Math.abs(numberOf(row.difference!))
+        needed.push(`${name}: ${TIMED.includes(checkpoint.kind) ? Math.ceil(miss / 5) * 5 : miss}`)
+      }
+    }
+    expect([...units].sort()).toEqual(['seconds', 'villagers'])
+    expect(stored).toEqual(needed)
+  })
+
+  test('the committed summary is the one --write produces for the stored guides', () => {
+    const cwd = workingDirectory()
+    const result = run(cwd, ['--write'])
+
+    expect(readJson(join(cwd, SUMMARY)), result.stdout + result.stderr).toEqual(readJson(join(ROOT, SUMMARY)))
+  })
+
   test('--write replaces the summary under the working directory with numbers that match the report, and writes nothing else', () => {
     const cwd = workingDirectory()
     writeFileSync(join(cwd, SUMMARY), 'stale '.repeat(2000))
