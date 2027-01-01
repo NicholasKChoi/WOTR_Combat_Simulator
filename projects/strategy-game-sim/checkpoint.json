@@ -1,10 +1,6 @@
 {
-  "lastBaseSha": "e73a9828ccbe31f5f2154f09c9885438bf96774a",
-  "openPRs": {
-    "292": {
-      "headSha": "6c0100a78391584ccd815f21a722d9b5fd3d1472"
-    }
-  },
+  "lastBaseSha": "1b968e06fb8a35b031b3bce80507d6ce71b181d0",
+  "openPRs": {},
   "retro": {
     "lastRun": "2026-11-21",
     "stateSha": "40c2654e"
