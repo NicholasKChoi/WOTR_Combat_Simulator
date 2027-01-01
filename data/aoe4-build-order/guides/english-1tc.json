@@ -1,0 +1,62 @@
+{
+  "slug": "english-1tc",
+  "title": "ENG 1TC",
+  "url": "https://aoe4guides.com/builds/reinDv5vkVX6KUny571E",
+  "apiUrl": "https://aoe4guides.com/api/builds/reinDv5vkVX6KUny571E",
+  "patch": "Season 13",
+  "readAt": "2027-01-01",
+  "role": "calibration",
+  "build": {
+    "civ": "english",
+    "name": "ENG 1TC",
+    "source": "https://aoe4guides.com/builds/reinDv5vkVX6KUny571E",
+    "start": { "villagers": { "sheep": 6 }, "rally": "gold" },
+    "steps": [
+      { "action": "produce", "producer": "capital-town-center", "unit": "villager" },
+      { "trigger": { "kind": "villagers", "count": 7 }, "action": "build", "building": "house", "from": "gold", "then": "gold" },
+      { "trigger": { "kind": "villagers", "count": 8 }, "action": "build", "building": "mining-camp", "from": "gold", "then": "gold" },
+      { "trigger": { "kind": "villagers", "count": 8 }, "action": "rally", "producer": "capital-town-center", "to": "sheep" },
+      { "trigger": { "kind": "villagers", "count": 9 }, "action": "build", "building": "abbey-of-kings", "builders": 3, "from": "sheep", "then": "sheep" },
+      { "trigger": { "kind": "villagers", "count": 12 }, "action": "rally", "producer": "capital-town-center", "to": "wood" },
+      { "trigger": { "kind": "villagers", "count": 13 }, "action": "build", "building": "lumber-camp", "from": "wood", "then": "wood" },
+      { "trigger": { "kind": "villagers", "count": 17 }, "action": "build", "building": "house", "from": "sheep", "then": "sheep" },
+      { "trigger": { "kind": "villagers", "count": 19 }, "action": "build", "building": "mill", "builders": 3, "from": "sheep", "then": "sheep" },
+      { "action": "build", "building": "farm", "from": "sheep", "then": "farm", "repeat": 3 },
+      { "trigger": { "kind": "villagers", "count": 19 }, "action": "build", "building": "archery-range", "from": "wood", "then": "wood" },
+      { "action": "build", "building": "barracks", "from": "wood", "then": "wood" },
+      { "action": "research", "tech": "horticulture" },
+      { "action": "research", "tech": "double-broadax" },
+      { "trigger": { "kind": "villagers", "count": 21 }, "action": "build", "building": "farm", "from": "wood", "then": "farm", "repeat": 2 },
+      { "action": "produce", "producer": "barracks", "unit": "spearman" },
+      { "action": "produce", "producer": "archery-range", "unit": "longbowman" },
+      { "trigger": { "kind": "villagers", "count": 26 }, "action": "build", "building": "blacksmith", "from": "wood", "then": "wood" },
+      { "action": "build", "building": "farm", "from": "wood", "then": "farm" },
+      { "trigger": { "kind": "villagers", "count": 27 }, "action": "research", "tech": "steeled-arrow" },
+      { "action": "research", "tech": "iron-undermesh" }
+    ]
+  },
+  "inputs": { "autoHouses": false },
+  "checkpoints": [
+    { "id": "villagers-13", "at": 140, "kind": "villagers", "count": 13 },
+    { "id": "villagers-17", "at": 230, "kind": "villagers", "count": 17 },
+    { "id": "gold-gatherers", "at": 230, "kind": "gatherers", "resource": "gold", "count": 2 },
+    { "id": "feudal", "at": 240, "kind": "age", "age": 2 },
+    { "id": "villagers-21", "at": 315, "kind": "villagers", "count": 21 },
+    { "id": "villagers-26", "at": 360, "kind": "villagers", "count": 26 },
+    { "id": "villagers-27", "at": 420, "kind": "villagers", "count": 27 }
+  ],
+  "notExpressed": [
+    "0:40: the second rallied villager helps finish the house before it goes to the mining camp; no action adds a builder to a building under construction",
+    "2:20 and 3:50: the guide counts 4 and 8 villagers on wood, which do not follow from its own rally to wood at 2:20, so its food and wood splits are not checkpoints"
+  ],
+  "choices": [
+    "Triggers are the guide's villager counts, each the line's split plus its builders, except the 12 explained below; no step uses a guide time",
+    "0:00: the start rally is gold, because the 0:20 and 0:40 villagers build and then go to the gold mining camp",
+    "1:00: \"rally x4 to sheep\" is a rally to sheep at 8 villagers and the 2:20 rally to wood at 12, the count once those four are made",
+    "4:00: the three Abbey builders go back to sheep, then villagers from sheep build the mill, three together, and the three farms, one each, and work the farms",
+    "5:00: the guide's count is 19, the same as at 4:00, so the archery range and the barracks follow the farms as soon as they can be paid",
+    "5:15: the archery range and barracks builders go back to wood, then two villagers from wood build a farm each and work it",
+    "5:15: spearman and longbowman production is continuous, because the guide gives no count",
+    "6:00: the guide does not say where the blacksmith builder comes from or goes; it is taken from wood and returns to wood"
+  ]
+}
