@@ -52,8 +52,16 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] `compareGuide` reaches every `age` and `building` checkpoint of both guides, including Castle in `english-2tc`.
 - [ ] In the `english-2tc` run, the simulated villager count at the 11:00 checkpoint is at least the guide's, so a supply block from missing houses fails the test.
 - [ ] Both files pass SGS-280's per-guide tests: file name equals `slug`, `build.source` equals `url`, `checkBuildOrder` returns the build unchanged, and `compareGuide` reports no problems.
+- [ ] In the `english-2tc` run, the White Tower step starts with at most 44 villagers, so a wait for builders the guide does not wait for fails the test. (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Rework 1 - 2027-01-01 (review)
+Source: reports/SGS-281-review-4.md; passed tips: none; bounced tip: b2c55e24582c490601aa36a7e2dfc79822f72145
+
+### Required fixes
+- [x] data/aoe4-build-order/guides/english-2tc.json:46 - Insert this step directly before the White Tower step: `{ "trigger": { "kind": "villagers", "count": 43 }, "action": "move", "count": 2, "from": "deer", "to": "sheep" },`. In the deer farm step (line 54) change `"repeat": 8` to `"repeat": 6`. Replace `choices` line 92 with: `"9:35: a build step takes its builders from one resource and only 17 of the 25 food villagers are on sheep, so 2 deer villagers move to sheep first and all 19 White Tower builders come from sheep",`. In `choices` line 94 change `each of the 8 villagers on deer` to `each of the 6 villagers still on deer`. Add a test in `describe('the English 2 TC guide')` of `guides.test.ts` that finds the White Tower step's `startedAt` and asserts the villager count (6 starting plus produced) at the last sample at or before it is at most 44. It fails when the new move step is deleted: the count is 45 without the move and 43 with it. Then re-run and re-record the mutation checks.
+  criterion: new: In the `english-2tc` run, the White Tower step starts with at most 44 villagers, so a wait for builders the guide does not wait for fails the test.
