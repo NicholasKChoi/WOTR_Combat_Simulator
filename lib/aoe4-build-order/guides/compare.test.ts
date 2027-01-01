@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameData } from '../data'
 import type { BuildStep, SimulationResult, Trigger } from '../model'
-import { ABBASID, ENGLISH, at, buildOrder, editGameData, sampleIndex, series, startingWith } from '../test-helpers'
+import { ABBASID, ENGLISH, at, editGameData, sampleIndex, series, startingWith } from '../test-helpers'
 import { circularityProblems, compareGuide } from './compare'
 import type { Checkpoint, CheckpointTolerance, Guide } from './guide-schema'
 import { FEUDAL, guideOf, house } from './test-helpers'

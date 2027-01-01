@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadGameData } from '../data'
 import type { GameData } from '../data'
 import type { CivId } from '../model'
-import { ABBASID, buildOrder, editGameData, startingWith } from '../test-helpers'
+import { ABBASID, buildOrder, startingWith } from '../test-helpers'
 import { SUMMARY_PATH, runGuideCheck } from './cli-run'
 import { compareGuide } from './compare'
 import type { Checkpoint, Guide } from './guide-schema'
@@ -151,13 +151,14 @@ describe('scripts/guide-check.ts', () => {
     const stdoutOf = (lines: string[]) => lines.map((line) => `${line}\n`).join('')
 
     it('reports the stored guides on stdout, exits with their code and writes the summary under the working directory', () => {
-        const before = summaryUnder(root)
+        const writtenAt = () => statSync(path.join(root, SUMMARY_PATH), { throwIfNoEntry: false })?.mtimeMs
+        const before = writtenAt()
         const expected = inProcess('--write')
         const result = entry('--write')
         expect(result.stdout).toBe(stdoutOf(expected.lines))
         expect(result.status).toBe(expected.code)
         expect(summaryUnder(directory)).toBe(expected.files[0][1])
-        expect(summaryUnder(root)).toBe(before)
+        expect(writtenAt()).toBe(before)
     }, 60_000)
 
     it('exits 2 for an unknown argument', () => {
