@@ -479,7 +479,7 @@ Confirmed by the owner in chat 2026-12-22. Owner decisions: the browser lists ev
 
 ### Exit criteria
 
-DRAFT, not yet confirmed by the owner. Owner decisions so far (chat, 2027-01-01): guides first, real games later; start from the guides the repo already follows and look at AoE4 World for more; each guide has its own selected checkpoints, not only Feudal and Castle. Proposed, not decided: the tolerances in M21.5, and that checkpoints are selected in the guide's file, not on the page.
+Confirmed by the owner in chat 2027-01-01. Owner decisions: guides first, real games later; start from the guides the repo already follows; each guide has its own selected checkpoints, not only Feudal and Castle, and the list is stored with the guide, not picked on the page; the tolerances in M21.5 are agreed, with per-checkpoint exceptions; macromindgg's English 2 TC and Abbasid 3-4 Town Center Boom cover Castle; aoe4guides.com builds are read from `/api/builds/<id>`.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
