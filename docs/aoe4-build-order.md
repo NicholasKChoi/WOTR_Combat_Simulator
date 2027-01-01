@@ -186,6 +186,10 @@ changes the calibration guides asked for made the holdout guides worse; the
 [data README](../data/aoe4-build-order/README.md#fitting-the-walk-and-trip-numbers) has the evidence. Raw gather
 rates, carry capacities, node amounts and builder scaling are never fitted to guides.
 
+Each enforced guide checkpoint is held to its default limit or a recorded exception. The patch of the game data the
+guides ran on and the results are in `data/aoe4-build-order/guides/summary.json`, which the page's help dialog shows.
+The simulator is not checked against real games.
+
 **Loading.** `loadGameData(civ)` is synchronous. It builds its `GameData` indexes (`byId`, `byBaseId` in
 ascending age, `supply`, `upgradeTargets`) once per civilization and returns the same deep-frozen instance
 on every call. It throws for a civilization with no data and for a duplicate `id`. Every id lookup goes

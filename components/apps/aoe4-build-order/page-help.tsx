@@ -1,12 +1,17 @@
 import { useRef, type MouseEvent, type ReactNode } from 'react'
 import cn from 'classnames'
 
+import summary from '../../../data/aoe4-build-order/guides/summary.json'
+import type { GuideSummary } from '../../../lib/aoe4-build-order/guides/summary'
 import { wrapTab } from './dialog-tab-wrap'
 import annotationStyles from './step-annotation.module.css'
 import { StepKindLegend } from './step-annotation'
 import styles from './page-help.module.css'
 
 const TITLE = 'How this page works'
+const ACCURACY: GuideSummary = summary
+
+const missText = (seconds: number | null) => (seconds === null ? 'not reached' : `${seconds} s`)
 
 function HelpSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
     return (
@@ -119,6 +124,20 @@ export function PageHelp() {
                         <p>
                             Save as copy stores the shown build under a name in My builds and gives a link you can copy and share. Save a new version replaces one
                             of your own saved builds, and Rename changes its name. Opening a link loads that build; choosing a template or one of My builds loads it in place.
+                        </p>
+                    </HelpSection>
+                    <HelpSection id="help-accuracy" title="How close is this to a real game?">
+                        <p>
+                            The simulator is not checked against real games. It is compared with published build guides, at checkpoints: times and counts a guide
+                            gives. The simulator runs on game data from patch {ACCURACY.patch}; the guides were written for various patches.
+                        </p>
+                        <p>
+                            Guides counted: {ACCURACY.guides}. Checkpoints counted: {ACCURACY.checkpoints}. Checkpoints within the default limits:{' '}
+                            {ACCURACY.withinDefault}. Checkpoints that needed an exception, a wider limit recorded with its reason: {ACCURACY.withinException}.
+                        </p>
+                        <p>
+                            Largest Feudal miss: {missText(ACCURACY.feudal.largestMissSeconds)}. Largest Castle miss:{' '}
+                            {missText(ACCURACY.castle.largestMissSeconds)}. A miss is how far the simulator&apos;s time is from a guide&apos;s, early or late.
                         </p>
                     </HelpSection>
                 </div>
