@@ -472,3 +472,32 @@ Confirmed by the owner in chat 2026-12-22. Owner decisions: the browser lists ev
 | M20.5 | After Apply or Add to set, the lines that came from holes are marked with the chosen value and the range searched, and the Search template (body and form) survives a reload on this browser | code | SGS-277, SGS-279 | done |
 | M20.6 | `docs/aoe4-build-order*.md` and the OpenAPI describe the set listing and the Search changes; unit tests cover each rule above; Playwright covers browsing to and opening an unowned set and a multi-hole search's highlight, counts and marks | code | SGS-273, SGS-274, SGS-275, SGS-276, SGS-277, SGS-278, SGS-279 | done |
 | M20.7 | Owner checks the changes on the PR previews and then production | evidence | owner | done |
+
+## M21: AoE4 simulator checked against published build guides
+
+**Outcome:** The owner can see how closely the simulator follows published build guides, checkpoint by checkpoint, and its gather numbers are corrected where several guides agree they are off. Source: BACKLOG item on provisional gather rates, and the published-builds half of the sim-accuracy item; picked by the owner in chat 2027-01-01. Checking against real games comes in a later milestone.
+
+### Exit criteria
+
+DRAFT, not yet confirmed by the owner. Owner decisions so far (chat, 2027-01-01): guides first, real games later; start from the guides the repo already follows and look at AoE4 World for more; each guide has its own selected checkpoints, not only Feudal and Castle. Proposed, not decided: the tolerances in M21.5, and that checkpoints are selected in the guide's file, not on the page.
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M21.1 | Guide references: 4 to 6 published guides are stored with their URL, patch or season, and date read, each with its own selected list of checkpoints. A checkpoint is a time and an expected outcome of any supported kind: age reached, total villagers, villagers on a resource, a building or tech done, a unit out, or resources banked. They include the four guides the repo already follows (three English, one Abbasid) and at least one that reaches Castle | code | | open |
+| M21.2 | No circular checks: a stored guide's build never uses one of its own checkpoints as a step trigger, and a test enforces it; guide steps the build format cannot express are listed with the guide | code | | open |
+| M21.3 | Comparison report: one command runs every stored guide and prints, per checkpoint, the guide value, the simulated value, and the signed difference, plus a summary per guide and per checkpoint kind | code | | open |
+| M21.4 | Corrected numbers: a gather, walk, or build number changes only when at least two guides miss in the same direction or a better source is cited, and its `source` records the reason and patch; every number left alone keeps its `unverified` label. The prebuilt builds still meet their production floors | code | | open |
+| M21.5 | Tolerance: a test holds every checkpoint to its tolerance, including at least two guides that were not used to change a number. Defaults: 15 s and 1 villager up to Feudal, 30 s and 2 villagers after it; resources banked are reported, not enforced. A checkpoint may set its own tolerance with a written reason | code | | open |
+| M21.6 | The page and `docs/aoe4-build-order*.md` state how closely the simulator follows guides and on which patch, and say that it is not checked against real games; unit tests cover each rule above | code | | open |
+| M21.7 | Owner checks the changes on the PR previews and then production | evidence | owner | open |
+
+### Delivery sequence
+
+1. Guide and checkpoint format, the four existing guides, and the comparison report on today's numbers.
+2. More guides, with at least one that reaches Castle.
+3. Corrected numbers, retuned prebuilt builds where needed, and the tolerance test.
+4. The page and docs.
+
+### Safety and contracts
+
+Changed numbers change the results of every existing build, saved build, set, and search, for both civs. The build format, saved records, links, and API shapes do not change. Guide text is not copied into the repo: only the build steps, checkpoint values, and the link.
