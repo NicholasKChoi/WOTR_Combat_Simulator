@@ -27,15 +27,3 @@ Detail goes in the research report. Each item has this shape:
     <the owner's answer; empty while open>
 
 next: Q199
-
-## Q198: Start M21: run the milestone design conversation interactively?
-kind: handoff
-blocks: M21
-options: A) Done | B) Not now
-thread: 1585431042926313622
-
-M20 is complete (M20.7 checked on production). The next backlog (milestone) items need criteria and a design settled in chat, which a headless drive cannot do.
-- Run in a terminal in the code repo: /code-factory:manage strategy-game-sim milestone M21
-- Waits on this: M21 criteria and design; nothing else is queued or in flight.
-
-### Answer

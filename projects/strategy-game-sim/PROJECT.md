@@ -61,6 +61,7 @@ None.
 ## Decisions
 
 - A backlog item the owner tags `(standalone chore)` stays a Chore even when it adds small visible UI text (owner 2026-11-18, Q138); the spec-gate and review do not bounce it for changing visible behavior.
+- The PR for the M21 number corrections (outline E) is never auto-merged: its gate judgment for Auto-merge is `fail` until the owner has checked the prebuilt builds on its preview (owner 2027-01-01). Other M21 PRs auto-merge per REPO.md.
 
 ## Out of scope
 
