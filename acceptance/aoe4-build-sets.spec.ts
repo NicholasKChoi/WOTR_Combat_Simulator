@@ -369,10 +369,11 @@ test.describe('leaving while a set loads', () => {
 
     await page.locator('a[href="/"]').first().click()
     await page.waitForURL(/\/$/)
+    // The URL changes before the page unmounts and aborts, so a reply released on the URL change can still land.
+    await expect.poll(() => failed.map((r) => r.url())).toEqual([expect.stringContaining(buildSetUrl(fixture.setId))])
     gate.open()
     await page.waitForTimeout(1000)
     expect(memberGets).toEqual([])
-    expect(failed.map((r) => r.url())).toEqual([expect.stringContaining(buildSetUrl(fixture.setId))])
     expect(errors).toEqual([])
   })
 
