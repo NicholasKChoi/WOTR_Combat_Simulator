@@ -501,3 +501,32 @@ Confirmed by the owner in chat 2027-01-01. Owner decisions: guides first, real g
 ### Safety and contracts
 
 Changed numbers change the results of every existing build, saved build, set, and search, for both civs. The build format, saved records, links, and API shapes do not change. Guide text is not copied into the repo: only the build steps, checkpoint values, and the link.
+
+## M22: AoE4 build search finds builds that are never behind a build you play
+
+**Outcome:** The owner can give Search a reference build (a saved build, pasted build text, or the current build on the page) and get candidates that are never behind it on military spend or age-up times, within a tolerance and window they set, ranked by how far ahead they are, with each best candidate's curve shown against the reference. Source: BACKLOG item on reference-build dominance, parts 1-4 and 6; picked by the owner in chat 2027-01-01. Part 5 (Optuna objectives) stays with the Optuna item.
+
+### Exit criteria
+
+Agreed by the owner in chat 2027-01-01. Owner decisions: the reference may be a saved build or pasted text, and the page defaults it to the current build; Optuna support and saving the Search template stay out of M22.
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M22.1 | Reference directive: a search template can name a reference build, as a saved build id or as build text, and a curve grid (default every 10 s to the search duration); the search simulates the reference once and records its cumulative military spend, villager count, banked resources and age-up times on the grid. A reference that does not parse or does not run is rejected with its reason | code | | open |
+| M22.2 | Behind constraint: each candidate gets a `behind` value, the largest shortfall over grid times in military spend and per age in age-up time against the reference; a candidate is feasible only when `behind` is within tolerance; a rejected candidate carries its shortfall (amount, kind, and time), and when none is feasible the least-behind candidates are reported as such | code | | open |
+| M22.3 | Loosening: a template can set a resource and a time tolerance and a protected window (from and to times) outside which military spend may fall behind; age-up times are checked in every case | code | | open |
+| M22.4 | Gain score: the area between the candidate's and the reference's military spend curves over the grid can be used as the spend term of the score | code | | open |
+| M22.5 | Page Search view: the owner picks the reference (the current build by default, a saved build, or pasted text) and sets tolerance and window; each best candidate shows its `behind` and gain and a chart of its military spend and villager curves against the reference's | code | | open |
+| M22.6 | `docs/aoe4-build-order-search.md` and the README section "Improving on a build you play" describe the directive, constraint, loosening and gain as built; unit tests cover each rule above | code | | open |
+| M22.7 | Owner checks the changes on the PR previews and then production | evidence | owner | open |
+
+### Delivery sequence
+
+1. Reference directive and its curves in native searchBuilds.
+2. The behind constraint, loosening, and the gain score.
+3. The page Search view.
+4. Docs.
+
+### Safety and contracts
+
+A template without a reference searches exactly as today: same candidates, scores and results. The build format, saved builds, sets, links, and API shapes for existing callers do not change; any new request field is optional. The Search template is still kept per browser only (saving it with a build is a later item). Bugs, missing tests and cleanups found on the way go to `/code-factory:plan`, not this milestone.
