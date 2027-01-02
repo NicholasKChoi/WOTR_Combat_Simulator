@@ -138,7 +138,7 @@ test('a set of an English and an Abbasid build runs both, locks the civ select a
 test('the civ select is labelled Civ and next in the tab order after the Build select, and an arrow key changes the civ and runs', async ({ page }) => {
   await openPage(page)
   await waitForRun(page, () => textarea(page).fill(SHARED_TEXT))
-  await expect(page.getByLabel('Civ')).toHaveAttribute('data-testid', 'civ-select')
+  await expect(page.getByRole('combobox', { name: 'Civ', exact: true })).toHaveAttribute('data-testid', 'civ-select')
   await expectEnglishText(page, SHARED_TEXT)
 
   await page.getByTestId('build-order-select').focus()

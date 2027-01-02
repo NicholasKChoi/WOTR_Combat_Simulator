@@ -127,6 +127,7 @@ test.describe('finding a set', () => {
     await openPage(page)
     await openBrowser(page)
     await nameField(page).fill(name)
+    await expect(results(page)).toHaveAttribute('aria-busy', 'false')
     await rows(page).first().getByTestId('set-browser-open').click()
 
     await expect(dialog(page)).toBeHidden()
