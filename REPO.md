@@ -67,16 +67,6 @@ hubFiles: []                      # repo files many tickets edit (a doc index, a
                                   # - docs/guide.md
 
 babysit: false                    # the only PR check is the Vercel preview deploy; the one workflow is scheduled, not per-PR
-stacking: footer                  # retro 2026-11-01: native gh-stack links made `gh pr merge` refuse stacked PRs; engine has no `none` yet
-
-tracker:
-  kind: none
-  project: ""
-  doneTransition: ""
-
-staging:
-  name: ""                        # Vercel preview deployment per PR, if you want to use it
-  smokeTestSkill: ""
 
 questionResearch: medium          # none | low | medium | high: how much research the manager runs on
                                   #   each owner decision question before asking it (manage.md
