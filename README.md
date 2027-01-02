@@ -46,6 +46,8 @@ The AoE4 saved-build routes choose where builds are stored from the environment.
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | `npm run smoke:preview`. | Requests carry no bypass header, which a protected preview rejects. |
 | `ACCEPTANCE_PORT` | `playwright.config.ts`. | The port is derived from the checkout path. |
 
+Every pull request runs `npm test` and `npm run acceptance` on GitHub Actions (`.github/workflows/tests.yml`).
+
 `npm run acceptance` blanks `BUILDS_STORE_ID`, `VERCEL_ENV`, and `VERCEL` for the server it starts and points
 `BUILDS_LOCAL_DIR` at `test-results/builds-local`, whatever your shell or `.env.local` holds. Acceptance runs
 never reach Vercel Blob.
