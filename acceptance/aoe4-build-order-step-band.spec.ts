@@ -103,6 +103,7 @@ test.describe('AoE4 step span band on the charts', () => {
     const result = await runDefault(page)
     const [first, second] = result.steps.filter((s) => s.status === 'completed' && s.startedAt! < s.completedAt!)
     expect(second.step).toBe(first.step + 1)
+    await page.mouse.move(0, 0)
     await row(page, first.step).getByTestId('step-delete').focus()
     await expectBandEverywhere(page, first.startedAt!, first.completedAt!)
     await expect(row(page, first.step)).toHaveAttribute('data-active', 'true')
