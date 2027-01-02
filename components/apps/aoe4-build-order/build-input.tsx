@@ -204,6 +204,7 @@ export function BuildInput({ entries, selected, edited, onBuildSelect, duration,
                     </p>
                 ) : null}
             </div>
+            <button type="submit" hidden />
             <p id="auto-run-status" data-testid="auto-run-status" role="status" data-status={status} className={styles.autoRunStatus}>
                 {autoRunStatusMessage(status, hasResult)}
             </p>

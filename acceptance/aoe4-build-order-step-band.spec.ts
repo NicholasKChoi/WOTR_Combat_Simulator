@@ -103,6 +103,7 @@ test.describe('AoE4 step span band on the charts', () => {
     const result = await runDefault(page)
     const [first, second] = result.steps.filter((s) => s.status === 'completed' && s.startedAt! < s.completedAt!)
     expect(second.step).toBe(first.step + 1)
+    await page.mouse.move(0, 0)
     await row(page, first.step).getByTestId('step-delete').focus()
     await expectBandEverywhere(page, first.startedAt!, first.completedAt!)
     await expect(row(page, first.step)).toHaveAttribute('data-active', 'true')
@@ -125,6 +126,7 @@ test.describe('AoE4 step span band on the charts', () => {
       }).observe(document.body, { childList: true, subtree: true })
     }, 'chart-step-band')
     const target = row(page, timing.step)
+    await page.mouse.move(0, 0)
     await target.getByTestId('step-trigger-kind').focus()
     await expectBandEverywhere(page, timing.startedAt!, timing.completedAt!)
     await page.keyboard.press('Tab')
@@ -138,6 +140,7 @@ test.describe('AoE4 step span band on the charts', () => {
   })
 
   test('the start row clears a band set by the other input, hovering over a focused row and focusing under a hovered row', async ({ page }) => {
+    await page.setViewportSize({ width: WIDE.width, height: 1400 })
     const result = await runDefault(page)
     const timing = result.steps.find((s) => s.status === 'completed' && s.startedAt! < s.completedAt!)!
     const start = page.getByTestId('step-start-row')
